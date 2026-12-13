@@ -1,0 +1,200 @@
+from __future__ import annotations
+
+from datetime import datetime
+import hashlib
+import re
+import urllib.parse
+from zoneinfo import ZoneInfo
+
+from ..models import ScheduledRelease
+from ..timeutils import utc_now
+from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed
+
+
+EASTERN = ZoneInfo("America/New_York")
+UTC = ZoneInfo("UTC")
+
+
+def event_category(title: str, summary: str = "") -> str:
+    text = f" {title} {summary}".lower()
+    rules = (
+        ("cpi", ("consumer price index", " cpi")), ("ppi", ("producer price index", " ppi")),
+        ("jobs", ("employment situation", "jobs report", "unemployment")),
+        ("jolts", ("job openings and labor turnover", "jolts")),
+        ("gdp", ("gross domestic product", " gdp")),
+        ("pce", ("personal income and outlays", "personal consumption expenditures", " pce")),
+        ("monetary_policy", ("fomc", "federal funds", "monetary policy")),
+        ("trade_tariffs", ("tariff", "trade agreement", "export restriction")),
+        ("sanctions", ("sanction", "ofac")), ("treasury_finance", ("debt management", "treasury financing")),
+        ("executive_action", ("executive order", "presidential action", "memorandum")),
+        ("securities_filing", ("filing", "8-k", "10-k", "10-q")),
+        ("securities_enforcement", ("enforcement", "trading suspension", "securities fraud")),
+    )
+    return next((category for category, keywords in rules if any(word in text for word in keywords)), "other_official")
+
+
+class OfficialAdapter:
+    source_type = "official"
+    authority = "primary_official"
+    polling_seconds = 60
+    schedule_url: str | None = None
+
+    def __init__(self, user_agent: str) -> None:
+        self.user_agent = user_agent
+
+    @property
+    def metadata(self) -> dict:
+        return {"source_type": self.source_type, "authority": self.authority,
+                "source_url": self.source_url, "schedule_url": self.schedule_url}
+
+    def cursor(self, records) -> str | None:
+        return max((record.external_id for record in records), default=None)
+
+    def trusted_record(self, record) -> bool:
+        source_host = urllib.parse.urlparse(self.source_url).hostname
+        record_host = urllib.parse.urlparse(record.canonical_url).hostname
+        return bool(record_host and source_host and
+                    (record_host == source_host or record_host.endswith(f".{source_host}")))
+
+
+class XmlOfficialAdapter(OfficialAdapter):
+    def fetch(self):
+        payload = fetch_bytes(self.source_url, self.user_agent,
+                              accept="application/atom+xml, application/rss+xml, application/xml")
+        return [record for record in parse_xml_feed(
+            payload, self.name, utc_now(), event_category, self.metadata
+        ) if self.trusted_record(record)]
+
+
+class HtmlOfficialAdapter(OfficialAdapter):
+    path_fragments: tuple[str, ...]
+
+    def fetch(self):
+        payload = fetch_bytes(self.source_url, self.user_agent, accept="text/html")
+        return [record for record in parse_html_listing(
+            payload, self.name, self.base_url, self.path_fragments, utc_now(), event_category, self.metadata
+        ) if self.trusted_record(record)]
+
+
+class FederalReserveAdapter(XmlOfficialAdapter):
+    name = "Federal Reserve"
+    source_url = "https://www.federalreserve.gov/feeds/press_all.xml"
+    schedule_url = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+    polling_seconds = 30
+
+    def fetch_schedule(self):
+        payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/html")
+        html = payload.decode("utf-8", errors="replace")
+        year = datetime.now(EASTERN).year
+        section = re.search(rf"{year}\s+FOMC Meetings(.*?)(?:{year + 1}\s+FOMC Meetings|$)", html, re.I | re.S)
+        text = re.sub(r"<[^>]+>", " ", section.group(1) if section else html)
+        releases = []
+        for month, day_text in re.findall(
+            r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}(?:-\d{1,2})?)",
+            " ".join(text.split()),
+        ):
+            day = int(day_text.split("-")[-1])
+            expected = datetime.strptime(f"{year} {month} {day} 14:00", "%Y %B %d %H:%M").replace(tzinfo=EASTERN).astimezone(UTC)
+            releases.append(ScheduledRelease(
+                self.name, f"fomc-{expected.date()}", "FOMC policy decision", "monetary_policy",
+                expected, self.schedule_url, {"scheduled_time_basis": "2:00 p.m. ET"},
+            ))
+        return releases
+
+
+class SecAdapter(XmlOfficialAdapter):
+    name = "SEC"
+    source_url = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&output=atom"
+    polling_seconds = 30
+
+
+class BlsAdapter(XmlOfficialAdapter):
+    name = "BLS"
+    source_url = "https://www.bls.gov/feed/bls_latest.rss"
+    schedule_url = "https://www.bls.gov/schedule/news_release/bls.ics"
+    polling_seconds = 30
+
+    def fetch_schedule(self):
+        payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/calendar")
+        releases = []
+        for block in payload.decode("utf-8", errors="replace").replace("\r\n ", "").split("BEGIN:VEVENT"):
+            values = dict(line.split(":", 1) for line in block.splitlines() if ":" in line)
+            summary = values.get("SUMMARY", "")
+            raw_start = next((value for key, value in values.items() if key.startswith("DTSTART")), "")
+            match = re.search(r"(\d{8})T?(\d{4,6})?", raw_start)
+            if not summary or not match:
+                continue
+            clock = (match.group(2) or "083000")[:6].ljust(6, "0")
+            expected = datetime.strptime(match.group(1) + clock, "%Y%m%d%H%M%S").replace(tzinfo=EASTERN).astimezone(UTC)
+            uid = values.get("UID") or hashlib.sha256(f"{summary}{expected}".encode()).hexdigest()
+            releases.append(ScheduledRelease(
+                self.name, uid, summary, event_category(summary), expected, values.get("URL", self.schedule_url),
+                {"calendar": "BLS national releases"},
+            ))
+        return releases
+
+
+class BeaAdapter(HtmlOfficialAdapter):
+    name = "BEA"
+    source_url = "https://www.bea.gov/news"
+    schedule_url = "https://www.bea.gov/news/schedule"
+    base_url = "https://www.bea.gov"
+    path_fragments = ("/news/",)
+    polling_seconds = 60
+
+    def fetch(self):
+        return [record for record in super().fetch()
+                if re.search(r"/news/\d{4}/[^/]+/?$", record.canonical_url)]
+
+    def fetch_schedule(self):
+        payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/html")
+        html = re.sub(r"\s+", " ", payload.decode("utf-8", errors="replace"))
+        year = datetime.now(EASTERN).year
+        releases = []
+        pattern = re.compile(
+            r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}).{0,200}?(\d{1,2}:\d{2})\s*(AM|PM).{0,500}?>([^<>]{8,200})<",
+            re.I,
+        )
+        for month, day, clock, ampm, title in pattern.findall(html):
+            try:
+                local = datetime.strptime(f"{year} {month} {day} {clock} {ampm}", "%Y %B %d %I:%M %p").replace(tzinfo=EASTERN)
+            except ValueError:
+                continue
+            title = " ".join(title.split())
+            expected = local.astimezone(UTC)
+            external_id = hashlib.sha256(f"{title}{expected}".encode()).hexdigest()
+            releases.append(ScheduledRelease(
+                self.name, external_id, title, event_category(title), expected, self.schedule_url,
+                {"schedule": "BEA release schedule"},
+            ))
+        return releases
+
+
+class TreasuryAdapter(HtmlOfficialAdapter):
+    name = "U.S. Treasury"
+    source_url = "https://home.treasury.gov/news/press-releases"
+    base_url = "https://home.treasury.gov"
+    path_fragments = ("/news/press-releases/",)
+    polling_seconds = 60
+
+    def fetch(self):
+        return [record for record in super().fetch()
+                if re.search(r"/news/press-releases/(?:jy|sm)\d+/?$", record.canonical_url, re.I)]
+
+
+class WhiteHouseAdapter(HtmlOfficialAdapter):
+    name = "White House"
+    source_url = "https://www.whitehouse.gov/news/"
+    base_url = "https://www.whitehouse.gov"
+    path_fragments = ("/briefings-statements/", "/presidential-actions/", "/fact-sheets/", "/remarks/")
+    polling_seconds = 30
+
+    def fetch(self):
+        return [record for record in super().fetch()
+                if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks)/\d{4}/\d{2}/[^/]+/?$",
+                             record.canonical_url, re.I)]
+
+
+def official_sources(user_agent: str):
+    return [FederalReserveAdapter(user_agent), SecAdapter(user_agent), BlsAdapter(user_agent),
+            BeaAdapter(user_agent), TreasuryAdapter(user_agent), WhiteHouseAdapter(user_agent)]

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finance-ai-rapid-events"
+version = "0.1.0"
+description = "Public-event market research and auditable Alpaca paper trading"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["streamlit>=1.57,<2"]
+
+[project.scripts]
+finance-events = "finance_ai.cli:main"
+
+[project.urls]
+Repository = "https://github.com/TheOwlLaw/finance-ai"
+Documentation = "https://github.com/TheOwlLaw/finance-ai/tree/main/docs"
+Issues = "https://github.com/TheOwlLaw/finance-ai/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+

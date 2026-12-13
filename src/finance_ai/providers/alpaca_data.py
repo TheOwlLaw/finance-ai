@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+from datetime import datetime
+import json
+import urllib.parse
+import urllib.request
+
+from ..timeutils import parse_timestamp
+
+
+class AlpacaMarketData:
+    """Read-only Alpaca market-data client.
+
+    This adapter intentionally knows only the data host and exposes no trading API.
+    """
+
+    name = "Alpaca market data"
+    BASE_URL = "https://data.alpaca.markets"
+
+    def __init__(self, api_key: str, secret_key: str, feed: str = "iex", timeout: int = 15) -> None:
+        if not api_key or not secret_key:
+            raise ValueError("Alpaca market-data credentials are required")
+        self.api_key = api_key
+        self.secret_key = secret_key
+        self.feed = feed
+        self.timeout = timeout
+
+    def latest_trade(self, symbol: str) -> tuple[float, datetime]:
+        safe_symbol = urllib.parse.quote(symbol.upper(), safe="")
+        query = urllib.parse.urlencode({"feed": self.feed})
+        payload = self._get(f"/v2/stocks/{safe_symbol}/trades/latest?{query}")
+        trade = payload.get("trade") or {}
+        price = float(trade["p"])
+        observed_at = parse_timestamp(trade.get("t"))
+        if observed_at is None:
+            raise ValueError("Alpaca trade lacked a timezone-aware timestamp")
+        return price, observed_at
+
+    def daily_bars(self, symbol: str, start: str, end: str) -> list[dict]:
+        """Dividend/split adjusted daily bars for benchmark return measurement."""
+        return self._bars(symbol, start, end, "1Day", "all")
+
+    def minute_bars(self, symbol: str, start: str, end: str) -> list[dict]:
+        """Raw minute bars; callers preserve bar timestamps and completion time."""
+        return self._bars(symbol, start, end, "1Min", "raw")
+
+    def _bars(self, symbol: str, start: str, end: str, timeframe: str, adjustment: str) -> list[dict]:
+        path = f"/v2/stocks/{urllib.parse.quote(symbol.upper(), safe='')}/bars"
+        query = {"timeframe": timeframe, "start": start, "end": end,
+                 "adjustment": adjustment, "feed": self.feed, "sort": "asc", "limit": 10000}
+        bars = []
+        seen = set()
+        while True:
+            payload = self._get(path + "?" + urllib.parse.urlencode(query))
+            bars.extend(payload.get("bars") or [])
+            token = payload.get("next_page_token")
+            if not token:
+                return bars
+            if token in seen:
+                raise ValueError("bar pagination did not advance")
+            seen.add(token)
+            query["page_token"] = token
+
+    def latest_quote(self, symbol: str) -> tuple[float, float, datetime]:
+        safe_symbol = urllib.parse.quote(symbol.upper(), safe="")
+        query = urllib.parse.urlencode({"feed": self.feed})
+        payload = self._get(f"/v2/stocks/{safe_symbol}/quotes/latest?{query}")
+        quote = payload.get("quote") or {}
+        bid, ask = float(quote["bp"]), float(quote["ap"])
+        observed_at = parse_timestamp(quote.get("t"))
+        if observed_at is None:
+            raise ValueError("Alpaca quote lacked a timezone-aware timestamp")
+        if bid <= 0 or ask <= 0 or ask < bid:
+            raise ValueError("Alpaca quote contained an invalid market")
+        return bid, ask, observed_at
+
+    def _get(self, path: str) -> dict:
+        request = urllib.request.Request(
+            f"{self.BASE_URL}{path}",
+            headers={"APCA-API-KEY-ID": self.api_key, "APCA-API-SECRET-KEY": self.secret_key, "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            return json.loads(response.read().decode("utf-8"))

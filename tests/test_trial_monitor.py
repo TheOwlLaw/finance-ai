@@ -1,0 +1,92 @@
+from contextlib import contextmanager
+from datetime import timedelta
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from finance_ai.execution import PaperExecutionService,PaperRiskLimits
+from finance_ai.paper_trial import ProspectivePaperTrial
+from finance_ai.storage import Database
+from finance_ai.trial_ledger import read_trial_snapshot,request_trial_stop
+from finance_ai.trial_monitor import runtime_snapshot
+from test_paper_trial import Broker,Market,History,plan,NOW
+
+
+class TrialMonitorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(); self.root=Path(self.temp.name)
+        self.db=Database(self.root/'test.sqlite3'); self.db.initialize()
+        self.broker=Broker(); executor=PaperExecutionService(self.db,self.broker,Market(self.broker),PaperRiskLimits(200,1000,1000),armed=True)
+        self.trial=ProspectivePaperTrial(self.db,executor,History(self.broker),plan())
+    def tearDown(self): self.temp.cleanup()
+
+    def test_snapshot_matches_execution_report_without_credentials_or_writes(self):
+        self.trial.arm(NOW); self.trial.run_once(NOW); self.trial.run_once(NOW)
+        original=self.db.connect; queries=[]
+        @contextmanager
+        def traced():
+            with original() as connection:
+                connection.set_trace_callback(queries.append)
+                yield connection
+        with patch.object(self.db,'connect',side_effect=traced):
+            snapshot=read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertFalse(any(q.lstrip().upper().startswith(('INSERT','UPDATE','DELETE')) for q in queries))
+        self.assertEqual(snapshot['report'],self.trial.report())
+        self.assertEqual(snapshot['signal']['target'],'DBC')
+        self.assertEqual(len(snapshot['orders']),2)
+        self.assertAlmostEqual(snapshot['report']['books']['strategy']['positions']['DBC'],.999)
+
+    def test_stop_request_is_idempotent_and_sends_no_order(self):
+        self.trial.arm(NOW)
+        self.assertTrue(request_trial_stop(self.db,self.trial.trial_id,'dashboard_stop_request'))
+        self.assertFalse(request_trial_stop(self.db,self.trial.trial_id,'another_request'))
+        self.assertEqual(self.broker.submit_calls,0)
+        snapshot=read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(snapshot['report']['status'],'stopping')
+        self.assertEqual(snapshot['report']['stop_reason'],'dashboard_stop_request')
+
+    def test_missing_and_tampered_trial_do_not_fabricate_results(self):
+        self.assertEqual(read_trial_snapshot(self.db,'missing')['report'],{'status':'not_armed'})
+        self.trial.arm(NOW)
+        with self.db.connect() as c:
+            c.execute("UPDATE paper_trials SET plan_json='{}'")
+        with self.assertRaises(ValueError): read_trial_snapshot(self.db,self.trial.trial_id)
+
+    def runtime_files(self,age=0):
+        logs=self.root/'logs'; logs.mkdir(exist_ok=True)
+        output=logs/'worker.log'; output.write_text(json.dumps({'paper':{'status':'ok'},'prospective_trial':{'status':'waiting_market_open'}})+'\n')
+        stamp=(NOW-timedelta(seconds=age)).timestamp(); os.utime(output,(stamp,stamp))
+        session=logs/'session.json'; session.write_text(json.dumps({'process_id':1234,'started_at_utc':NOW.isoformat(),'project':str(self.root),'stdout':str(output)}))
+        return session
+
+    def test_recent_log_is_not_evidence_of_a_live_process(self):
+        session=self.runtime_files()
+        snapshot=runtime_snapshot(session,self.root,NOW,probe=lambda *_:{'alive':False,'reason':'Process exited.'})
+        self.assertEqual(snapshot['status'],'stopped')
+        self.assertIsNone(snapshot['cycle'])
+
+    def test_alive_process_with_old_cycle_is_delayed_not_stopped(self):
+        session=self.runtime_files(age=600)
+        snapshot=runtime_snapshot(session,self.root,NOW,probe=lambda *_:{'alive':True,'reason':'Verified.'})
+        self.assertEqual(snapshot['status'],'cycle_delayed')
+        self.assertTrue(snapshot['alive'])
+
+    def test_unknown_identity_never_becomes_verified_running(self):
+        session=self.runtime_files()
+        snapshot=runtime_snapshot(session,self.root,NOW,probe=lambda *_:{'alive':None,'reason':'Access denied.'})
+        self.assertEqual(snapshot['status'],'unverified')
+        verified=runtime_snapshot(session,self.root,NOW,probe=lambda *_:{'alive':True,'reason':'Verified.'})
+        self.assertEqual(verified['status'],'running')
+
+    def test_paths_outside_project_logs_are_not_read(self):
+        session=self.runtime_files()
+        metadata=json.loads(session.read_text()); metadata['stdout']=str(self.root/'private.txt'); session.write_text(json.dumps(metadata))
+        probe=unittest.mock.Mock()
+        snapshot=runtime_snapshot(session,self.root,NOW,probe=probe)
+        self.assertEqual(snapshot['status'],'unknown'); probe.assert_not_called()
+
+
+if __name__=='__main__': unittest.main()

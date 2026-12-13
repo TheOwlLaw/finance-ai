@@ -1,0 +1,127 @@
+"""Disclosure review workspace, isolated from execution services."""
+import json
+from pathlib import Path
+import streamlit as st
+from .official_trades import EXAMPLE, TradeMonitor, assess
+
+
+def render(root: Path):
+    st.title("Public official trade monitor")
+    st.caption("Public disclosures • Documented connections • Evidence-led review")
+    st.info("Import-based monitoring · Live collection is not connected. Coverage is limited to the records you supply.")
+    st.caption("Flags identify patterns for human review. They do not establish insider trading, wrongdoing, or knowledge of nonpublic information.")
+    monitor = TradeMonitor(root / "public_official_trades.sqlite3")
+    demo = st.toggle("Explore a fictional example", value=False)
+    records = EXAMPLE if demo else monitor.rows()
+    if demo:
+        st.warning("Fictional demonstration — these people, trades, and events are invented and are not saved.")
+    reviews = [] if demo else monitor.reviews()
+    latest = {}
+    for review in reviews:
+        latest.setdefault(review["disclosure_id"], review)
+    assessed = [(row, assess(row, records)) for row in records]
+    with st.container(horizontal=True):
+        st.metric("Officials covered", len({r["official"] for r in records}), border=True)
+        st.metric("Disclosed trades", len(records), border=True)
+        st.metric("Trades flagged", sum(a["score"] > 0 for _, a in assessed), border=True)
+        st.metric("Awaiting review", sum(a["score"] > 0 and latest.get(r["id"], {}).get("status", "Unreviewed") == "Unreviewed" for r, a in assessed), border=True)
+    if records and not demo:
+        st.caption(f"Latest import: {max(r['imported_at'] for r in records)} · This is import time, not source freshness.")
+    queue, people, imports, method = st.tabs(["Review queue", "People and connections", "Import disclosures", "Method and sources"])
+    with queue:
+        with st.container(horizontal=True):
+            official = st.selectbox("Official", ["All officials"] + sorted({r["official"] for r in records}))
+            priority = st.selectbox("Priority", ["All priorities", "Elevated", "Review", "No rule triggered"])
+            status = st.selectbox("Review status", ["All statuses", "Unreviewed", "Investigating", "Explained", "Escalated"])
+            symbol = st.text_input("Security", placeholder="Filter by symbol").strip().upper()
+        filtered = [(r, a) for r, a in assessed
+                    if (official == "All officials" or r["official"] == official)
+                    and (priority == "All priorities" or a["priority"] == priority)
+                    and (status == "All statuses" or latest.get(r["id"], {}).get("status", "Unreviewed") == status)
+                    and (not symbol or symbol in r["symbol"])]
+        filtered.sort(key=lambda pair: (-pair[1]["score"], pair[0]["id"]))
+        if not filtered:
+            st.info("No matching disclosures. Import public records or turn on the fictional example to explore the review workflow.")
+        else:
+            st.dataframe([{"ID": r["id"], "Official": r["official"], "Owner": r["owner"], "Security": r["symbol"],
+                           "Action": r["action"], "Trade date": r["trade_date"], "Disclosed": r["disclosed_date"],
+                           "Amount (USD)": f"${r['amount_low']:,}–${r['amount_high']:,}",
+                           "Priority": a["priority"], "Review score": a["score"],
+                           "Status": latest.get(r["id"], {}).get("status", "Unreviewed")}
+                          for r, a in filtered], hide_index=True)
+            chosen = st.selectbox("Inspect disclosure", [r["id"] for r, _ in filtered])
+            row, result = next((r, a) for r, a in filtered if r["id"] == chosen)
+            with st.container(border=True):
+                st.subheader(f"{row['symbol']} · {result['priority']}")
+                st.write(f"{row['owner']} · {row['relationship']} · {row['office']}")
+                st.write(f"Trade {row['trade_date']} → disclosed {row['disclosed_date']} ({result['disclosure_lag_days']} days)")
+                for flag in result["flags"]:
+                    st.write("• " + flag)
+                if not result["flags"]:
+                    st.write("No configured rule triggered. This is not a clearance or an assessment of legality.")
+                st.caption(result["missing_context"])
+                st.link_button("Open disclosure evidence", row["source_url"])
+                if row.get("relationship_source_url"):
+                    st.link_button("Open relationship evidence", row["relationship_source_url"])
+                if row.get("event"):
+                    st.write(f"Linked event: {row['event']['title']} · {row['event']['date']}")
+                    st.link_button("Open event evidence", row["event"]["source_url"])
+                st.caption(f"Rules: {result['rule_version']} · Links are importer-supplied and have not been independently verified.")
+                if not demo:
+                    with st.form("review_" + chosen):
+                        options = ["Unreviewed", "Investigating", "Explained", "Escalated"]
+                        previous = latest.get(chosen, {})
+                        new_status = st.selectbox("Set review status", options, index=options.index(previous.get("status", "Unreviewed")))
+                        note = st.text_area("Evidence notes / alternative explanations", value=previous.get("note", ""))
+                        if st.form_submit_button("Save review"):
+                            monitor.review(chosen, new_status, note)
+                            st.rerun()
+                    history = [r for r in reviews if r["disclosure_id"] == chosen]
+                    if history:
+                        st.dataframe(history, hide_index=True)
+                st.download_button("Download evidence packet", json.dumps({"disclosure": row, "assessment": result,
+                                   "reviews": [r for r in reviews if r["disclosure_id"] == chosen]}, indent=2),
+                                   file_name="disclosure-review.json", mime="application/json")
+    with people:
+        st.subheader("Documented people and relationships")
+        st.caption("Only people present in imported disclosures appear here. Relationships carry no score by themselves.")
+        connections = {(r["official"], r["office"], r["owner"], r["relationship"], r.get("relationship_source_url", r["source_url"])) for r in records}
+        if connections:
+            st.dataframe([dict(zip(["Official", "Office", "Owner", "Relationship", "Evidence"], r)) for r in sorted(connections)],
+                         hide_index=True, column_config={"Evidence": st.column_config.LinkColumn("Evidence")})
+        else:
+            st.info("No people covered yet. Add disclosures with source links to begin monitoring.")
+    with imports:
+        st.subheader("Import public disclosures")
+        st.write("Upload a JSON array using the template below. Amounts are disclosed USD ranges, not estimated trade values. "
+                 "Use stable IDs for individual transactions, and new IDs for amendments. Non-self owners require relationship_source_url. "
+                 "Optional events require a title, date, matching symbol, and source_url.")
+        st.download_button("Download fictional format example", json.dumps(EXAMPLE, indent=2), "disclosure-format-example.json", "application/json")
+        upload = st.file_uploader("Disclosure JSON", type=["json"])
+        if upload is not None:
+            st.caption("Imports are atomic. Identical IDs and data are skipped; changed data with an existing ID is rejected.")
+            if st.button("Validate and import", disabled=demo, type="primary"):
+                try:
+                    count = monitor.import_records(upload.getvalue())
+                    st.session_state["official_import_result"] = f"Imported {count} new disclosures."
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+        if "official_import_result" in st.session_state:
+            st.success(st.session_state.pop("official_import_result"))
+    with method:
+        st.subheader("Transparent review rules")
+        st.dataframe([{"Signal": "Trade 0–14 days before linked event", "Points": 35},
+                      {"Signal": "At least 3 owner/security trades in trailing 30 days", "Points": 20},
+                      {"Signal": "Disclosed lower amount bound ≥ $100,000", "Points": 15},
+                      {"Signal": "Disclosure delay > 45 days", "Points": 15}], hide_index=True)
+        st.write("Elevated: 50+ points. Review: 1–49. Zero: no rule triggered. Scores are uncalibrated review priorities, "
+                 "not probabilities of wrongdoing. Timing is retrospective and uses supplied event links; same-day ordering is unknown. "
+                 "Repetition uses only imported trades and can be inflated by amendments. No market-return or portfolio comparison is performed.")
+        st.write("Coverage starts with manually normalized public disclosures; it is not a complete watchlist or real-time feed. "
+                 "No automated source polling, email alerts, identity resolution, or amendment reconciliation is connected yet. "
+                 "Review notes are local and append-only; they do not have authenticated reviewer identities.")
+        st.markdown("Official source starting points: [House disclosures](https://disclosures-clerk.house.gov/FinancialDisclosure) · "
+                    "[House guidance](https://ethics.house.gov/financial-disclosure/) · "
+                    "[Senate disclosure guidance](https://www.ethics.senate.gov/public/index.cfm/financialdisclosure)")
+        st.caption("Check source access and reuse terms before building a collection adapter. Disclosure delay is not itself evidence of insider trading.")

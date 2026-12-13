@@ -1,0 +1,160 @@
+"""Local paper-trial monitoring. Rendering never contacts a broker or sends orders."""
+from __future__ import annotations
+
+from datetime import timedelta
+import json
+import os
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import streamlit as st
+
+from .storage import Database
+from .timeutils import parse_timestamp,utc_now
+from .trial_ledger import read_trial_snapshot,request_trial_stop
+from .trial_monitor import runtime_snapshot
+
+LOCAL=ZoneInfo('America/Winnipeg')
+
+
+@st.cache_data(ttl=5,max_entries=8,show_spinner=False)
+def load_trial(database_path: str, trial_id: str):
+    return read_trial_snapshot(Database(Path(database_path)),trial_id)
+
+
+def local_time(value: str | None) -> str:
+    parsed=parse_timestamp(value)
+    return parsed.astimezone(LOCAL).strftime('%b %d, %I:%M %p %Z') if parsed else 'Not recorded'
+
+
+def window_text(next_open: str, plan: dict) -> str:
+    opened=parse_timestamp(next_open)
+    if opened is None: return 'The next entry window is not recorded yet.'
+    start=(opened+timedelta(minutes=plan['entry_window_start_minutes_after_open'])).astimezone(LOCAL)
+    end=(opened+timedelta(minutes=plan['entry_window_end_minutes_after_open'])).astimezone(LOCAL)
+    return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')}"
+
+
+@st.fragment(run_every=15)
+def trial_panel(database_path: str, project_root: str, trial_id: str):
+    try:
+        snapshot=load_trial(database_path,trial_id)
+    except (OSError,ValueError,KeyError) as exc:
+        st.error(f'The trial ledger could not be read: {exc}')
+        return
+    report=snapshot['report']
+    if report['status']=='not_armed':
+        st.info('No prospective paper trial is armed. A preview and healthy account reconciliation are required before arming it.')
+        return
+    plan=snapshot['plan']
+    root=Path(project_root)
+    session=Path(os.environ.get('FINANCE_AI_RUNTIME_SESSION',str(root/'logs'/'goal-paper-session.json')))
+    runtime=runtime_snapshot(session,root)
+    cycle=runtime.get('cycle') or {}
+    step=cycle.get('prospective_trial') or {}
+    signal=snapshot['signal'] or {}
+    control=snapshot.get('execution_control') or {}
+    target=signal.get('target')
+    selected=target or ('Cash' if signal else 'Awaiting signal')
+    with st.container(horizontal=True):
+        st.badge(report['status'].replace('_',' ').capitalize(),color='blue')
+        st.badge('Worker verified' if runtime['status']=='running' else runtime['status'].replace('_',' ').capitalize(),
+                 color='green' if runtime['status']=='running' else 'orange')
+        if st.button('Refresh',icon=':material/refresh:',key='trial_refresh'):
+            load_trial.clear(); st.rerun()
+    if control.get('frozen'):
+        st.error('Shared execution is frozen: '+str(control.get('reason') or 'Review required.'))
+    elif runtime['status']!='running':
+        st.warning(runtime['reason'])
+    if report['status']=='stopping':
+        st.warning('Stop requested. The worker will cancel pending buys and close trial positions during an open-market cycle.')
+    elif report['status'] in ('stopped','completed'):
+        st.info('This trial has ended. It will not restart automatically.')
+    elif step.get('status')=='waiting_market_open' and step.get('next_open'):
+        st.info('Waiting for market open. Next entry window: '+window_text(step['next_open'],plan),icon=':material/schedule:')
+    elif step.get('status') in ('risk_gate_blocked','global_execution_blocked','error','unresolved_order_waiting'):
+        st.warning('Worker action: '+step['status'].replace('_',' ')+'. '+str(step.get('reason') or step.get('error') or 'Review the order journal.'))
+    elif step.get('status'):
+        st.caption('Latest worker step: '+step['status'].replace('_',' ')+'.')
+    with st.container(horizontal=True):
+        st.metric('Selected asset',selected,border=True)
+        st.metric('Rule','126-session momentum',border=True)
+        st.metric('Rotation','Every 21 sessions',border=True)
+    if signal:
+        st.caption(f"Signal uses completed closes through {signal['signal_session']}. Times are shown in Winnipeg. The view refreshes every 15 seconds.")
+    age=runtime.get('cycle_age_seconds')
+    if age is not None and age>=0:
+        st.caption(f'Last completed worker cycle: {int(age)} seconds ago.')
+
+    filled=[order for order in snapshot['orders'] if order['filled_qty']>0]
+    marked=parse_timestamp(report.get('latest_mark_at'))
+    latest_fill=max((parse_timestamp(order['filled_at']) for order in filled if order['filled_at']),default=None)
+    measured=bool(marked and latest_fill and marked>=latest_fill)
+    latest=snapshot['marks'][-1] if snapshot['marks'] else None
+    with st.container(horizontal=True):
+        for leg,label in (('strategy','Momentum value'),('control','SPY control value')):
+            book=report['books'][leg]
+            value=f"${latest[leg+'_equity']:,.2f}" if measured else (f"${book['cash']:,.2f} cash" if not book['positions'] else 'Awaiting valuation')
+            change=f"{report['returns_after_modeled_costs'][leg]:+.2%}" if measured else None
+            st.metric(label,value,delta=change,border=True)
+        st.metric('Return difference',f"{report['excess_return']*100:+.2f} pp" if measured else 'Awaiting fills',border=True)
+    if measured:
+        st.caption('Last valuation: '+local_time(report['latest_mark_at'])+'. Price returns include modeled costs; dividends are excluded.')
+    else:
+        st.caption('Returns appear after broker fills and a subsequent valuation. No prospective performance result is available yet.')
+
+    with st.container(border=True):
+        st.subheader('Momentum vs SPY')
+        if measured:
+            frame=pd.DataFrame(snapshot['marks'])
+            frame['Time']=pd.to_datetime(frame['observed_at'],utc=True).dt.tz_convert(LOCAL)
+            frame['Momentum']=frame['strategy_equity']
+            frame['SPY control']=frame['control_equity']
+            st.line_chart(frame,x='Time',y=['Momentum','SPY control'],y_label='Virtual equity ($)',height=280)
+        else:
+            st.info('The comparison chart starts with the first valued paper positions. Each allocation begins with $100.')
+        st.caption('Exploratory forward test. The earlier historical robustness checks were not met, and market outperformance remains unproven.')
+
+    positions=[]
+    for leg,book in report['books'].items():
+        for symbol,quantity in book['positions'].items():
+            positions.append({'Allocation':'Momentum' if leg=='strategy' else 'SPY control','Asset':symbol,'Quantity':quantity})
+    st.subheader('Positions and orders')
+    if positions:
+        st.dataframe(positions,hide_index=True,column_config={'Quantity':st.column_config.NumberColumn(format='%.9f')})
+    else:
+        st.caption('No trial positions are held.')
+    visible_orders=[{'Allocation':'Momentum' if row['leg']=='strategy' else 'SPY control',
+                    'Session':row['execution_session'],'Asset':row['symbol'],'Side':row['side'].capitalize(),
+                    'Status':row['status'].replace('_',' '),'Requested ($)':row['notional'],
+                    'Filled quantity':row['filled_qty'],'Average fill ($)':row['filled_avg_price']}
+                   for row in reversed(snapshot['orders'])]
+    if visible_orders:
+        st.dataframe(visible_orders,hide_index=True,column_config={
+            'Requested ($)':st.column_config.NumberColumn(format='$%.2f'),
+            'Filled quantity':st.column_config.NumberColumn(format='%.9f'),
+            'Average fill ($)':st.column_config.NumberColumn(format='$%.4f')})
+    else:
+        st.caption('No trial orders have been sent. The preview does not place an order.')
+    with st.expander('Trial controls and limits'):
+        st.write(f"Initial virtual capital: ${plan['initial_cash_each_leg']} per allocation. Strategy loss stop: ${plan['strategy_loss_stop_dollars']}. Evaluation horizon: {plan['evaluation_sessions']} completed sessions.")
+        st.caption('The worker processes stop requests. If the worker is offline, positions remain open until it runs again.')
+        with st.form('trial_stop_form'):
+            confirm=st.checkbox('Request cancellation of pending buys and closure of this trial’s paper positions',key='trial_stop_confirmation',disabled=report['status']!='armed')
+            # Form widgets submit together; validate the checkbox on the server.
+            submitted=st.form_submit_button('Request trial stop',icon=':material/stop_circle:',disabled=report['status']!='armed')
+            if submitted:
+                if not confirm:
+                    st.error('Select the confirmation checkbox before requesting a stop.')
+                elif request_trial_stop(Database(Path(database_path)),trial_id,'dashboard_stop_request'):
+                    load_trial.clear(); st.rerun()
+        st.download_button('Download trial snapshot',data=json.dumps({'report':report,'signal':signal},indent=2),
+                           file_name='paper-trial-snapshot.json',mime='application/json',icon=':material/download:')
+
+
+def render(database_path: Path, project_root: Path):
+    st.title('Paper trial')
+    st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
+    Database(database_path).initialize()
+    trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')

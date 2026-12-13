@@ -1,0 +1,32 @@
+{
+  "trial_id": "momentum-forward-paper-v1",
+  "purpose": "Exploratory prospective paper execution and measurement, not promotion of a historically validated strategy.",
+  "prior_experiment": "etf-regime-research-v1",
+  "prior_result": "Rejected under the original historical consistency and drawdown criteria. Those results and criteria remain unchanged.",
+  "strategy": {"name": "cross_asset_momentum_126", "kind": "momentum", "lookback": 126, "rebalance_sessions": 21, "symbols": ["SPY", "QQQ", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC"]},
+  "benchmark": "SPY",
+  "initial_cash_each_leg": 100,
+  "max_buy_notional": 150,
+  "max_order_submissions_per_session": 4,
+  "cost_bps_each_fill": 10,
+  "strategy_loss_stop_dollars": 25,
+  "evaluation_sessions": 63,
+  "entry_window_start_minutes_after_open": 5,
+  "entry_window_end_minutes_after_open": 15,
+  "max_quote_age_seconds": 15,
+  "max_spread_bps": 15,
+  "max_mark_skew_seconds": 10,
+  "historical_feed": "sip",
+  "enabled_by_default": false,
+  "limitations": [
+    "Exploratory rule selection follows inspection of historical returns; all new observations begin after arming this frozen plan.",
+    "Historical rejection is preserved. This trial verifies execution and gathers genuinely later evidence; it does not certify an investment edge.",
+    "Both legs use real Alpaca paper fills and virtual $100 allocations inside the same paper account. They do not create separate brokerage accounts.",
+    "Book equity subtracts an additional modeled 10 bps per fill from virtual cash. This is distinct from broker-wide account equity.",
+    "Daily closes available before the execution session drive the signal; trades are allowed only 5–15 minutes after the regular open.",
+    "Market orders, partial fills, missed windows, quote gates, loss stops, and process downtime can cause execution to differ from the historical simulation.",
+    "Symbols held or pending for this trial are reserved from new event-strategy entries to avoid conflicting ownership.",
+    "No leverage, short sales, live broker host, or automatic restart after a completed or stopped trial is supported.",
+    "A 63-session comparison is preliminary prospective evidence; it is not an independent proof of persistent outperformance."
+  ]
+}

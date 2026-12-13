@@ -1,0 +1,39 @@
+# Research record
+
+This is an initial publication summary of local research as of December 13, 2026. Source declarations are versioned in `config/`; generated raw data and account artifacts are not distributed. Results below are recorded observations, not a promise of reproducibility without the original vendor data, entitlements, and date coverage.
+
+## ETF regime study
+
+`config/strategy_experiment_v1.json` declares a SPY 200-day trend/cash rule and a 126-session cross-asset momentum rule. The latter selects from SPY, QQQ, EFA, EEM, IEF, TLT, GLD, and DBC, with a 21-session rebalance interval. Signals use prior closes and execute at a later session open. Baseline costs are 5 bps per side, with a 20 bps stress case.
+
+Development: 2018–2020. Validation: 2021–2023. Later historical evaluation: 2024–December 11, 2026. The original IEX attempt failed coverage checks; the recorded comparison below uses SIP data.
+
+| Rule | Validation return | SPY | Later historical return | SPY | Original gate |
+| --- | ---: | ---: | ---: | ---: | --- |
+| SPY trend / cash | 24.76% | 32.33% | 40.66% | 54.19% | Rejected |
+| Cross-asset momentum | 48.89% | 32.33% | 78.33% | 54.19% | Rejected |
+
+Momentum had positive annual validation excess in only one year and a worse later drawdown (−20.75% versus SPY's −18.75%). Its larger aggregate return did not pass the declared consistency and drawdown requirements. Those criteria were not relaxed after inspecting the results.
+
+## SEC insider purchase study
+
+`config/insider_experiment_v1.json` declares original Form 4 direct common/ordinary-share purchase disclosures, one officer/director owner, qualifying disclosed notional of at least $500,000, price of at least $5, limited filing delay, and conservative plan/footnote filters. A fixed accession hash selects one eighth of eligible filings independently of returns.
+
+Entry is the first SPY trading-session open strictly after filing day; exit is the twentieth session close. Exact acceptance times are unavailable in the bulk tables, so same-day entry is forbidden. Validation uses 2023 filings; later historical evaluation uses 2024 through September 2026.
+
+| Period | Priced events / signals | Mean excess at 10 bps per side | At 30 bps per side |
+| --- | ---: | ---: | ---: |
+| Validation | 40 / 42 | +0.22 percentage points | −0.19 percentage points |
+| Later historical evaluation | 118 / 126 | −1.23 percentage points | −1.63 percentage points |
+
+**Rejected.** The original gate also penalizes missing-price events as full losses. Events overlap; these means are neither portfolio returns nor independent significance tests. Purchase code P is not independent verification of an exchange purchase. Delayed disclosures do not reveal contemporaneous private trading intent.
+
+## Prospective paper experiment
+
+`config/paper_trial_v1.json` preserves the rejected historical result and explicitly starts a new exploratory observation period. It uses the unchanged 126-session rule against real SPY paper fills, with two $100 virtual allocations, 10 bps additional modeled costs per fill, a $25 strategy loss stop, and a 63-session evaluation horizon. Broker executions and quote gates can differ from the historical simulation.
+
+At initial publication the maintainer's trial was armed but had no fills. A fresh clone has no trial state. This experiment can gather later evidence and exercise execution; it cannot undo historical rejection or establish persistent outperformance from a short sample. Paper dividend handling remains incomplete, so trial outputs are price-based returns rather than verified economic total returns.
+
+## New hypotheses
+
+Before testing another signal family, declare availability times, the universe, costs, execution timing, evaluation periods, coverage rules, and decision criteria. Preserve failures. Once historical results have informed selection, describe subsequent observations as prospective exploratory evidence rather than an untouched historical holdout.

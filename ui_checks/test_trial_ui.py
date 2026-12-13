@@ -1,0 +1,73 @@
+"""Run with a working Streamlit environment; never uses the production ledger."""
+from pathlib import Path
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'src'))
+sys.path.insert(0,str(ROOT/'tests'))
+
+from streamlit.testing.v1 import AppTest
+from finance_ai.execution import PaperExecutionService,PaperRiskLimits
+from finance_ai.paper_trial import ProspectivePaperTrial
+from finance_ai.storage import Database
+from test_paper_trial import Broker,Market,History,plan,NOW
+
+
+class TrialUiTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(); self.directory=Path(self.temp.name)
+        self.db=Database(self.directory/'test.sqlite3'); self.db.initialize()
+        self.broker=Broker()
+        executor=PaperExecutionService(self.db,self.broker,Market(self.broker),PaperRiskLimits(200,1000,1000),armed=True)
+        self.trial=ProspectivePaperTrial(self.db,executor,History(self.broker),plan()); self.trial.arm(NOW)
+        self.env=patch.dict(os.environ,{'FINANCE_AI_DB':str(self.db.path),'FINANCE_AI_RUNTIME_SESSION':str(self.directory/'absent.json')})
+        self.env.start()
+        self.no_broker=patch('finance_ai.providers.alpaca_paper.AlpacaPaperBroker._request',side_effect=AssertionError('UI must not call Alpaca'))
+        self.calls=self.no_broker.start()
+    def tearDown(self):
+        self.no_broker.stop(); self.env.stop(); self.temp.cleanup()
+    def app(self):
+        app=AppTest.from_file(str(ROOT/'dashboard.py'),default_timeout=30).run()
+        self.assertFalse(app.exception)
+        return app
+    def stop_button(self,app): return next(button for button in app.button if button.label=='Request trial stop')
+
+    def test_unfilled_view_has_no_performance_claim_and_no_broker_calls(self):
+        app=self.app()
+        self.assertEqual(app.radio[0].value,'Paper trial')
+        values={metric.label:metric.value for metric in app.metric}
+        self.assertEqual(values['Selected asset'],'DBC')
+        self.assertEqual(values['Return difference'],'Awaiting fills')
+        self.assertEqual(values['Momentum value'],'$100.00 cash')
+        self.calls.assert_not_called()
+
+    def test_stop_requires_confirmation_and_only_updates_local_trial_state(self):
+        app=self.app()
+        self.stop_button(app).click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(self.trial.state()['status'],'armed')
+        self.assertTrue(any('confirmation checkbox' in error.value for error in app.error))
+        app.checkbox(key='trial_stop_confirmation').check()
+        self.stop_button(app).click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(self.trial.state()['status'],'stopping')
+        self.assertEqual(self.trial.state()['stop_reason'],'dashboard_stop_request')
+        self.assertEqual(self.broker.submit_calls,0)
+        self.calls.assert_not_called()
+
+    def test_valued_positions_render_orders_returns_and_chart(self):
+        self.trial.run_once(NOW); self.trial.run_once(NOW)
+        app=self.app()
+        values={metric.label:metric.value for metric in app.metric}
+        self.assertEqual(values['Momentum value'],'$99.90')
+        self.assertEqual(values['Return difference'],'+0.00 pp')
+        self.assertGreaterEqual(len(app.dataframe),2)
+        self.assertTrue(app.get('vega_lite_chart'))
+        self.calls.assert_not_called()
+
+
+if __name__=='__main__': unittest.main()

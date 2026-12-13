@@ -1,0 +1,102 @@
+[
+  {
+    "category": "monetary_policy",
+    "keywords": ["federal funds", "interest rate", "monetary policy", "fomc"],
+    "symbols": ["SPY", "TLT", "XLF"],
+    "rationale": "Broad equities, long-duration Treasuries, and financials can react to monetary-policy surprises.",
+    "base_impact": 85,
+    "expected_abs_move_low": 0.002,
+    "expected_abs_move_high": 0.015,
+    "horizon_seconds": 3600
+  },
+  {
+    "category": "banking_regulation",
+    "keywords": ["bank capital", "banking regulation", "stress test", "liquidity requirement"],
+    "symbols": ["XLF", "KRE"],
+    "rationale": "Large and regional bank ETFs provide transparent first-pass exposure.",
+    "base_impact": 65,
+    "expected_abs_move_low": 0.001,
+    "expected_abs_move_high": 0.010,
+    "horizon_seconds": 14400
+  },
+  {
+    "category": "trade_tariffs",
+    "keywords": ["tariff", "import duty", "export restriction", "trade restriction"],
+    "symbols": ["SPY", "XLI", "SOXX"],
+    "rationale": "Trade restrictions can affect broad equities, industrial supply chains, and semiconductors.",
+    "base_impact": 80,
+    "expected_abs_move_low": 0.002,
+    "expected_abs_move_high": 0.020,
+    "horizon_seconds": 14400
+  },
+  {
+    "category": "securities_enforcement",
+    "keywords": ["trading suspension", "enforcement action", "securities fraud"],
+    "symbols": ["SPY"],
+    "rationale": "Broad-market context is recorded until a verified company identifier is available.",
+    "base_impact": 35,
+    "expected_abs_move_low": 0.0005,
+    "expected_abs_move_high": 0.005,
+    "horizon_seconds": 14400
+  },
+  {
+    "category": "inflation_cpi",
+    "keywords": ["consumer price index", "cpi release", "all urban consumers"],
+    "symbols": ["SPY", "TLT", "XLF"],
+    "rationale": "Inflation surprises can rapidly affect equity, Treasury, and financial-sector pricing.",
+    "base_impact": 90,
+    "expected_abs_move_low": 0.002,
+    "expected_abs_move_high": 0.018,
+    "horizon_seconds": 3600
+  },
+  {
+    "category": "inflation_ppi",
+    "keywords": ["producer price index", "ppi release", "final demand"],
+    "symbols": ["SPY", "TLT", "XLI"],
+    "rationale": "Producer-price surprises affect rate expectations and industrial margins.",
+    "base_impact": 75,
+    "expected_abs_move_low": 0.0015,
+    "expected_abs_move_high": 0.014,
+    "horizon_seconds": 3600
+  },
+  {
+    "category": "labor_market",
+    "keywords": ["employment situation", "unemployment rate", "nonfarm payroll", "job openings and labor turnover", "jolts"],
+    "symbols": ["SPY", "TLT", "IWM"],
+    "rationale": "Labor-market surprises can move rate expectations, broad equities, and smaller companies.",
+    "base_impact": 85,
+    "expected_abs_move_low": 0.002,
+    "expected_abs_move_high": 0.018,
+    "horizon_seconds": 3600
+  },
+  {
+    "category": "economic_growth",
+    "keywords": ["gross domestic product", "gdp estimate", "personal income and outlays", "personal consumption expenditures"],
+    "symbols": ["SPY", "TLT", "XLY"],
+    "rationale": "GDP and PCE releases affect growth, inflation, and rate expectations.",
+    "base_impact": 80,
+    "expected_abs_move_low": 0.0015,
+    "expected_abs_move_high": 0.015,
+    "horizon_seconds": 3600
+  },
+  {
+    "category": "sanctions",
+    "keywords": ["sanction", "ofac", "specially designated nationals"],
+    "symbols": ["SPY", "XLE", "XLI"],
+    "rationale": "Sanctions can affect broad risk assets, energy markets, and industrial supply chains.",
+    "base_impact": 70,
+    "expected_abs_move_low": 0.001,
+    "expected_abs_move_high": 0.015,
+    "horizon_seconds": 14400
+  },
+  {
+    "category": "executive_policy",
+    "keywords": ["executive order", "presidential action", "presidential memorandum", "emergency policy"],
+    "symbols": ["SPY", "XLI", "XLV"],
+    "rationale": "Executive policy can create broad and sector-specific regulatory exposure.",
+    "base_impact": 65,
+    "expected_abs_move_low": 0.001,
+    "expected_abs_move_high": 0.012,
+    "horizon_seconds": 14400
+  }
+]

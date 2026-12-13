@@ -1,0 +1,40 @@
+{
+  "experiment_id": "etf-regime-research-v1",
+  "declared_on": "2026-12-12",
+  "purpose": "Compare two fixed public-price signal families before considering prospective paper deployment.",
+  "data_start": "2016-01-01",
+  "data_end_exclusive": "2026-12-12",
+  "benchmark": "SPY",
+  "symbols": ["SPY", "QQQ", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC"],
+  "strategies": [
+    {"name": "trend_spy_200", "kind": "trend", "lookback": 200, "rebalance_sessions": 1, "symbols": ["SPY"]},
+    {"name": "cross_asset_momentum_126", "kind": "momentum", "lookback": 126, "rebalance_sessions": 21, "symbols": ["SPY", "QQQ", "EFA", "EEM", "IEF", "TLT", "GLD", "DBC"]}
+  ],
+  "periods": {
+    "development": ["2018-01-01", "2020-12-31"],
+    "validation": ["2021-01-01", "2023-12-31"],
+    "historical_holdout": ["2024-01-01", "2026-12-11"]
+  },
+  "starting_cash": 100000,
+  "one_way_cost_bps": 5,
+  "stress_one_way_cost_bps": 20,
+  "cash_yield": 0,
+  "selection": {
+    "minimum_sessions": 504,
+    "minimum_positive_excess_years": 2,
+    "require_positive_excess_return": true,
+    "require_drawdown_no_worse_than_benchmark": true,
+    "rank_eligible_by": "validation_excess_return",
+    "holdout_require_positive_excess_at_base_and_stress_cost": true
+  },
+  "limitations": [
+    "Retrospective historical holdout, not a claim that these dates or market history were unknown to the designer.",
+    "Two declared hypotheses; all results including failures must be retained. No parameter search or post-holdout tuning in this experiment.",
+    "Current-vintage adjusted OHLC approximates total returns; not a point-in-time corporate-action database.",
+    "Fixed surviving ETF universe chosen retrospectively; results do not establish stock-universe survivorship neutrality.",
+    "Configured feed may be IEX only, whose daily open and close differ from consolidated opening auctions and official closing prices.",
+    "Signals use prior completed closes and execute at the following session open with modeled adverse costs.",
+    "Idle cash earns zero; fractional shares and no leverage or short sales. Each period starts independently with the same cash.",
+    "A historical pass permits a prospective paper experiment, not a claim of future outperformance."
+  ]
+}
