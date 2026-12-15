@@ -1,9 +1,15 @@
 param(
     [string]$PythonExecutable = (Join-Path $env:USERPROFILE '.codex\runtimes\finance-ai-dashboard\Scripts\python.exe'),
-    [switch]$Watch
+    [switch]$Watch,
+    [string]$ProjectRoot
 )
 $ErrorActionPreference = 'Stop'
-$financeRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$financeBootstrapDirectory = Join-Path $env:LOCALAPPDATA 'FinanceAI'
+New-Item -ItemType Directory -Path $financeBootstrapDirectory -Force | Out-Null
+$financeBootstrapLog = Join-Path $financeBootstrapDirectory 'watchdog-startup.log'
+function Write-FinanceStartup([string]$Phase) { Add-Content -LiteralPath $financeBootstrapLog -Value ([DateTime]::UtcNow.ToString('o')+' pid='+$PID+' '+$Phase) }
+Write-FinanceStartup 'script_entered'
+$financeRoot = if ($ProjectRoot) { (Resolve-Path -LiteralPath $ProjectRoot).Path } else { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
 if (-not (Test-Path -LiteralPath $PythonExecutable)) { throw 'A working Python executable is required.' }
 $financeHasher = [Security.Cryptography.SHA256]::Create()
 try { $financeDigest = ([BitConverter]::ToString($financeHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($financeRoot)))).Replace('-','').Substring(0,16) }
@@ -13,6 +19,7 @@ $financeOwned = $false
 try {
     try { $financeOwned = $financeMutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $financeOwned = $true }
     if (-not $financeOwned) { Write-Output 'Another local service watchdog owns this project.'; return }
+    Write-FinanceStartup 'mutex_acquired'
     Set-Location -LiteralPath $financeRoot
     $env:PYTHONPATH = Join-Path $financeRoot 'src'
     $financeLogs = Join-Path $financeRoot 'logs'
@@ -46,13 +53,14 @@ try {
         return @{mode=$Mode; status='started'; process_id=$financeStarted.Id}
     }
     do {
+        Write-FinanceStartup 'checking_services'
         $financeChecks = @()
         foreach ($financeService in @(@('serve','goal-paper-session.json'),@('filings-watch','filings-session.json'))) {
             try { $financeChecks += Ensure-FinanceWorker $financeService[0] $financeService[1] }
             catch { $financeChecks += @{mode=$financeService[0];status='error';error=$_.Exception.Message} }
         }
         try {
-            $financeDashboard = & (Join-Path $PSScriptRoot 'start-dashboard.ps1') -PythonExecutable $PythonExecutable | Out-String | ConvertFrom-Json
+            $financeDashboard = & (Join-Path $PSScriptRoot 'start-dashboard.ps1') -PythonExecutable $PythonExecutable -ProjectRoot $financeRoot | Out-String | ConvertFrom-Json
             $financeChecks += @{mode='dashboard';status='available';process_id=$financeDashboard.process_id}
         } catch { $financeChecks += @{mode='dashboard';status='error';error=$_.Exception.Message} }
         $financeHealth = @{checked_at=[DateTime]::UtcNow.ToString('o'); watchdog_pid=$PID; services=$financeChecks}

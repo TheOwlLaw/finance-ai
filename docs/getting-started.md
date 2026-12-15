@@ -44,4 +44,6 @@ The PowerShell helpers under `scripts/` support the maintainer's recorded Window
 
 Optional per-user Windows recovery is available through `scripts/install-local-watchdog.ps1`, using system Windows PowerShell. It maintains the already-configured paper worker, filing collector, and local dashboard while logged in; it does not arm trading. See [corporate-filings.md](corporate-filings.md#windows-service-recovery) for operation and disabling it. There is no remote hosting or pre-login system service. Bind the dashboard to loopback: this release has no dashboard authentication layer.
 
+Treat the logon installer as experimental: its initial local scheduled launch was not verified and the task is disabled locally. Verify an actual new watchdog heartbeat before relying on reboot recovery. Manual worker and watchdog launching were verified independently.
+
 See [operations.md](operations.md) for the detailed development and operational record. Some paths and dated observations there describe the original local installation rather than a fresh checkout.
