@@ -42,6 +42,8 @@ The fixed plan allocates $100 virtual cash each to a momentum book and a SPY con
 
 The PowerShell helpers under `scripts/` support the maintainer's recorded Windows sessions. Pass `-PythonExecutable` to select your environment. The restart helper requires an existing session record and a verified closed, flat account; it is not a first-run installer. Use the direct commands above for initial setup.
 
-There is no startup service, remote hosting, or automatic recovery after a machine reboot. Bind the dashboard to loopback. Do not expose it publicly: this release has no dashboard authentication layer.
+Optional per-user Windows recovery is available through `scripts/install-local-watchdog.ps1`, using system Windows PowerShell. It maintains the already-configured paper worker, filing collector, and local dashboard while logged in; it does not arm trading. See [corporate-filings.md](corporate-filings.md#windows-service-recovery) for operation and disabling it. There is no remote hosting or pre-login system service. Bind the dashboard to loopback: this release has no dashboard authentication layer.
+
+Treat the logon installer as experimental: its initial local scheduled launch was not verified and the task is disabled locally. Verify an actual new watchdog heartbeat before relying on reboot recovery. Manual worker and watchdog launching were verified independently.
 
 See [operations.md](operations.md) for the detailed development and operational record. Some paths and dated observations there describe the original local installation rather than a fresh checkout.

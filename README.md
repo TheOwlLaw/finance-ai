@@ -32,6 +32,7 @@ Finance AI investigates whether public events and disclosures contain useful tra
 | **Company and asset mapping** | Deterministic relationships connect events to candidate securities and causal explanations. |
 | **Auditable predictions** | Rule-based classification, optional model classification, decision traces, availability timestamps, and exact-horizon outcome capture. |
 | **Disclosure research** | A reproducible SEC Form 4 purchase study with declared filters, delayed entries, costs, and missing-price accounting. |
+| **Corporate filing corpus** | Targeted SEC 8-Ks and linked releases, issuer/ticker checks, event categories, evidence-linked guidance wording, and actual retrieval timestamps. |
 | **Paper execution** | A fixed Alpaca paper host, explicit arming, bounded orders, idempotent client IDs, fill accounting, and reconciliation. |
 | **A real comparison** | Separate virtual strategy and SPY allocations, broker paper fills, modeled costs, and transparent limitations. |
 | **Local dashboard** | Trial state, verified worker health, next window, positions, fills, comparison chart, and a confirmation-required stop request. |
@@ -75,6 +76,7 @@ Copy `.env.example` to `.env`. Supply your own Alpaca credentials for data and p
 ```sh
 python -m finance_ai.cli run-once       # collect an event batch
 python -m finance_ai.cli trial-preview  # inspect the fixed trial target; no order
+python -m finance_ai.cli filings-scan   # capture corporate filing evidence; no broker access
 ```
 
 Leave the example execution switches disabled while exploring. The trial requires explicit arming and a healthy reconciliation; running the dashboard alone does not execute it. [Setup, arming, stopping, and service operation →](docs/getting-started.md)
@@ -109,6 +111,8 @@ docs/            Setup, architecture, methods, and operational details
 ```
 
 Local `.env`, datasets, databases, research-run artifacts, broker logs, and backups are excluded from Git. Only source, declared configurations, synthetic test fixtures, and curated documentation are published.
+
+The **Corporate filings** workspace browses the local 8-K corpus. `filings-watch` collects it every 15 minutes in a separate process. [Coverage and interpretation →](docs/corporate-filings.md)
 
 ## Roadmap
 

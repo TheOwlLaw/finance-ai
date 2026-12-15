@@ -1,9 +1,10 @@
 param(
     [string]$PythonExecutable = (Join-Path $env:USERPROFILE '.codex\runtimes\finance-ai-dashboard\Scripts\python.exe'),
-    [ValidateRange(1024,65535)][int]$Port = 8501
+    [ValidateRange(1024,65535)][int]$Port = 8501,
+    [string]$ProjectRoot
 )
 $ErrorActionPreference = 'Stop'
-$financeProject = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$financeProject = if ($ProjectRoot) { (Resolve-Path -LiteralPath $ProjectRoot).Path } else { (Resolve-Path (Join-Path $PSScriptRoot '..')).Path }
 if (-not (Test-Path -LiteralPath $PythonExecutable)) {
     throw 'Dashboard Python was not found. Pass -PythonExecutable for a local environment with Streamlit 1.57 or newer.'
 }

@@ -26,6 +26,7 @@ from .strategy_experiment import execute_experiment
 from .insider_experiment import execute_study
 from .providers.sec_insiders import SecInsiderArchive
 from .paper_trial import ProspectivePaperTrial,save_trial_status
+from .filing_research import SecFilingResearch
 
 
 def project_root() -> Path:
@@ -56,7 +57,7 @@ def build_service(settings: Settings) -> ObserverService:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Finance AI rapid-event observer (market data only; no orders)")
     parser.add_argument("command", choices=("init-db", "run-once", "run-cycle", "classify-existing", "enrich-existing", "phase10-audit", "reconcile-paper",
-                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "trial-preview", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
+                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "filings-scan", "filings-watch", "trial-preview", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
     parser.add_argument("--benchmark", default="SPY")
     parser.add_argument("--cost-bps", type=float, default=10)
     parser.add_argument("--materiality-bps", type=float, default=5)
@@ -66,6 +67,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = project_root()
     settings = Settings.from_env(root)
+    if args.command in ('filings-scan', 'filings-watch'):
+        import time
+        policy = json.loads((root/'config'/'filing_research.json').read_text(encoding='utf-8'))
+        collector = SecFilingResearch(Database(settings.database_path), settings.database_path.parent/'corporate_filings',
+                                     policy, settings.user_agent)
+        while True:
+            print(json.dumps(collector.collect()), flush=True)
+            if args.command == 'filings-scan':
+                return 0
+            time.sleep(policy['poll_seconds'])
     if args.command.startswith('trial-'):
         if not settings.alpaca_api_key or not settings.alpaca_secret_key:
             parser.error('trial commands require Alpaca paper credentials')
