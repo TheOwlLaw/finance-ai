@@ -7,7 +7,9 @@ from urllib.parse import urljoin, urlsplit
 from .providers.feeds import LinkCollector
 
 
-CLAIM_VERSION = 'explicit-guidance-statements-v1'
+LEGACY_CLAIM_VERSION = 'explicit-guidance-statements-v1'
+CLAIM_VERSION = 'explicit-guidance-statements-v2'
+SUPPORTED_CLAIM_VERSIONS = frozenset((LEGACY_CLAIM_VERSION,CLAIM_VERSION))
 LABEL = re.compile(r'\b(?:press\s+release|earnings\s+(?:release|presentation)|financial\s+presentation|'
                    r'cfo\s+commentary|supplemental\s+financial|exhibit\s*99|99\.\d+)\b', re.I)
 NEGATIVE_CONTEXT = re.compile(r'\b(?:not|no|never|may|might|could|would|will|expects?|expected|'
@@ -49,12 +51,14 @@ def select_exhibit_links(payload: bytes, document_url: str, limit: int) -> dict:
     return {'selected': rows[:limit], 'deferred': max(0, len(rows)-limit), 'rejected': rejected}
 
 
-def guidance_statements(text: str) -> list[dict]:
+def guidance_statements(text: str, version: str = CLAIM_VERSION) -> list[dict]:
     """Statements about guidance, not consensus surprises or return forecasts.
 
     Narrow grammar deliberately misses ambiguous tables, implicit comparisons, and
     future intentions. Offsets refer to the exact stored plaintext, never model output.
     """
+    if version not in SUPPORTED_CLAIM_VERSIONS:
+        raise ValueError('unsupported guidance statement parser version')
     claims = []
     for pattern in (ACTIVE, PASSIVE):
         for match in pattern.finditer(text):
@@ -62,6 +66,9 @@ def guidance_statements(text: str) -> list[dict]:
                                  text.rfind('? ', 0, match.start()), text.rfind('\n', 0, match.start()))
             prefix = text[max(sentence_start+1, match.start()-100):match.start()]
             bridge = match.groupdict().get('bridge', '') or ''
+            if version != LEGACY_CLAIM_VERSION and ('%' in bridge or re.search(
+                    r'^\s+(?:could|would|may|might|is expected)\b',text[match.end():match.end()+40],re.I)):
+                continue
             if NEGATIVE_CONTEXT.search(prefix + ' ' + bridge) or OTHER_OBJECT.search(bridge):
                 continue
             # Changes described relative to prior results are not necessarily a guidance revision.
@@ -73,7 +80,7 @@ def guidance_statements(text: str) -> list[dict]:
             claims.append({'kind': 'explicit_guidance_statement', 'statement_direction': VERBS[match['verb'].lower()],
                            'match_start': match.start(), 'match_end': match.end(),
                            'evidence_start': start, 'evidence_end': end, 'evidence': text[start:end],
-                           'parser_version': CLAIM_VERSION, 'return_direction': None})
+                           'parser_version': version, 'return_direction': None})
     return sorted(claims, key=lambda row: row['match_start'])
 
 

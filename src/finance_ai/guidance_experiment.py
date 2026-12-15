@@ -7,7 +7,7 @@ import json
 import math
 from pathlib import Path
 
-from .filing_exhibits import CLAIM_VERSION
+from .filing_exhibits import SUPPORTED_CLAIM_VERSIONS
 from .filing_research import SecFilingResearch, read_filing_research
 from .guidance_backtest import prepare_signals, event_outcome, summarize_events, simulate_guidance_tilt
 from .insider_experiment import daily_prices
@@ -26,7 +26,7 @@ def save(path: Path, value):
 
 def validate_plan(plan):
     if (plan['required_form']!='8-K' or plan['required_item']!='2.02' or
-        plan['required_captured_wording']!='raised' or plan['claim_parser_version']!=CLAIM_VERSION or
+        plan['required_captured_wording']!='raised' or plan['claim_parser_version'] not in SUPPORTED_CLAIM_VERSIONS or
         plan['benchmark']!='SPY' or plan['market_feed']!='sip' or plan['portfolio']['residual_asset']!='SPY'):
         raise ValueError('unsupported guidance experiment policy')
     low,high = map(date.fromisoformat,plan['filing_dates'])
@@ -68,6 +68,7 @@ def collect_corpus(plan, directory, user_agent, progress=print):
     limits = plan['collection']
     policy = {**limits,'issuers':plan['issuers'],'filing_dates':plan['filing_dates'],
               'required_form':plan['required_form'],'required_item':plan['required_item'],
+              'claim_parser_version':plan['claim_parser_version'],
               'lookback_days':1,'poll_seconds':900}
     database = Database(directory/'corpus.sqlite3')
     fetch = HistoricalFilingFetch(directory/'sec_responses',plan['filing_dates'],limits['max_history_files_per_issuer'],
@@ -181,18 +182,20 @@ def evaluate(plan, selection, prices, sessions, corpus_complete, corpus_report, 
 
 def render_report(result):
     lines=['# Explicit guidance / SPY-funded tilt study','',f"Decision: **{result['decision']}**.",'',result['interpretation'],'',
-           f"Selected filing events: {len(result['selection']['signals'])}. Complete declared corpus: {result['corpus_complete']}.",'',
-           '| Cost per side | Filing period | Priced events | Mean five-session excess |', '|---|---|---:|---:|']
+           f"Selected filing events: {len(result['selection']['signals'])}. Complete declared corpus: {result['corpus_complete']}."]
     for cost,scenario in result['scenarios'].items():
+        lines.extend(['',f'## {cost} bps per trade','',
+                      '| Cost per side | Filing period | Priced events | Mean five-session excess (pp) |',
+                      '|---|---|---:|---:|'])
         for period,summary in scenario['periods'].items():
             excess=summary['mean_net_excess_return']
-            lines.append(f"| {cost} bps | {period} | {summary['evaluated_events']} | {excess:.2%} |" if excess is not None else
+            lines.append(f"| {cost} bps | {period} | {summary['evaluated_events']} | {excess*100:+.2f} |" if excess is not None else
                          f"| {cost} bps | {period} | 0 | unavailable |")
         portfolio=scenario['portfolio']
         if portfolio.get('status')=='coverage_failure':
             lines.extend(['',f"Portfolio at {cost} bps: coverage failure: {portfolio['error']}"])
         else:
-            lines.extend(['',f"Portfolio at {cost} bps: {portfolio['performance']['total_return']:.2%}; gross SPY: {portfolio['benchmark_performance']['total_return']:.2%}; excess: {portfolio['excess_return']:.2%}.",
+            lines.extend(['',f"Portfolio at {cost} bps: {portfolio['performance']['total_return']:.2%}; gross SPY: {portfolio['benchmark_performance']['total_return']:.2%}; excess: {portfolio['excess_return']*100:+.2f} percentage points.",
                           f"Drawdown: {portfolio['performance']['max_drawdown']:.2%}; SPY: {portfolio['benchmark_performance']['max_drawdown']:.2%}. Evaluation: {portfolio['start']} through {portfolio['end']}."])
     lines.extend(['','## Original rejection reasons','']+['- '+reason for reason in result['rejection_reasons']])
     lines.extend(['','Secondary 20-session diagnostics cannot rescue the primary test. Current-issuer selection, uncertified document vintages, imperfect wording/subject extraction, source gaps, and adjusted-price simulation limit interpretation. No paper orders or trial settings were changed.'])

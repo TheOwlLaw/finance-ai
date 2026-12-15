@@ -1,5 +1,6 @@
 {
   "purpose": "Prospective corporate information capture; no direction or trading eligibility is inferred from an item code.",
+  "claim_parser_version": "explicit-guidance-statements-v2",
   "issuers": [
     {"symbol": "AAPL", "cik": "0000320193"},
     {"symbol": "MSFT", "cik": "0000789019"},

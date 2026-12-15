@@ -13,7 +13,7 @@ import time
 
 from .providers.feeds import fetch_bytes
 from .timeutils import utc_now
-from .filing_exhibits import CLAIM_VERSION, guidance_statements, select_exhibit_links, summarize_guidance
+from .filing_exhibits import CLAIM_VERSION, SUPPORTED_CLAIM_VERSIONS, guidance_statements, select_exhibit_links, summarize_guidance
 
 
 ITEMS = {
@@ -56,16 +56,26 @@ class FilingText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in ('script', 'style', 'head', 'ix:hidden'):
             self.depth += 1
+        elif not self.depth and tag in ('p','div','h1','h2','h3','h4','h5','h6','li','tr','table','section','article','br'):
+            self.parts.append('\n')
+        elif not self.depth and tag in ('td','th'):
+            self.parts.append(' ')
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style', 'head', 'ix:hidden') and self.depth:
             self.depth -= 1
+        elif not self.depth and tag in ('p','div','h1','h2','h3','h4','h5','h6','li','tr','table','section','article'):
+            self.parts.append('\n')
+        elif not self.depth and tag in ('td','th'):
+            self.parts.append(' ')
 
     def handle_data(self, data):
         if not self.depth:
             self.parts.append(data)
 
-    def text(self):
+    def text(self, preserve_blocks=False):
+        if preserve_blocks:
+            return '\n'.join(' '.join(line.split()) for line in ''.join(self.parts).splitlines() if line.strip())
         return ' '.join(' '.join(self.parts).split())
 
 
@@ -154,6 +164,9 @@ class SecFilingResearch:
             if low > high or high > self.clock().date():
                 raise ValueError('historical filing dates are invalid or in the future')
         self._last_request = None
+        self.claim_version = policy.get('claim_parser_version',CLAIM_VERSION)
+        if self.claim_version not in SUPPORTED_CLAIM_VERSIONS:
+            raise ValueError('unsupported filing claim parser version')
 
     def _request(self, url, accept):
         if self._last_request is not None:
@@ -209,16 +222,16 @@ class SecFilingResearch:
                 if not payload or len(payload) > self.policy['max_document_bytes']:
                     raise ValueError('exhibit is empty or exceeds the byte limit')
                 parser = FilingText(); parser.feed(payload.decode('utf-8', errors='replace')); parser.close()
-                full_text = parser.text()
+                full_text = parser.text(preserve_blocks=self.claim_version!= 'explicit-guidance-statements-v1')
                 if len(full_text) < 100 or re.search(r'access denied|undeclared automated|request rate threshold|your request originates', full_text[:3000], re.I):
                     raise ValueError('exhibit response is not readable evidence')
                 text = full_text[:self.policy['max_text_characters']]
-                claims = guidance_statements(text)
+                claims = guidance_statements(text,version=self.claim_version)
                 digest, path = self._archive(payload, '.document')
                 with self.database.connect() as connection:
                     cursor = connection.execute('INSERT OR IGNORE INTO corporate_filing_exhibits VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                         (link['accession'], link['document_url'], link['label'], link['discovered_at'], observed,
-                         digest, str(path), text, int(len(full_text)>len(text)), json.dumps(claims), CLAIM_VERSION))
+                         digest, str(path), text, int(len(full_text)>len(text)), json.dumps(claims), self.claim_version))
                     if cursor.rowcount == 1:
                         report['exhibits_captured'] += 1
                         report['guidance_statements_captured'] += len(claims)
