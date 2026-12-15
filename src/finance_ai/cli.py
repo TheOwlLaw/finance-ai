@@ -27,6 +27,7 @@ from .insider_experiment import execute_study
 from .providers.sec_insiders import SecInsiderArchive
 from .paper_trial import ProspectivePaperTrial,save_trial_status
 from .filing_research import SecFilingResearch
+from .guidance_experiment import execute_study as execute_guidance_study
 
 
 def project_root() -> Path:
@@ -57,7 +58,7 @@ def build_service(settings: Settings) -> ObserverService:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Finance AI rapid-event observer (market data only; no orders)")
     parser.add_argument("command", choices=("init-db", "run-once", "run-cycle", "classify-existing", "enrich-existing", "phase10-audit", "reconcile-paper",
-                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "filings-scan", "filings-watch", "trial-preview", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
+                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "guidance-experiment", "filings-scan", "filings-watch", "trial-preview", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
     parser.add_argument("--benchmark", default="SPY")
     parser.add_argument("--cost-bps", type=float, default=10)
     parser.add_argument("--materiality-bps", type=float, default=5)
@@ -67,6 +68,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = project_root()
     settings = Settings.from_env(root)
+    if args.command=='guidance-experiment':
+        if not settings.alpaca_api_key or not settings.alpaca_secret_key:
+            parser.error('guidance research requires Alpaca market-data and read-only calendar access')
+        history=AlpacaMarketData(settings.alpaca_api_key,settings.alpaca_secret_key,'sip')
+        calendar=AlpacaPaperBroker(settings.alpaca_api_key,settings.alpaca_secret_key).calendar
+        result=execute_guidance_study(args.experiment or root/'config'/'guidance_experiment_v1.json',
+            args.output or root/'research_runs'/'explicit-guidance-tilt-v1',settings.user_agent,history,calendar,
+            progress=lambda row:print(json.dumps(row),flush=True))
+        print(json.dumps({'decision':result['decision'],'signals':len(result['selection']['signals']),
+                          'rejection_reasons':result.get('rejection_reasons',[])}))
+        return 0
     if args.command in ('filings-scan', 'filings-watch'):
         import time
         policy = json.loads((root/'config'/'filing_research.json').read_text(encoding='utf-8'))
