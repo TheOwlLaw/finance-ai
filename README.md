@@ -32,7 +32,7 @@ Finance AI investigates whether public events and disclosures contain useful tra
 | **Company and asset mapping** | Deterministic relationships connect events to candidate securities and causal explanations. |
 | **Auditable predictions** | Rule-based classification, optional model classification, decision traces, availability timestamps, and exact-horizon outcome capture. |
 | **Disclosure research** | A reproducible SEC Form 4 purchase study with declared filters, delayed entries, costs, and missing-price accounting. |
-| **Corporate filing corpus** | Targeted SEC 8-K primary documents, issuer/ticker checks, event-item categories, hashed evidence, and actual retrieval timestamps. |
+| **Corporate filing corpus** | Targeted SEC 8-Ks and linked releases, issuer/ticker checks, event categories, evidence-linked guidance wording, and actual retrieval timestamps. |
 | **Paper execution** | A fixed Alpaca paper host, explicit arming, bounded orders, idempotent client IDs, fill accounting, and reconciliation. |
 | **A real comparison** | Separate virtual strategy and SPY allocations, broker paper fills, modeled costs, and transparent limitations. |
 | **Local dashboard** | Trial state, verified worker health, next window, positions, fills, comparison chart, and a confirmation-required stop request. |

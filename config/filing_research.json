@@ -12,6 +12,8 @@
   ],
   "lookback_days": 30,
   "max_documents_per_scan": 8,
+  "max_exhibits_per_scan": 6,
+  "max_exhibits_per_filing": 3,
   "poll_seconds": 900,
   "min_request_interval_seconds": 0.5,
   "max_document_bytes": 3000000,

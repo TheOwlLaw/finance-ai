@@ -32,7 +32,9 @@ def render(database_path: Path):
     if not data['documents']:
         st.info('No filing documents captured yet. Run `python -m finance_ai.cli filings-scan`, or keep `filings-watch` running.')
         return
-    st.info('Content observed at is our first saved retrieval time. Filing date and reported acceptance time do not establish first public availability. Exhibits linked from the main filing are not collected yet.')
+    st.info('Content observed at is our first saved retrieval time. Filing date and reported acceptance time do not establish first public availability. Selected same-filing exhibits have their own capture times.')
+    if run:
+        st.caption(f"Exhibits, latest scan: {run.get('exhibits_captured', 0)} new · {run.get('exhibits_already_captured', 0)} already captured · {run.get('exhibits_deferred', 0)} pending · {run.get('exhibits_excluded_by_limit', 0)} excluded by per-filing cap")
     rows = data['documents']
     symbols = st.multiselect('Companies', sorted({row['symbol'] for row in rows}))
     features = st.multiselect('Filing categories', sorted({feature for row in rows for feature in row['features']}))
@@ -51,5 +53,25 @@ def render(database_path: Path):
         if chosen['text_truncated']:
             st.caption('The searchable text was truncated at the configured limit; the complete response is archived locally.')
         st.text_area('Captured text', chosen['text_content'], height=360, disabled=True)
+        exhibits = chosen.get('exhibits', [])
+        if exhibits:
+            st.subheader('Supporting exhibits')
+            summary = chosen['guidance_summary']
+            st.caption(f"Captured guidance wording: {summary['captured_wording']} · {summary['statement_matches']} matches in {summary['supporting_exhibits']} exhibits. Repeated wording belongs to one filing event, not independent signals.")
+            exhibit = st.selectbox('Read supporting exhibit', exhibits, format_func=lambda row: row['label'])
+            st.link_button('Open original SEC exhibit', exhibit['document_url'])
+            st.caption(f"Content observed at: {exhibit['content_observed_at']} · SHA-256: {exhibit['content_hash']}")
+            st.text_area('Captured exhibit text', exhibit['text_content'], height=360, disabled=True)
+            if exhibit['text_truncated']:
+                st.caption('Exhibit text and feature extraction were truncated at the configured limit. The full response is archived locally.')
+            st.caption(f"Statement parser: {exhibit['parser_version']}. Matches describe document wording, not verified surprises or price predictions.")
+            claims = exhibit['guidance_statements']
+            if claims:
+                st.dataframe([{'Statement direction': row['statement_direction'], 'Source wording': row['evidence']}
+                              for row in claims], hide_index=True, width='stretch')
+            else:
+                st.caption('No explicit guidance-revision grammar matched. Numeric outlook tables and implicit comparisons are not interpreted.')
+        else:
+            st.caption('No supporting exhibit has been captured for this filing. This does not prove that no exhibit exists.')
         st.download_button('Download captured evidence', json.dumps(chosen, indent=2),
                            file_name=f"{chosen['accession']}.json", mime='application/json')
