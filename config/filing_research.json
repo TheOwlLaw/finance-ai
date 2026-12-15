@@ -1,0 +1,19 @@
+{
+  "purpose": "Prospective corporate information capture; no direction or trading eligibility is inferred from an item code.",
+  "issuers": [
+    {"symbol": "AAPL", "cik": "0000320193"},
+    {"symbol": "MSFT", "cik": "0000789019"},
+    {"symbol": "NVDA", "cik": "0001045810"},
+    {"symbol": "AMD", "cik": "0000002488"},
+    {"symbol": "XOM", "cik": "0002115436", "identity_source": "https://www.sec.gov/edgar/browse/?CIK=0002115436&owner=include", "identity_note": "Current holding-company issuer following the July 2026 reorganization; this is a prospective watchlist, not a historical security master."},
+    {"symbol": "WMT", "cik": "0000104169"},
+    {"symbol": "JPM", "cik": "0000019617"},
+    {"symbol": "LMT", "cik": "0000936468"}
+  ],
+  "lookback_days": 30,
+  "max_documents_per_scan": 8,
+  "poll_seconds": 900,
+  "min_request_interval_seconds": 0.5,
+  "max_document_bytes": 3000000,
+  "max_text_characters": 120000
+}

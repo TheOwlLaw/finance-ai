@@ -32,7 +32,7 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 
 
 st.set_page_config(page_title="Finance AI — Paper trading", page_icon=":material/monitoring:", layout="wide")
-section = st.sidebar.radio("Research workspace", ["Paper trial", "Rapid events", "Public official trades"])
+section = st.sidebar.radio("Research workspace", ["Paper trial", "Rapid events", "Corporate filings", "Public official trades"])
 if section == 'Paper trial':
     from finance_ai.trial_ui import render
     render(Settings.from_env(ROOT).database_path,ROOT)
@@ -40,6 +40,10 @@ if section == 'Paper trial':
 if section == "Public official trades":
     from finance_ai.official_trades_ui import render
     render(Settings.from_env(ROOT).database_path.parent)
+    st.stop()
+if section == 'Corporate filings':
+    from finance_ai.filing_research_ui import render
+    render(Settings.from_env(ROOT).database_path)
     st.stop()
 
 st.title("Rapid Event Observer")

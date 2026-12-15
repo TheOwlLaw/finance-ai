@@ -36,6 +36,22 @@ class TrialUiTests(unittest.TestCase):
         return app
     def stop_button(self,app): return next(button for button in app.button if button.label=='Request trial stop')
 
+    def test_corporate_filings_view_reads_local_evidence_without_broker_calls(self):
+        from finance_ai.filing_research import SecFilingResearch
+        from test_filing_research import policy, submissions, DOCUMENT, NOW as CAPTURE_TIME
+        def fake_fetch(url, *_args, **_kwargs):
+            return submissions() if url.endswith('.json') else DOCUMENT
+        with patch('finance_ai.filing_research.time.sleep'):
+            SecFilingResearch(self.db, self.directory/'filings', policy(), 'Test test@example.com',
+                              fetch=fake_fetch, clock=lambda: CAPTURE_TIME).collect()
+        app=self.app()
+        app.radio[0].set_value('Corporate filings').run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.title[0].value,'Corporate filing research')
+        self.assertEqual(app.metric[0].value,'1')
+        self.assertIn('synthetic earnings report',app.text_area[0].value)
+        self.calls.assert_not_called()
+
     def test_unfilled_view_has_no_performance_claim_and_no_broker_calls(self):
         app=self.app()
         self.assertEqual(app.radio[0].value,'Paper trial')
