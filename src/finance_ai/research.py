@@ -86,7 +86,7 @@ def injection_indicators(text: str) -> tuple[str, ...]:
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v4"
+    version = "conservative-rules-v5"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -107,6 +107,8 @@ class ConservativeEventClassifier:
         signal_type = signal_type_for(decision_category, "direct" if explicit_company else None,
                                       explicit_company).value
         rejections: list[str] = []
+        if (reference_time - now).total_seconds() > 5:
+            rejections.append("publication timestamp is in the future; freshness cannot be verified")
         if age > policy.max_age_seconds:
             rejections.append(f"event is stale ({age:.0f}s old; limit {policy.max_age_seconds}s)")
         if impact_score < policy.min_impact_score:
