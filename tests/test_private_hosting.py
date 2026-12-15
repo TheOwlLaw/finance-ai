@@ -1,0 +1,51 @@
+from datetime import datetime, timezone, timedelta
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+
+from finance_ai.trial_monitor import verify_linux_process
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class PrivateHostingTests(unittest.TestCase):
+    def test_linux_identity_rejects_reused_pid_and_zombie(self):
+        with tempfile.TemporaryDirectory() as directory:
+            proc = Path(directory)
+            (proc / '123').mkdir()
+            (proc / 'stat').write_text('btime 1000\n')
+            fields = ['S'] + ['0'] * 18 + ['500']
+            path = proc / '123' / 'stat'
+            path.write_text('123 (worker (paper)) ' + ' '.join(fields))
+            started = datetime.fromtimestamp(1005, timezone.utc)
+            self.assertTrue(verify_linux_process(123, started, proc, 100)['alive'])
+            self.assertFalse(verify_linux_process(123, started + timedelta(seconds=10), proc, 100)['alive'])
+            fields[0] = 'Z'
+            path.write_text('123 (worker) ' + ' '.join(fields))
+            self.assertFalse(verify_linux_process(123, started, proc, 100)['alive'])
+            self.assertFalse(verify_linux_process(124, started, proc, 100)['alive'])
+
+    def test_launcher_import_is_inert_and_commands_are_fixed(self):
+        spec = importlib.util.spec_from_file_location('private_service', ROOT / 'deploy/private/service.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.command('worker')[-1], 'serve')
+        self.assertEqual(module.command('filings')[-1], 'filings-watch')
+        dashboard = module.command('dashboard')
+        self.assertEqual(dashboard[dashboard.index('--server.address') + 1], '127.0.0.1')
+        with self.assertRaises(ValueError):
+            module.command('arbitrary command')
+
+    def test_review_defaults_disarm_and_require_explicit_host_readiness(self):
+        env = (ROOT / 'deploy/private/host.env.example').read_text()
+        self.assertIn('FINANCE_AI_PAPER_ARMED=false', env)
+        self.assertIn('FINANCE_AI_AUTO_PAPER_ENABLED=false', env)
+        unit = (ROOT / 'deploy/private/finance-ai@.service').read_text()
+        self.assertIn('ConditionPathExists=/etc/finance-ai/ready', unit)
+        self.assertIn('KillMode=control-group', unit)
+        self.assertIn('User=finance-ai', unit)
+
+
+if __name__ == '__main__':
+    unittest.main()

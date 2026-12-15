@@ -1,0 +1,60 @@
+"""Linux systemd entry point. Importing this module never starts a service."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import uuid
+
+
+def command(role: str) -> list[str]:
+    if role == 'worker':
+        return [sys.executable, '-m', 'finance_ai.cli', 'serve']
+    if role == 'filings':
+        return [sys.executable, '-m', 'finance_ai.cli', 'filings-watch']
+    if role == 'dashboard':
+        return [sys.executable, '-m', 'streamlit', 'run', 'dashboard.py',
+                '--server.address', '127.0.0.1', '--server.port', '8501',
+                '--server.headless', 'true', '--browser.gatherUsageStats', 'false']
+    raise ValueError('Unknown service role')
+
+
+def main() -> int:
+    import fcntl  # Linux only; this package is not a Windows service installer.
+    role = sys.argv[1] if len(sys.argv) == 2 else ''
+    args = command(role)
+    root = Path(__file__).resolve().parents[2]
+    if (root / '.env').exists():
+        raise RuntimeError('Cloud checkout must not contain a dotenv file')
+    logs = root / 'logs'
+    logs.mkdir(exist_ok=True)
+    with (logs / f'{role}.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run_id = uuid.uuid4().hex[:12]
+        out_path = logs / f'{role}-{run_id}.log'
+        err_path = logs / f'{role}-{run_id}.err.log'
+        with out_path.open('a') as stdout, err_path.open('a') as stderr:
+            started = datetime.now(timezone.utc).isoformat()
+            child = subprocess.Popen(args, cwd=root, stdout=stdout, stderr=stderr)
+            def stop(_signum, _frame):
+                if child.poll() is None:
+                    child.terminate()
+            signal.signal(signal.SIGTERM, stop)
+            signal.signal(signal.SIGINT, stop)
+            name = 'goal-paper' if role == 'worker' else role
+            record = {'process_id': child.pid, 'started_at_utc': started,
+                      'project': str(root), 'stdout': str(out_path),
+                      'stderr': str(err_path), 'python': sys.executable}
+            target = logs / f'{name}-session.json'
+            temp = target.with_suffix('.tmp')
+            temp.write_text(json.dumps(record, indent=2), encoding='utf-8')
+            os.replace(temp, target)
+            return child.wait()
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

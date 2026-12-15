@@ -1,0 +1,45 @@
+# Private hosting review
+
+Status: proposed, not provisioned. No credentials or local trading state have been uploaded.
+
+## Proposed host and access
+
+One Ubuntu 24.04 LTS VM, 1 vCPU, 2 GiB RAM, 50 GiB SSD. DigitalOcean's regular Basic plan is currently $12 USD/month, excluding tax, optional backups and excess usage. Pricing checked 2026-12-15 against https://www.digitalocean.com/pricing/droplets. This size is a starting estimate; measure memory and disk use before arming. No paid resource is created by this package.
+
+Use a dedicated `finance-ai` system account, a single checkout at `/srv/finance-ai`, and its own virtual environment. Install editable (`.venv/bin/pip install -e .`) so the existing source-relative configuration paths remain valid. Retain data, logs, research_runs and backups on the VM's persistent disk. Do not use multiple replicas: the SQLite ledger and broker execution must have one active host.
+
+Only SSH is reachable from outside. Permit port 22 only from the owner's IP or private VPN; use SSH keys and disable password/root login. Dashboard binds to loopback. Access it with:
+
+```sh
+ssh -N -L 8501:127.0.0.1:8501 OWNER@HOST
+```
+
+Then open http://127.0.0.1:8501. No public dashboard, domain or TLS proxy is required. The cloud provider still controls the underlying host.
+
+## Review artifacts
+
+`finance-ai@.service` runs the worker, filing collector and dashboard as separate supervised services. `service.py` has a fixed command allowlist, a per-role process lock, session identity records and append-only process logs. systemd restarts exited processes; stale provider responses do not trigger restarts or bypass execution gates. No units are installed or enabled automatically.
+
+`host.env.example` contains no secrets and disables paper execution. Copy it to `/etc/finance-ai/host.env` only on an approved host, owned by root with mode 0600. systemd reads it before dropping privileges. Never commit credentials or put them into shell command arguments. The source checkout must have no `.env` file. Existing application paper-host restrictions and risk gates remain in force.
+
+## Before deployment approval
+
+1. Review this cost, provider, SSH access and credential destination with the owner. Resolve the repository's reported dependency security alerts before deployment. The latest API triage located the remaining open alerts in the Pillow pin in `ui_checks/requirements-tested.txt`; advisories identify 13.0.0 as the patched version. That archival environment list is not the runtime installer, which resolves dependencies from pyproject.toml. Verify the actual host dependency tree and rerun UI tests with a patched, pinned set. This proposal is not a production security certification.
+2. Validate units on Ubuntu with `systemd-analyze verify finance-ai@.service`. Run backend/UI tests and a fresh-host unarmed smoke test. Check clock synchronization, disk headroom, process restart and reboot recovery. These Linux operational checks have not yet been performed locally.
+3. Create user and directories, install the selected reviewed commit and venv. Give the service user write access only to `data`, `logs`, `research_runs`, `backups`; source and environment stay administrator-owned. Install the unit in `/etc/systemd/system/`. Do not create the readiness marker or start services during review.
+
+## State handoff after approval
+
+1. Keep cloud unarmed. Record the local trial ID, frozen plan hash, broker account fingerprint, cash, orders and fills. Reconcile with the paper broker. Never reset or re-arm a new trial to manufacture a fresh record.
+2. Disable the local watchdog and all local auto-start mechanisms. Stop the verified local worker and collector, then dashboard; verify they remain stopped. Local and cloud must never both execute. Disable local paper flags and retain a local handoff record before enabling the cloud worker.
+3. With writers stopped, make a consistent SQLite backup and run `PRAGMA integrity_check`. Transfer it and the complete evidence archives, frozen trial files, research_runs and configuration over SSH. Preserve a separate immutable local backup. Do not blindly transfer `.env`, venv, process session files or the entire working directory.
+4. Rebase Windows absolute archive paths explicitly to `/srv/finance-ai/data`, checking every referenced file's SHA-256 before updating paths in a transactional migration. Preserve capture timestamps, original hashes and a before/after mapping manifest. This migration must be implemented and dry-run on a copy before cutover; it is an outstanding deployment gate.
+5. Verify database integrity, evidence hashes and the exact frozen trial hash on the host. Archive old session records outside active `logs/*-session.json`. Provision paper-only keys through the root-owned environment file after approval; check account identity and reconcile while execution flags remain false.
+6. After validation, create `/etc/finance-ai/ready`, start `finance-ai@dashboard` and `finance-ai@filings`, then the unarmed worker. Confirm recent completed cycles and healthy sources. Enable execution only after matching the existing local trial/risk settings and confirming the old host is disabled. Preserve the original entry window; missed windows are not backfilled.
+7. Enable the three units for reboot only after restart checks pass. Establish off-host encrypted backups and test restore before calling the host unattended-ready. Optional backup storage is not included in the $12 estimate. Monitor source health, cycle age, disk use and broker reconciliation; a running process alone does not prove successful trading.
+
+## Rollback
+
+Stop and disable the cloud worker before any local restart. Reconcile broker orders and export a consistent cloud ledger/evidence snapshot back to the local host. Verify hashes and paths on a copy, then restore the same trial state. Never roll back to a stale ledger when orders may have been submitted. Keep both hosts unarmed if identity or reconciliation is uncertain.
+
+Approval requested only after the remaining validation/migration gates are resolved. This package prepares review; it does not deploy or arm trading.
