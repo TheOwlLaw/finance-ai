@@ -2,9 +2,15 @@ from __future__ import annotations
 
 import time
 import json
+import sys
 
 from .operations import supervise
 from .timeutils import utc_now
+
+
+def report_stage(stage: str) -> None:
+    """Diagnostics contain no account payloads; stdout remains completed cycles only."""
+    print(json.dumps({'runtime_stage': stage, 'observed_at': utc_now().isoformat()}), file=sys.stderr, flush=True)
 
 
 class ContinuousRuntime:
@@ -19,12 +25,19 @@ class ContinuousRuntime:
         self.paper_trial = paper_trial
 
     def run_once(self) -> dict:
+        report_stage('ingestion')
         result = {"observer": self.observer.run_once(force=False)}
+        report_stage('company_enrichment')
         result["intelligence"] = self.observer.enrich_existing()
+        report_stage('decision_analytics')
         result["analytics"] = self.observer.database.refresh_decision_analytics(utc_now())
+        report_stage('shadow_outcomes')
         result["analytics"]["shadow_outcomes"] = self.observer.database.refresh_shadow_outcomes(utc_now())
+        report_stage('prediction_outcomes')
         result["analytics"]["prediction_outcomes"] = self.observer.database.refresh_prediction_outcomes(utc_now())
+        report_stage('supervision')
         result["health"] = supervise(self.observer.database)
+        report_stage('paper_reconciliation_and_automation')
         if self.pilot and self.pilot.policy.enabled and self.pilot.execution.armed:
             try:
                 result["paper"] = self.pilot.run_once()
@@ -44,6 +57,7 @@ class ContinuousRuntime:
         else:
             result["paper"] = {"status": "not_configured"}
         if self.paper_trial:
+            report_stage('prospective_trial')
             try:
                 result['prospective_trial']=self.paper_trial.run_once()
             except Exception as exc:
@@ -53,6 +67,7 @@ class ContinuousRuntime:
                     'error','prospective_trial',f'{type(exc).__name__}: {exc}',utc_now())
                 result['prospective_trial']={'status':'error','error':type(exc).__name__}
         if self.performance_tracker:
+            report_stage('performance_measurement')
             try:
                 report = self.performance_tracker.refresh(max_age_seconds=3600)
                 result["performance"] = {key: value for key, value in report.items() if key != "series"}
@@ -62,12 +77,14 @@ class ContinuousRuntime:
                 self.observer.database.record_operational_alert(
                     "warning", "paper_performance", f"{type(exc).__name__}: {exc}", utc_now())
         if self.forecast_collector:
+            report_stage('forecast_outcomes')
             try:
                 result['forecast_evaluation'] = self.forecast_collector.collect()
             except Exception as exc:
                 result['forecast_evaluation'] = {'status': 'error', 'error': type(exc).__name__}
                 self.observer.database.record_operational_alert(
                     'warning', 'forecast_evaluation', f'{type(exc).__name__}: {exc}', utc_now())
+        report_stage('cycle_complete')
         return result
 
     def serve(self, poll_seconds: int) -> None:
