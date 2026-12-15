@@ -36,4 +36,6 @@ At initial publication the maintainer's trial was armed but had no fills. A fres
 
 ## New hypotheses
 
+Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
+
 Before testing another signal family, declare availability times, the universe, costs, execution timing, evaluation periods, coverage rules, and decision criteria. Preserve failures. Once historical results have informed selection, describe subsequent observations as prospective exploratory evidence rather than an untouched historical holdout.
