@@ -1,0 +1,43 @@
+{
+  "experiment_id": "explicit-guidance-tilt-v1",
+  "declared_on": "2026-12-15",
+  "purpose": "Exploratory retrospective screening of explicit outlook-raising wording; no untouched holdout or investment edge is claimed.",
+  "filing_dates": ["2024-01-01", "2026-09-30"],
+  "periods": {"2024": ["2024-01-01", "2024-12-31"], "2025": ["2025-01-01", "2025-12-31"], "2026": ["2026-01-01", "2026-09-30"]},
+  "issuers": [
+    {"symbol": "AAPL", "cik": "0000320193"},
+    {"symbol": "MSFT", "cik": "0000789019"},
+    {"symbol": "NVDA", "cik": "0001045810"},
+    {"symbol": "AMD", "cik": "0000002488"},
+    {"symbol": "WMT", "cik": "0000104169"},
+    {"symbol": "JPM", "cik": "0000019617"},
+    {"symbol": "LMT", "cik": "0000936468"}
+  ],
+  "required_form": "8-K",
+  "required_item": "2.02",
+  "required_captured_wording": "raised",
+  "claim_parser_version": "explicit-guidance-statements-v1",
+  "entry_full_sessions_after_filing_date": 1,
+  "primary_holding_sessions": 5,
+  "secondary_holding_sessions": 20,
+  "issuer_cooldown_sessions": 20,
+  "benchmark": "SPY",
+  "market_feed": "sip",
+  "market_data_start": "2023-12-20",
+  "market_data_end_exclusive": "2026-11-01",
+  "one_way_cost_bps": 10,
+  "stress_one_way_cost_bps": 30,
+  "portfolio": {"initial_cash": 100000, "event_allocation": 0.20, "max_concurrent_events": 3, "residual_asset": "SPY", "entry": "second SPY session strictly after filing date, at its open", "exit": "fifth holding-session close; residual funding is sold/bought in SPY at the same modeled endpoint"},
+  "eligibility": {"minimum_evaluated_primary_events_each_period": 10, "minimum_price_coverage": 0.95, "minimum_distinct_issuers": 3, "require_complete_declared_filing_corpus": true, "require_positive_primary_mean_excess_each_period_at_both_costs": true, "require_positive_portfolio_excess_each_period_at_both_costs": true, "require_portfolio_drawdown_no_worse_than_spy": true, "missing_event_return_assumption": -1, "prospective_validation_required": true},
+  "collection": {"max_documents_per_scan": 200, "max_exhibits_per_scan": 20, "max_exhibits_per_filing": 3, "max_scans": 30, "max_history_files_per_issuer": 5, "min_request_interval_seconds": 0.5, "max_document_bytes": 3000000, "max_text_characters": 120000},
+  "limitations": [
+    "This universe is selected from current known issuers, not a point-in-time constituent or delisting-complete universe. XOM's new holding-company CIK does not span the study and is excluded before price inspection.",
+    "The wording parser was developed using later filings. Earlier dates are retrospective screens, not an untouched historical holdout.",
+    "Currently retrieved original documents and exhibits are not certified archival vintages. Historical availability uses a full intervening SPY session after filing day; it is an explicit proxy rather than evidence of when this algorithm actually knew the contents.",
+    "Explicit wording is not an analyst-consensus surprise and unusual prose or another subject may be misclassified. No implicit numeric guidance change is inferred.",
+    "Amendments are excluded as new original signals. Repeated mentions/exhibits are one filing event. A fixed issuer cooldown suppresses overlapping events before returns are evaluated.",
+    "The primary endpoint and portfolio use five sessions. Twenty-session outcomes are secondary diagnostics and cannot rescue a rejected primary rule.",
+    "The long-only portfolio keeps residual exposure in SPY, pays costs on both sides of each funding rotation, and uses dividend/split-adjusted bars as a research approximation. The benchmark is gross buy-and-hold SPY over identical evaluation endpoints.",
+    "No strategy or paper-trial settings are changed by this research command. Failure of original criteria is retained; a passing retrospective screen would still require prospective confirmation."
+  ]
+}
