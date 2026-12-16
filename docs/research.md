@@ -322,3 +322,19 @@ Run `python -m finance_ai.rotation_attribution` after the rotation replay. This 
 Each interval starts at the rebalance open and ends at the following rebalance open or the final close. Realized SPY direction is known only afterward. The analysis assigns overnight gaps to the outgoing holding and subtracts costs relative to buying and selling SPY once. All 126 original model and period combinations reconcile to the prior replay. Components are rounded separately.
 
 **Rejected experiment.** After seeing the first two rows, we [specified one change](../config/spy_priority_v1.json) and ran `python -m finance_ai.spy_priority`. Prefer SPY whenever it passes the existing eligibility test. Otherwise keep the challenger selection. The rule recovered some upside but gave up more defensive gains. It beat SPY on 6 of 21 full-period starts and 5 of 21 in each subperiod. The median paired cumulative gap to SPY was -147.00 percentage points overall, -67.90 through 2023 and -15.37 from 2024 onward. Median maximum drawdown improved to 28.92% versus 33.79% for SPY overall. The rule failed the return screen in every period. These were reused historical samples. No change to paper orders.
+
+### Does switching between QQQ and SPY add value?
+
+**Rejected.** The [fixed rule](../config/relative_leadership_v1.json) bought the stronger fund over the preceding 63 sessions, resolving ties in favor of SPY. It traded at the next open every 21 sessions when the leader changed. All accounts paid 10 basis points per fill including the final sale. The table shows median paired differences in cumulative net return, in percentage points, across 21 overlapping starts per period.
+
+| Period | vs SPY | vs QQQ | vs initial 50/50 mix | vs exposure comparison |
+| --- | ---: | ---: | ---: | ---: |
+| 2017 through Oct 2026 | +97.13 | −117.88 | −10.38 | −36.70 |
+| 2017 through 2023 | +88.83 | −25.73 | +31.20 | +11.73 |
+| 2024 through Oct 2026 | −17.53 | −21.58 | −19.49 | −19.70 |
+
+The strategy beat SPY on 20 full-period starts but beat the 50/50 mix on only eight. Both passive mixes buy once and drift. The exposure comparison sets QQQ's initial weight to the fraction of sessions the strategy ultimately held QQQ. That requires hindsight and serves only to diagnose exposure. It cannot be traded prospectively.
+
+In the recent period the rule lost to SPY on every start even before costs, with a median gross gap of −14.69 points. Median maximum drawdown was 21.81% versus 18.75% for SPY. These exploratory windows reuse market history. The rule stays outside paper execution.
+
+Run `python -m finance_ai.relative_leadership` with the breadth-credit cache. The [63 runs](relative-leadership.csv) use fractions for weights, returns and drawdowns. The local report identifier is `leadership-9cb2cab35e51857f`.
