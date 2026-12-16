@@ -175,3 +175,19 @@ Rejected. The [2019 through 2023 study](../config/amd_revenue_earlier_v1.json) f
 Only four of seven signals beat SPY. The seven occurred consecutively from October 2020 through May 2022, so calendar effects could explain the difference between groups. The rule failed the coverage, control comparison and largest-win checks. AMD was selected after seeing later returns, making this an exploratory replication.
 
 Run `python -m finance_ai.amd_earlier` with SEC contact settings and Alpaca paper data credentials. The private archive under `research_runs/amd-revenue-earlier-v1` contains the frozen pairs and `result-6bced08de155b4d2.json`. Two local runs produced the same result identifier.
+
+## How much does the rotation date matter?
+
+The [schedule audit](../config/momentum_schedule_v1.json) evaluated all 21 offsets of the frozen 126-session momentum rule on the original adjusted SIP panel. Every run buys at the same first open using earlier closes. Offset zero keeps the original cadence. Other offsets shorten the first holding interval to 1 through 20 sessions, then revisit the decision every 21 sessions. The benchmark pays the same entry cost and both books end at closing marks. This isolates scheduling sensitivity in the historical simulator. It does not reproduce intraday paper fills or the paper stop.
+
+Cumulative excess over SPY in percentage points at the trial's 10 bp per fill follows. The 21 paths share prices and are highly correlated. Their counts cannot be interpreted as independent trials or win probabilities.
+
+| Period | Ahead of SPY | Minimum | Median | Maximum | Original schedule |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2018-2020 | 0/21 | -81.13 | -63.21 | -33.30 | -52.75 |
+| 2021-2023 | 17/21 | -13.40 | +13.98 | +35.79 | +15.36 |
+| 2024-Dec 11 2026 | 12/21 | -30.99 | +8.73 | +63.97 | +22.00 |
+
+At 5 bp the corresponding counts were 0, 19 and 12. At 20 bp they were 0, 16 and 11. No schedule was selected. The results reinforce the original rejection.
+
+Run `python -m finance_ai.momentum_schedule` with the archived SIP panel to reproduce `momentum-schedule-ec90fad0df32832a.json`. Add `--recent` for a read-only check of the latest five settled closes using the broker calendar. DBC led on December 9, 10, 11, 14 and 15, 2026. Its 126-session return exceeded the next option by 0.11, 1.59, 0.63, 0.99 and 1.79 percentage points respectively. The runner-up was EFA on the first date and cash thereafter. These are trailing return gaps, not forecasts.

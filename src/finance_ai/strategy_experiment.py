@@ -74,13 +74,15 @@ def choose_target(history: dict[str, list[float]], strategy: dict) -> str | None
 
 
 def simulate(sessions: list[str], bars: dict, strategy: dict, start: str, end: str,
-             benchmark: str, starting_cash: float, cost_bps: float) -> dict:
+             benchmark: str, starting_cash: float, cost_bps: float, *, offset: int = 0) -> dict:
     if not math.isfinite(cost_bps) or not 0 <= cost_bps < 10000:
         raise ValueError('cost_bps must be finite and between 0 and 10000')
     if not math.isfinite(starting_cash) or starting_cash <= 0:
         raise ValueError('starting cash must be finite and positive')
     if strategy['rebalance_sessions'] < 1:
         raise ValueError('rebalance interval must be positive')
+    if type(offset) is not int or not 0 <= offset < strategy['rebalance_sessions']:
+        raise ValueError('Invalid rotation offset')
     days = [day for day in sessions if start <= day <= end]
     if not days:
         raise ValueError(f'no sessions in {start}..{end}')
@@ -95,7 +97,7 @@ def simulate(sessions: list[str], bars: dict, strategy: dict, start: str, end: s
     benchmark_curve = [{'observed_at': days[0] + ' pre-open', 'equity': starting_cash}]
     annual = {}
     for index, day in enumerate(days):
-        if index % strategy['rebalance_sessions'] == 0:
+        if index == 0 or index % strategy['rebalance_sessions'] == offset:
             target = choose_target(history, strategy)
             decision_day = max(value for value in sessions if value < day)
             decisions.append({'decision_session': decision_day, 'fill_session': day, 'target': target})
