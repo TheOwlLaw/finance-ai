@@ -26,10 +26,13 @@ def panel(directory, symbols):
     return days, bars, digest(data)
 
 
-def challenger(history, strategy):
+def rotation_stats(history, strategy):
     # Volume is diagnostic only. Use a constant to avoid exposing future bars.
-    stats = {s: features(history[s][-127:], [1]*21) for s in strategy['symbols']}
-    return select_target(strategy['symbols'], stats)
+    return {s: features(history[s][-127:], [1]*21) for s in strategy['symbols']}
+
+
+def challenger(history, strategy):
+    return select_target(strategy['symbols'], rotation_stats(history, strategy))
 
 
 def liquidated(curve, invested, bps):

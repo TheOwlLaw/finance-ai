@@ -308,3 +308,17 @@ The fixed risk-adjusted rule beat SPY in one of 21 full-period replays and the o
 Median full-period maximum drawdown measured at daily closes was 29.77% for the challenger, 36.92% for momentum and 33.79% for SPY. Each start shifts the first entry and the SPY purchase together by zero to twenty sessions. These paths overlap heavily. The subperiods restart in cash. The models use prior closes, trade at the next open every 21 sessions when holdings change, and liquidate at the final close. The simulation charges 10 basis points per fill, allows fractional shares and earns zero on idle cash. Actual paper entries use intraday quotes. Historical adjusted prices and today's fixed universe limit interpretation. No start was selected for trading.
 
 Run `python -m finance_ai.breadth_credit` to populate the local SIP cache, then `python -m finance_ai.rotation_replay`. The latter verifies input hashes and session coverage and writes a local report with decision hashes. The original report identifier was `rotation-be388f3633ac5eeb`. Data revisions can change results.
+
+### Where the rotation models lost ground
+
+Run `python -m finance_ai.rotation_attribution` after the rotation replay. This decomposes the log ratio of terminal wealth to SPY wealth. Multiply natural log ratios by 100 to get the additive units below. Figures are means across 21 overlapping starts from 2017 through October 2026. They are distinct from percentage-point differences in cumulative returns.
+
+| Model | Rising SPY | Flat or falling SPY | Extra costs | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Momentum | -91.65 | +67.43 | -8.47 | -32.69 |
+| Challenger | -116.75 | +93.82 | -14.30 | -37.23 |
+| SPY preference | -98.92 | +73.89 | -10.06 | -35.09 |
+
+Each interval starts at the rebalance open and ends at the following rebalance open or the final close. Realized SPY direction is known only afterward. The analysis assigns overnight gaps to the outgoing holding and subtracts costs relative to buying and selling SPY once. All 126 original model and period combinations reconcile to the prior replay. Components are rounded separately.
+
+**Rejected experiment.** After seeing the first two rows, we [specified one change](../config/spy_priority_v1.json) and ran `python -m finance_ai.spy_priority`. Prefer SPY whenever it passes the existing eligibility test. Otherwise keep the challenger selection. The rule recovered some upside but gave up more defensive gains. It beat SPY on 6 of 21 full-period starts and 5 of 21 in each subperiod. The median paired cumulative gap to SPY was -147.00 percentage points overall, -67.90 through 2023 and -15.37 from 2024 onward. Median maximum drawdown improved to 28.92% versus 33.79% for SPY overall. The rule failed the return screen in every period. These were reused historical samples. No change to paper orders.
