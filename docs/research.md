@@ -208,3 +208,18 @@ Rejected. The [declared allocation](../config/staggered_momentum_v1.json) splits
 The staggered portfolio had lower returns and deeper closing drawdowns than the original in every comparison. At 10 bp the standard deviation of 63-session excess returns fell from 11.64 to 10.81 percentage points in the latest period, but the number of starts beating gross SPY fell from 336 to 314 of 678. Median excess fell from -0.08 to -0.74 points. These overlapping windows share most observations. Their counts are descriptive and do not estimate independent win probabilities. This retrospective check uses opening prices and omits the paper stop and intraday execution conditions.
 
 Run `python -m finance_ai.staggered_momentum` against the original SIP archive. Two runs produced `staggered-dceace8b87a0172c.json` locally.
+
+## Entry timing inside the paper window
+
+The [entry timing replay](../config/momentum_entry_delay_v1.json) used the existing January 2024 through December 11, 2026 SIP period and 10 bp per fill on both books. All 26 required symbol-days had the opening minute and each delayed minute. Every rotation kept the same signal. Purchases, sales and the initial benchmark purchase all used the specified delay.
+
+| Time in New York | Momentum | SPY | Excess | Momentum drawdown |
+| --- | ---: | ---: | ---: | ---: |
+| Daily open | 76.11% | 54.12% | +22.00 pp | 20.91% |
+| 09:35 | 71.76% | 53.95% | +17.81 pp | 21.45% |
+| 09:40 | 72.94% | 54.19% | +18.75 pp | 21.55% |
+| 09:44 | 74.50% | 54.24% | +20.26 pp | 21.52% |
+
+At five minutes the cumulative excess fell by 4.18 percentage points using unrounded returns. All three delays reduced excess and deepened drawdown. This reuses a favorable historical period. It cannot establish that a specific minute is preferable or that the strategy works across periods.
+
+Run `python -m finance_ai.entry_delay` with the original SIP archive and market-data credentials. The historical fill proxy multiplies the adjusted daily open by the ratio of the delayed raw minute open to the raw 09:30 minute open. The replay withholds a delayed scenario if either minute is missing. It preserves closing marks and omits intraday spread checks, order latency, share rounding and the trial stop. Actual broker fills remain the forward measurement. Fresh retrieval and cached replay both produced `result-b875907a3669c768.json`.
