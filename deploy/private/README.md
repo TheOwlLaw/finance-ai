@@ -22,6 +22,8 @@ Then open http://127.0.0.1:8501. No public dashboard, domain or TLS proxy is req
 
 `host.env.example` contains no secrets and disables paper execution. Copy it to `/etc/finance-ai/host.env` only on an approved host, owned by root with mode 0600. systemd reads it before dropping privileges. Never commit credentials or put them into shell command arguments. The source checkout must have no `.env` file. Existing application paper-host restrictions and risk gates remain in force.
 
+Linux CI validates the actual unit with `systemd-analyze verify` using temporary runner directories and the empty example environment. It does not create the readiness marker or start a service. This verifies unit configuration, not reboot behavior, network availability or production operation.
+
 ## Before deployment approval
 
 1. Review this cost, provider, SSH access and credential destination with the owner. Resolve the repository's reported dependency security alerts before deployment. The latest API triage located the remaining open alerts in the Pillow pin in `ui_checks/requirements-tested.txt`; advisories identify 13.0.0 as the patched version. That archival environment list is not the runtime installer, which resolves dependencies from pyproject.toml. Verify the actual host dependency tree and rerun UI tests with a patched, pinned set. This proposal is not a production security certification.
