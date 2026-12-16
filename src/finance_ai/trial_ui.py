@@ -143,6 +143,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.metric('Risk-adjusted trend', shadow['target'] or 'Cash')
                 st.metric('126-session leader', shadow['original'] or 'Cash')
                 st.metric('Sectors above 50-day average', f"{shadow['above50']} / 9")
+            options = shadow.get('options', {})
+            if options.get('results'):
+                st.caption(f"Indicative options · {options['expiration']} expiry · Put minus call implied volatility near 25 delta. Research only.")
+                st.dataframe([{'Fund':symbol, 'Put IV':f"{r['put_iv']:.2%}" if 'put_iv' in r else 'Unavailable',
+                               'Call IV':f"{r['call_iv']:.2%}" if 'call_iv' in r else 'Unavailable',
+                               'Difference':f"{r['skew_points']:+.2f} pp" if 'skew_points' in r else r['status'].replace('_',' ')}
+                              for symbol,r in options['results'].items()],hide_index=True)
+            elif options.get('error'):
+                st.caption('Options data unavailable for this close.')
             evaluation = shadow['evaluation']
             if evaluation['status'] == 'pending':
                 st.caption(f"Oldest pending forecast from {evaluation['day']} · {evaluation['completed']} of 21 sessions complete.")

@@ -94,9 +94,14 @@ class TrialUiTests(unittest.TestCase):
     def test_pending_shadow_separate_from_fills(self):
         shadow = dict(status='recorded',day='2026-12-15',target='IEF',original='DBC',above50=0,
                       evaluation=dict(status='pending',day='2026-12-15',completed=0))
+        shadow['options'] = dict(expiration='2027-01-15',results={
+            'IEF':dict(put_iv=.07,call_iv=.06,skew_points=1.0),'DBC':dict(status='insufficient_quotes')})
         runtime = dict(status='running',cycle=dict(cross_market=shadow))
         with patch('finance_ai.trial_ui.runtime_snapshot',return_value=runtime):
-            values = {m.label:m.value for m in self.app().metric}
+            app = self.app()
+            values = {m.label:m.value for m in app.metric}
+            frame = next(t.value for t in app.dataframe if 'Put IV' in t.value.columns)
+            self.assertEqual(list(frame['Difference']),['+1.00 pp','insufficient quotes'])
         self.assertEqual(values['Risk-adjusted trend'],'IEF')
         self.assertEqual(values['Return difference'],'Awaiting fills')
         self.calls.assert_not_called()

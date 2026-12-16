@@ -3,6 +3,7 @@ from datetime import timedelta
 import json
 
 from .cross_market import capture
+from .option_context import capture_options
 from .cross_market_score import score
 from .strategy_experiment import NY
 from .timeutils import parse_timestamp, utc_now
@@ -49,6 +50,10 @@ class ShadowRefresh:
         r = saved['payload']['result']
         self.latest = dict(status='recorded',day=r['day'],target=r['target'],original=r['original'],
                            above50=r['above50'],sha=saved['sha'],evaluation=pending)
+        try:
+            self.latest['options'] = capture_options(self.root,self.market,saved,self.broker)
+        except Exception as exc:
+            self.latest['options'] = dict(error=type(exc).__name__)
         if pending['status'] != 'measured':
             self.next_check = now + timedelta(hours=1)
         return self.latest
