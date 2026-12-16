@@ -14,7 +14,7 @@ def archive_path(database):
     return Path(str(database)+'.news.sqlite3')
 
 
-def collect(market, symbols, database):
+def collect(market, symbols, database, plan=None):
     query = urlencode(dict(symbols=','.join(sorted(symbols)),limit=50,sort='desc',include_content='false'))
     page = market._get('/v1beta1/news?'+query)
     observed = utc_now()
@@ -24,6 +24,9 @@ def collect(market, symbols, database):
         db.execute("""CREATE TABLE IF NOT EXISTS stories (
             article TEXT, version TEXT, observed TEXT, created TEXT, source TEXT, symbols TEXT,
             title TEXT, url TEXT, timely INTEGER, updated TEXT, PRIMARY KEY(article,version))""")
+        if plan:
+            from .headline_study import initialize, record
+            initialize(db)
         for r in rows:
             created = parse_timestamp(r.get('created_at'))
             tags = sorted(symbols.intersection(r.get('symbols') or []))
@@ -41,6 +44,8 @@ def collect(market, symbols, database):
                                   (article,version,observed.isoformat(),created.isoformat() if created else None,
                                    source,', '.join(tags),title,url,timely,r.get('updated_at'))).rowcount
             if inserted:
+                if plan and timely:
+                    record(db,plan,r,version,observed)
                 new += int(not prior)
                 fresh += int(timely)
                 revisions += int(bool(prior))

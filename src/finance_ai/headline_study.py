@@ -1,0 +1,100 @@
+"""Prospective headline study, isolated from the trading ledger."""
+from contextlib import closing
+from datetime import datetime, timedelta
+import json
+import re
+import sqlite3
+
+from .insider_experiment import daily_prices
+from .strategy_experiment import NY, digest
+from .tagged_news import archive_path, collect, watchlist
+from .timeutils import parse_timestamp, utc_now
+
+
+POSITIVE = re.compile(
+    r'\b(?:raises|boosts|increases|lifts) (?:its )?(?:(?:full.year|annual|quarterly|revenue|earnings|eps|fy[0-9]*) ){0,3}(?:guidance|outlook|forecast)\b'
+    r'|\b(?:wins|secures|awarded) (?:a |an )?(?:new )?(?:\$[\d,.]+ ?(?:million|billion|m|b) )?contract\b',re.I)
+UNCERTAIN = re.compile(r"\?|\b(?:no|not|never|may|might|could|if|would|expected|expects|rumor|denies|cuts|lowers|withdraws|loses|fails|previously)\b|n't\b",re.I)
+
+
+def record(db, plan, row, version, observed):
+    tags = row.get('symbols') or []
+    if len(tags)!=1 or tags[0] not in plan['issuers']:
+        return
+    title = ' '.join(row['headline'].split())
+    group = 'positive' if POSITIVE.search(title) and not UNCERTAIN.search(title) else 'comparison'
+    stamp = utc_now()
+    if not observed <= stamp <= parse_timestamp(row['created_at'])+timedelta(minutes=15):
+        return
+    db.execute('''INSERT OR IGNORE INTO headline_calls
+        (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
+        (digest(plan),str(row['id']),version,tags[0],observed.isoformat(),stamp.isoformat(),group))
+
+
+def initialize(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS headline_calls (
+        policy TEXT, article TEXT, version TEXT, symbol TEXT, observed TEXT, recorded TEXT,
+        cohort TEXT, session TEXT, closing TEXT, excess REAL, evidence TEXT, attempts INTEGER DEFAULT 0,
+        PRIMARY KEY(policy,article))''')
+
+
+def assign(db, policy, calendar):
+    rows = db.execute('''SELECT * FROM headline_calls WHERE policy=? AND session IS NULL
+                         ORDER BY observed,article''',(policy,)).fetchall()
+    for row in rows:
+        ready = parse_timestamp(row['recorded'])+timedelta(minutes=15)
+        for day in calendar:
+            if datetime.fromisoformat(day['date']+'T'+day['open']).replace(tzinfo=NY) < ready:
+                continue
+            duplicate = db.execute('SELECT 1 FROM headline_calls WHERE policy=? AND symbol=? AND session=?',
+                                   (policy,row['symbol'],day['date'])).fetchone()
+            closing = datetime.fromisoformat(day['date']+'T'+day['close']).replace(tzinfo=NY)
+            db.execute('UPDATE headline_calls SET session=?,closing=? WHERE policy=? AND article=?',
+                       ('duplicate' if duplicate else day['date'],closing.isoformat(),policy,row['article']))
+            break
+
+
+def measure(row, market, now):
+    close = parse_timestamp(row['closing'])
+    if close+timedelta(minutes=16)>now:
+        return None
+    day = row['session']
+    end = min(now-timedelta(minutes=16),datetime.fromisoformat(day+'T23:59:59').replace(tzinfo=NY))
+    bars = {s:daily_prices(market.daily_bars(s,day,end.isoformat()))[day] for s in (row['symbol'],'SPY')}
+    stock, spy = bars[row['symbol']],bars['SPY']
+    return stock['c']*.999/(stock['o']*1.001)-spy['c']/spy['o'],json.dumps(dict(bars=bars,checked=now.isoformat()))
+
+
+def refresh(root, database, broker, news, market):
+    plan = json.loads((root/'config/issuer_headline_v1.json').read_text(encoding='utf8'))
+    policy = digest(plan)
+    result = collect(news,watchlist(root),database,plan)
+    now = utc_now()
+    with closing(sqlite3.connect(archive_path(database))) as db:
+        db.row_factory = sqlite3.Row
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy=? AND session IS NULL',(policy,)).fetchone()[0]
+        if pending:
+            start = parse_timestamp(pending).astimezone(NY).date()
+            calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
+            with db:
+                assign(db,policy,calendar)
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy=? AND session!='duplicate'
+                            AND excess IS NULL AND julianday(closing)<=julianday(?)
+                            ORDER BY attempts,session,article LIMIT 1""",(policy,(now-timedelta(minutes=16)).isoformat())).fetchone()
+        if row:
+            try:
+                outcome = measure(row,market,now)
+            except Exception:
+                with db:
+                    db.execute('UPDATE headline_calls SET attempts=attempts+1 WHERE policy=? AND article=?',
+                               (policy,row['article']))
+                result['pricing'] = 'retry_pending'
+                outcome = None
+            if outcome:
+                with db:
+                    db.execute('UPDATE headline_calls SET excess=?,evidence=? WHERE policy=? AND article=? AND excess IS NULL',
+                               (*outcome,policy,row['article']))
+        result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
+            avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
+            FROM headline_calls WHERE policy=? AND session!='duplicate' GROUP BY cohort""",(policy,))]
+    return result

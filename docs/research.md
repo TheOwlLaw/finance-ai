@@ -258,3 +258,11 @@ The December 15 signal had zero of nine sector ETFs above their 50-session means
 The current condition failed the 20-window minimum and both median comparisons. The challenger itself beat SPY in 3 of 14 windows with median excess of -4.49 points. Against momentum it won twice, tied seven times and lost five times. It selected IEF in just four of the 14 windows, with one win over SPY. None of those four paired IEF with a DBC momentum selection. The broader sample therefore gives limited evidence about the exact disagreement today. No selection rule was changed.
 
 Run `python -m finance_ai.breadth_credit` with Alpaca paper data credentials. The local audit is `research_runs/breadth-credit-analogues-v1/result-e31a03c13a78d942.json`.
+
+## Prospective headline comparison
+
+The [fixed study](../config/issuer_headline_v1.json) tests whether explicit guidance increases and contract wins predict positive one-session excess returns. It uses the first fresh, single-symbol observation per issuer and eligible entry session across 22 companies. The original vendor tag list must contain exactly one ticker. The local archive retains the first classification even if wording later changes. The study starts with new observations only.
+
+The first regular open at least 15 minutes after classification sets the entry. A story arriving during regular hours therefore waits until a later session. Both the stock and SPY use adjusted SIP open and close prices for the same day. Stock returns include 10 bp per side. SPY is gross. Measurement waits at least 16 minutes after the scheduled close and retries missing prices. Each cycle handles at most one mature observation.
+
+The dashboard shows the number recorded, number scored and mean excess among priced events for each group. The comparison group includes all other qualifying headlines, including uncertain language. A keyword match can misidentify the subject or miss context. Same-day events can share market exposures. The predeclared minimum is 30 positive issuer sessions across 10 companies and 20 dates, full pricing coverage and positive average excess above the comparison group. Even meeting those criteria cannot activate orders. No performance has been established.

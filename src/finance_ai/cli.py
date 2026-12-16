@@ -20,7 +20,7 @@ from .operations import backup_database, operational_health, supervise
 from .replay import HistoricalEventReplay, ReplayConfig
 from .timeutils import utc_now
 from .runtime import ContinuousRuntime
-from .tagged_news import collect as collect_tagged_news, watchlist
+from .headline_study import refresh as refresh_headlines
 from .cross_market_worker import ShadowRefresh
 from .trial_distributions import refresh as refresh_distributions
 from .performance import PaperPerformanceTracker
@@ -223,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
                                         PaperPerformanceTracker(service.database, broker, market, args.benchmark),
                                         ForecastOutcomeCollector(service.database, market, args.benchmark,
                                                                  args.cost_bps, args.materiality_bps),trial, distribution_refresh=refresh_distributions,
-                                        news_refresh=(lambda: collect_tagged_news(news, watchlist(root), settings.database_path))
+                                        news_refresh=(lambda: refresh_headlines(root, settings.database_path, broker, news, history))
                                         if args.command=='serve' and settings.gdelt_enabled else None,
                                         shadow_refresh=ShadowRefresh(root, broker, history) if args.command=='serve' else None)
             print(runtime.run_once()) if args.command == "run-cycle" else runtime.serve(settings.poll_seconds)

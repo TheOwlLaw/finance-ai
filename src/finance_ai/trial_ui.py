@@ -157,6 +157,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.warning('The local news archive could not be read.')
         if (cycle.get('tagged_news') or {}).get('status') == 'unavailable':
             st.warning('The latest news refresh failed. Earlier records may still be available.')
+        study = (cycle.get('tagged_news') or {}).get('study')
+        if study:
+            st.caption('One-session headline study · Excess versus SPY after modeled stock costs. Results are preliminary and share trading dates.')
+            st.dataframe([{'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
+                           'Mean excess':f"{r['mean_excess']*100:+.2f} pp" if r['scored'] else 'Pending'}
+                          for r in study],hide_index=True)
         if stories:
             st.caption('Latest 25 locally observed stories. Provider tags indicate mentions. Times are shown in Winnipeg. No orders are generated.')
             st.dataframe([{'Symbols':r['symbols'],'Headline':r['title'],'Source':r['source'],
