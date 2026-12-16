@@ -52,6 +52,17 @@ The screen failed its original criteria in 2025. The sample contained four quali
 
 To reproduce with the original local archive, run `python -m finance_ai.earnings_reaction --output research_runs/earnings-reaction-replay.json`. Use a new output path on each run. Stored inputs include corporate filing hashes, the calendar hash and adjusted bar hashes.
 
+After the event screen, a separate portfolio diagnostic reused the guidance study allocation. Each signal converted 20% of prior-close portfolio equity from SPY into the stock, with at most three positions. All 22 entries fit. Both funding trades and both stock trades paid costs. The simulation ran from January 2, 2024 through October 30, 2026. The comparator was gross buy-and-hold SPY.
+
+| Cost per side | Portfolio | Gross SPY | Excess |
+| --- | ---: | ---: | ---: |
+| 10 bps | 72.80% | 65.30% | +7.50 pp |
+| 30 bps | 66.14% | 65.30% | +0.83 pp |
+
+All three series had an 18.75% maximum drawdown. At 30 bps the portfolio lagged SPY in 2024 and 2025. Dropping Walmart's five events changed full-period excess at 30 bps from +0.83 to -1.41 percentage points. This sensitivity check was exploratory and does not revise the event screen's rejection.
+
+To reproduce the main portfolio diagnostic, add `--portfolio-plan config/earnings_reaction_portfolio_v1.json` to the command above and choose a new output path.
+
 Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
