@@ -1,12 +1,25 @@
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from datetime import datetime, timezone
 from finance_ai.models import SourceRecord
+from finance_ai.intelligence import CompanyAssetIntelligence
 from finance_ai.providers.official import WhiteHouseAdapter
 from finance_ai.providers.feeds import article_publication_time, article_body_text
 
 
 class ArticleTimeTests(unittest.TestCase):
+    def test_official_brand_names_match_without_common_word_substrings(self):
+        intelligence = CompanyAssetIntelligence.from_json(
+            Path(__file__).resolve().parents[1] / 'config/company_intelligence.json'
+        )
+        def names(text):
+            return {hit.symbol for hit in intelligence.analyze('', text, datetime.now(timezone.utc))
+                    if hit.mechanism == 'explicit_company_mention'}
+        self.assertEqual(names('Google, Intel and Zoom Communications named Microsoft.'),
+                         {'GOOGL', 'INTC', 'ZM', 'MSFT'})
+        self.assertEqual(names('Gather intel from Intelligence and zoom in.'), set())
+
     def test_article_body_excludes_navigation_scripts_and_related_cards(self):
         html=b'<nav>Buy NAV</nav><div class="entry-content"><p>Company ABC</p><div>receives contract</div><script>Buy XYZ</script><style>hidden</style></div><aside>Related DEF</aside>'
         text,truncated=article_body_text(html)
