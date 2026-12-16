@@ -63,6 +63,16 @@ All three series had an 18.75% maximum drawdown. At 30 bps the portfolio lagged 
 
 To reproduce the main portfolio diagnostic, add `--portfolio-plan config/earnings_reaction_portfolio_v1.json` to the command above and choose a new output path.
 
+The separate [issuer expansion](../config/earnings_reaction_expansion_v1.json) applied the same event rule to 14 additional large US companies. It used SEC submissions metadata for filing dates and required Item 2.02, with original response hashes retained. All 14 issuer lookups passed, and every selected event had matched adjusted prices. Of 168 issuer filing days, 52 met the signal rule.
+
+| Filing year | Events | 10 bps per side | 30 bps per side |
+| --- | ---: | ---: | ---: |
+| 2024 | 19 | -0.84 pp | -1.24 pp |
+| 2025 | 16 | -1.24 pp | -1.64 pp |
+| 2026 through September | 17 | -1.29 pp | -1.69 pp |
+
+The additional cohort failed in every year at both cost assumptions. This is an event study over a separate current-issuer sample, with possible overlap and the same retrospective data limitations. Reproduce using `python -m finance_ai.earnings_expansion --output-dir research_runs/earnings-reaction-issuer-expansion-v1`.
+
 Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.

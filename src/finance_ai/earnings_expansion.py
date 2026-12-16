@@ -77,8 +77,13 @@ def run(parent, declaration, directory, user_agent, market, calendar_provider):
     result.update(expansion_hash=digest(declaration), filing_coverage=coverage, price_failures=failures,
                   calendar_hash=digest(sessions),
                   price_hashes={symbol: digest(values) for symbol, values in prices.items()})
-    with (directory / f"result-{digest(result)[:16]}.json").open('x', encoding='utf-8') as stream:
-        json.dump(result, stream, indent=2, allow_nan=False)
+    result_path = directory / f"result-{digest(result)[:16]}.json"
+    if result_path.exists():
+        if json.loads(result_path.read_text(encoding='utf-8')) != result:
+            raise ValueError('Saved result does not match its digest')
+    else:
+        with result_path.open('x', encoding='utf-8') as stream:
+            json.dump(result, stream, indent=2, allow_nan=False)
     return result
 
 

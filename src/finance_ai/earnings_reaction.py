@@ -43,11 +43,11 @@ def select_events(documents, prices, sessions, plan):
             counts['below_threshold'] += 1
             continue
         counts['selected'] += 1
-        provenance = {key: row[key] for key in ('content_hash', 'metadata_hash') if key in row}
-        if not provenance:
+        provenance = ('content_hash' if 'content_hash' in row else 'metadata_hash')
+        if not row.get(provenance):
             raise ValueError('Missing earnings filing provenance')
         selected.append({'accession': row['accession'], 'symbol': symbol, 'filed_on': filed,
-                         'period': filed[:4], **provenance,
+                         'period': filed[:4], provenance: row[provenance],
                          'reaction_start': start, 'reaction_end': end, 'reaction_excess': response,
                          'entry_session': sessions[entry], 'primary_exit_session': sessions[exit]})
     return selected, dict(counts)
