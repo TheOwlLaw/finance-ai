@@ -7,6 +7,15 @@ from finance_ai.providers.feeds import article_publication_time
 
 
 class ArticleTimeTests(unittest.TestCase):
+    def test_releases_are_discovered_from_official_listing(self):
+        listing=b'<a href="/releases/2026/12/energy-announcement/">Synthetic energy announcement</a>'
+        article=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
+        with patch('finance_ai.providers.official.fetch_bytes',side_effect=[listing,article]):
+            rows=WhiteHouseAdapter('test').fetch()
+        self.assertEqual(len(rows),1)
+        self.assertIn('/releases/',rows[0].canonical_url)
+        self.assertIsNotNone(rows[0].published_at)
+
     def test_article_requests_are_bounded_cached_and_evidence_is_retained(self):
         now=datetime.now(timezone.utc)
         rows=[SourceRecord('White House',str(i),f'https://www.whitehouse.gov/remarks/2026/12/example-{i}/',

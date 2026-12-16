@@ -187,7 +187,7 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
     name = "White House"
     source_url = "https://www.whitehouse.gov/news/"
     base_url = "https://www.whitehouse.gov"
-    path_fragments = ("/briefings-statements/", "/presidential-actions/", "/fact-sheets/", "/remarks/")
+    path_fragments = ("/briefings-statements/", "/presidential-actions/", "/fact-sheets/", "/remarks/", "/releases/")
     polling_seconds = 30
 
     def __init__(self, user_agent):
@@ -196,7 +196,7 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
 
     def fetch(self):
         records = [record for record in super().fetch()
-                if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks)/\d{4}/\d{2}/[^/]+/?$",
+                if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks|releases)/\d{4}/\d{2}/[^/]+/?$",
                              record.canonical_url, re.I)]
         budget = 2
         result = []
