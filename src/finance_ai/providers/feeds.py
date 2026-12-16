@@ -95,6 +95,27 @@ class LinkCollector(HTMLParser):
             self._href = None
 
 
+class PublicationMetadata(HTMLParser):
+    """Collect explicit article publication instants, excluding modification times."""
+    def __init__(self):
+        super().__init__()
+        self.values = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == 'meta' and attributes.get('property', '').lower() == 'article:published_time':
+            self.values.append(attributes.get('content', ''))
+
+
+def article_publication_time(payload: bytes):
+    parser = PublicationMetadata()
+    parser.feed(payload.decode('utf-8', errors='replace'))
+    parsed = [parse_timestamp(value) for value in parser.values]
+    if not parsed or any(value is None for value in parsed) or len(set(parsed)) != 1:
+        return None
+    return parsed[0]
+
+
 def parse_html_listing(payload: bytes, provider: str, base_url: str, path_fragments: tuple[str, ...],
                        retrieved_at: datetime, category_resolver, metadata: dict) -> list[SourceRecord]:
     parser = LinkCollector()
