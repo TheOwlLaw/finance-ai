@@ -288,6 +288,47 @@ class ProspectivePaperTrial:
                 (key,self.trial_id,leg,session,symbol,side,notional,quantity,isoformat(current),isoformat(current)))
             return dict(c.execute('SELECT * FROM paper_trial_orders WHERE client_order_id=?',(key,)).fetchone())
 
+    def _claim_submission(self, row, current):
+        """Claim only a never-submitted intent after the last network checks."""
+        with self.database.connect() as c:
+            c.execute('BEGIN IMMEDIATE')
+            lease = c.execute('SELECT owner,expires_at FROM paper_trial_leases WHERE trial_id=?',
+                              (self.trial_id,)).fetchone()
+            state = c.execute('SELECT status FROM paper_trials WHERE trial_id=?', (self.trial_id,)).fetchone()
+            frozen = c.execute('SELECT frozen FROM execution_control WHERE id=1').fetchone()
+            if (not self.executor.armed or self.executor.kill_switch or (frozen and frozen[0])
+                    or not state or state[0] not in ('armed','stopping')
+                    or (row['side']=='buy' and state[0]!='armed')):
+                raise TrialGateError('execution blocked during trial checks')
+            if row['side']=='buy':
+                decision = c.execute("""SELECT d.target,d.signal_session,s.evidence_json,s.manifest_hash
+                    FROM paper_trial_decisions d JOIN paper_trial_signals s
+                    ON s.trial_id=d.trial_id AND s.signal_session=d.signal_session
+                    WHERE d.trial_id=? AND d.execution_session=? AND d.status='planned'""",
+                    (self.trial_id,row['execution_session'])).fetchone()
+                if not decision:
+                    raise ValueError('trial entry missing decision or signal')
+                evidence = json.loads(decision['evidence_json'])
+                expected = decision['target'] if row['leg']=='strategy' else self.plan['benchmark']
+                if (digest(evidence)!=decision['manifest_hash'] or evidence['plan_hash']!=self.plan_hash
+                        or evidence['signal_session']!=decision['signal_session']
+                        or evidence['target']!=decision['target'] or expected!=row['symbol']):
+                    raise ValueError('trial order differs from signal evidence')
+            reference = self._clock_time(current)
+            if not lease or lease['owner']!=self._lease_owner or parse_timestamp(lease['expires_at'])<=reference:
+                raise TrialGateError('trial lease lost during checks')
+            if state[0]!='stopping':
+                minute = (reference-self._session_open).total_seconds()/60
+                if not self.plan['entry_window_start_minutes_after_open']<=minute<=self.plan['entry_window_end_minutes_after_open']:
+                    raise TrialGateError('trial window closed during checks')
+            claim = c.execute("""UPDATE paper_trial_orders SET status='submitting',updated_at=?
+                WHERE client_order_id=? AND trial_id=? AND status='planned' AND broker_order_id IS NULL
+                AND leg=? AND execution_session=? AND symbol=? AND side=? AND notional IS ? AND quantity IS ?""",
+                (isoformat(reference), row['client_order_id'], self.trial_id, row['leg'], row['execution_session'],
+                 row['symbol'], row['side'], row['notional'], row['quantity']))
+            if claim.rowcount != 1:
+                raise TrialGateError('trial intent changed or already claimed')
+
     def _dispatch(self,row,current):
         if self.broker.BASE_URL!='https://paper-api.alpaca.markets':
             raise ValueError('trial broker endpoint changed after initialization')
@@ -334,26 +375,21 @@ class ProspectivePaperTrial:
             self._check_initial_pair(row, current)
         self._quote(row['symbol'],current)
         self._reserve([row['symbol']],current)
-        if row['side'] == 'buy':
-            minute = (self._clock_time(current) - self._session_open).total_seconds() / 60
-            if minute > self.plan['entry_window_end_minutes_after_open']:
-                raise TrialGateError('entry window closed before order submission')
-        with self.database.connect() as c:
-            c.execute("UPDATE paper_trial_orders SET status='submitting',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
+        if row['side']=='sell':
+            available=self.books()[row['leg']]['positions'].get(row['symbol'],0)
+            if float(row['quantity'])>available+1e-8:
+                raise ValueError('trial exit exceeds owned leg quantity')
+        self._claim_submission(row, current)
         try:
             if row['side']=='buy':
                 order=self.broker.submit_market_notional(row['symbol'],'buy',row['notional'],row['client_order_id'])
             else:
-                available=self.books()[row['leg']]['positions'].get(row['symbol'],0)
-                if float(row['quantity'])>available+1e-8:
-                    raise ValueError('trial exit exceeds owned leg quantity')
                 order=self.broker.submit_market_quantity(row['symbol'],'sell',row['quantity'],row['client_order_id'])
             with self.database.connect() as c: update_trial_order(c,order,current)
         except Exception:
-            # POST may have succeeded. The same client ID is recovered before
-            # any retry; never invent a replacement ID after a timeout.
+            # POST may have succeeded. Reconcile only by the original ID.
             with self.database.connect() as c:
-                c.execute("UPDATE paper_trial_orders SET status='unknown',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
+                c.execute("UPDATE paper_trial_orders SET status='unknown',updated_at=? WHERE client_order_id=? AND status='submitting' AND broker_order_id IS NULL",(isoformat(current),row['client_order_id']))
             raise
 
     def _check_initial_pair(self, order, current):
@@ -427,8 +463,12 @@ class ProspectivePaperTrial:
             if state['status']=='stopping' and row['broker_order_id'] and row['side']=='buy':
                 self.broker.cancel_order(row['broker_order_id'])
                 return {'status':'cancel_requested','client_order_id':row['client_order_id']}
-            if row['broker_order_id'] is None and row['status'] in ('planned','unknown','submitting'):
-                if row['status']=='planned' and (row['execution_session']!=session or minute>self.plan['entry_window_end_minutes_after_open']):
+            if row['broker_order_id'] is None and row['status'] in ('unknown','submitting'):
+                # _sync already looked up the original ID. Absence is not proof of rejection.
+                return {'status':'unresolved_order_waiting','client_order_id':row['client_order_id'],
+                        'reason':'Waiting for broker confirmation. Check the original client order ID before any intervention.'}
+            if row['broker_order_id'] is None and row['status']=='planned':
+                if row['execution_session']!=session or minute>self.plan['entry_window_end_minutes_after_open']:
                     with self.database.connect() as c:
                         c.execute("UPDATE paper_trial_orders SET status='local_expired',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
                         c.execute("UPDATE paper_trial_decisions SET status='missed_window' WHERE trial_id=? AND execution_session=?",(self.trial_id,row['execution_session']))

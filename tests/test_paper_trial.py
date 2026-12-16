@@ -193,6 +193,41 @@ class PaperTrialTests(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.broker.submit_calls, 2)
 
+    def test_missing_lookup_after_accepted_post_does_not_resubmit(self):
+        self.arm()
+        self.broker.timeout_after_submit=True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        with patch.object(self.broker, 'order_by_client_id', return_value=None):
+            for _ in range(2):
+                self.assertEqual(self.cycle()['status'], 'unresolved_order_waiting')
+                self.assertEqual(self.broker.submit_calls, 1)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+        self.assertEqual(self.cycle()['status'], 'rebalance_completed')
+
+    def test_freeze_during_last_reservation_prevents_submission(self):
+        self.arm()
+        reserve = self.trial._reserve
+        def freeze(symbols, now):
+            reserve(symbols, now)
+            if len(symbols)==1:
+                self.db.set_execution_frozen(True, 'manual hold')
+        with patch.object(self.trial, '_reserve', side_effect=freeze):
+            self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_recovered_plan_requires_original_target(self):
+        self.arm()
+        self.market.stale=True
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.market.stale=False
+        with self.db.connect() as db:
+            db.execute("UPDATE paper_trial_decisions SET target='QQQ'")
+        with self.assertRaisesRegex(ValueError, 'signal evidence'):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 0)
+
     def test_lost_post_response_is_recovered_without_duplicate_order(self):
         self.arm(); self.broker.timeout_after_submit=True
         with self.assertRaises(TimeoutError): self.cycle()

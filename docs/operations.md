@@ -378,3 +378,9 @@ The local serve worker uses the existing news switch and Alpaca data connection 
 The local archive beside the ledger ends in `.news.sqlite3`. An article ID is counted once. Changed headline metadata produces a revision. Only first observations within 15 minutes of a timezone-aware creation time count as timely. Missing timestamps, future creation times and revisions never qualify. The creation time is a vendor timestamp and may differ from the first public release. Similar stories under different IDs can repeat. This bounded poll may miss bursts or downtime. The cycle reports whether another page was available.
 
 This feed is isolated from order submission, forecast selection and external classifiers. The first scan of 45 symbols returned 50 records, none timely. Raw news and links stay in the local archive.
+
+## Uncertain paper trial submissions
+
+The trial claims a planned order in SQLite immediately before sending it. A crash between the claim and the network call, a lost reply or a delayed broker lookup can leave a submission unresolved. The worker keeps looking up the original client order ID and does not repeat the submission. This can leave an order waiting indefinitely even when no request reached the broker.
+
+For a persistent unresolved order, compare the original ID in the local trial journal against the paper broker's complete order history, including closed orders, fills and current positions. An empty open-orders list alone is insufficient. Keep the trial on hold if the histories disagree. Do not delete the journal, force the status to planned or submit a replacement. If broker history never resolves the original ID, manual reconciliation is required before resuming that trial.
