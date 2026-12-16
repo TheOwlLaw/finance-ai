@@ -57,7 +57,7 @@ def shift(bars, minutes, offset):
     return (None if missing else updated), missing
 
 
-def main():
+def run(period=None):
     plan = json.loads(read('config/momentum_entry_delay_v1.json'))
     trial = json.loads(read('config/paper_trial_v1.json'))
     base = json.loads(read('config/strategy_experiment_v1.json'))
@@ -67,7 +67,10 @@ def main():
             or (panel['feed'],panel['adjustment'])!=('sip','all')):
         raise ValueError('Unexpected study inputs')
     days,bars = normalize_bars(panel['bars'],base['symbols'],base['benchmark'])
-    bounds = base['periods'][plan['period']]
+    if period:
+        plan = dict(plan,period=period,rule=plan['rule'].replace('2024 through Dec 11 2026','the selected period'))
+    bounds = (['2018-01-01','2026-12-11'] if period=='continuous' else base['periods'][plan['period']])
+    print(plan['period'],bounds,flush=True)
     def replay(data):
         return simulate(days,data,trial['strategy'],*bounds,trial['benchmark'],
                         trial['initial_cash_each_leg'],trial['cost_bps_each_fill'])
@@ -92,14 +95,31 @@ def main():
             results[offset] = dict(strategy=result['performance']['total_return'],
                                    spy=result['benchmark_performance']['total_return'],
                                    excess=result['excess_return'],drawdown=result['performance']['max_drawdown'])
-        print(offset,results[offset])
+        print(offset,results[offset],flush=True)
+        if period and 'missing' not in results[offset]:
+            results[offset].update(yearly=result['yearly'],spy_drawdown=result['benchmark_performance']['max_drawdown'],
+                                   sessions=result['sessions'],trades=len(result['fills']),
+                                   curve=[[a['observed_at'],a['equity'],b['equity']] for a,b in
+                                          zip(result['equity_curve'],result['benchmark_curve'])])
     report = dict(plan=plan,trial=digest(trial),daily=panel['dataset_hash'],results=results,
                   minute_hash=digest([[s,d,v] for (s,d),v in minutes.items()]))
     path = directory / f'result-{digest(report)[:16]}.json'
     if not path.exists():
         with path.open('x') as stream:
             json.dump(report,stream,indent=2,allow_nan=False)
-    print(path)
+    print(path,flush=True)
+    return report
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full',action='store_true')
+    if parser.parse_args().full:
+        for period in ('continuous','development','validation','historical_holdout'):
+            run(period)
+    else:
+        run()
 
 
 if __name__ == '__main__':

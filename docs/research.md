@@ -223,3 +223,22 @@ The [entry timing replay](../config/momentum_entry_delay_v1.json) used the exist
 At five minutes the cumulative excess fell by 4.18 percentage points using unrounded returns. All three delays reduced excess and deepened drawdown. This reuses a favorable historical period. It cannot establish that a specific minute is preferable or that the strategy works across periods.
 
 Run `python -m finance_ai.entry_delay` with the original SIP archive and market-data credentials. The historical fill proxy multiplies the adjusted daily open by the ratio of the delayed raw minute open to the raw 09:30 minute open. The replay withholds a delayed scenario if either minute is missing. It preserves closing marks and omits intraday spread checks, order latency, share rounding and the trial stop. Actual broker fills remain the forward measurement. Fresh retrieval and cached replay both produced `result-b875907a3669c768.json`.
+
+## Cross-market forward comparison
+
+The [challenger](../config/cross_market_shadow_v1.json) ranks eight ETFs by returns over 21, 63 and 126 sessions scaled by recent volatility and horizon. It requires positive 21- and 63-session returns, a positive combined score and a close above the 50-session average. It can hold cash. The other 15 funds provide context only. They do not add votes or independent confirmations to the ranking.
+
+The first saved observation at 2026-12-16 01:29:29 UTC used the December 15 close. The challenger selected IEF and the original rule selected DBC. All nine tracked sectors were below their 50-session means. DBC returned +1.79% over 126 sessions but -7.76% over 21 and -14.35% over 63. IEF returned +2.71% and +2.63% over the shorter windows. A separate IEX check agreed with the 21-session return signs for IEF, TLT, SPY and DBC. Historical adjusted data can change. No outcome is implied.
+
+The first payload SHA-256 is `4345940a19c6b877263d9a6f4e36bf87244e14da9c12993dbb73b5410126155d`. The first forecast for a close is retained locally. Run these commands from the project root with paper data access.
+
+```sh
+python -m finance_ai.cross_market
+python -m finance_ai.cross_market_score research_runs/cross-market-shadow-v1/2026-12-15.json
+```
+
+The second command checks the saved inputs and recomputes the selection. It waits for 21 completed sessions before scoring next-open to final-close performance at 10 bp per fill against both comparators. This is a separate simulated comparison without orders. The existing 63-session paper trial retains its own execution policy. The research commands run on demand.
+
+## Extended entry-delay check
+
+Run `python -m finance_ai.entry_delay --full` to include both earlier periods and a continuous 2018 through December 11, 2026 replay. With no resets, the original daily open model returned +116.37% versus +199.06% for SPY. At 09:44 ET it returned +109.56% versus +199.07%. The 09:35 replay lacked a DBC minute on September 2, 2021 and 09:40 lacked an IEF minute on November 30, 2018. Both continuous results were withheld. The favorable latest period did not extend to the full history.
