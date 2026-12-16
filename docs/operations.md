@@ -354,3 +354,9 @@ Phase 1 uses a deterministic `heuristic-v2` estimate rather than pretending an u
 - stored factors explaining the score.
 
 The score combines a category prior with source authority, confirmed-action versus tentative language, breadth of mapped exposures, and publication-to-retrieval latency. Similar reports in the same category and a six-hour window are clustered using title-token similarity. These priors must be calibrated against the stored reaction outcomes before they are used in any paper-trading decision.
+
+### Treasury releases
+
+The [Treasury press release listing](https://home.treasury.gov/news/press-releases) supplies headlines and publication times. The collector accepts sb, sm and jy release IDs. It pairs a dated listing block with one release URL and keeps the original HTML. Missing, ambiguous or timezone-free timestamps cannot establish freshness. A page without recognized release IDs produces an ingestion error.
+
+On December 15, 2026, the first corrected poll saved ten releases (sb0704 through sb0713). All ten listing times matched the individual release pages. All ten arrived more than 15 minutes after publication, so they are historical context only. A Treasury release is separate from a personal securities disclosure.

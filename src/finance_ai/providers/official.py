@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from html.parser import HTMLParser
 from dataclasses import replace
 import hashlib
 import re
@@ -8,7 +9,7 @@ import urllib.parse
 from zoneinfo import ZoneInfo
 
 from ..models import ScheduledRelease
-from ..timeutils import utc_now
+from ..timeutils import parse_timestamp, utc_now
 from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time, article_body_text
 
 
@@ -171,6 +172,40 @@ class BeaAdapter(HtmlOfficialAdapter):
         return releases
 
 
+class TreasuryListingTimes(HTMLParser):
+    """Bind a timestamp only to a single headline within the same listing div."""
+
+    def __init__(self, base_url):
+        super().__init__()
+        self.base_url = base_url
+        self.blocks = []
+        self.times = {}
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == 'div':
+            self.blocks.append(([], []))
+        if not self.blocks:
+            return
+        dates, links = self.blocks[-1]
+        if tag == 'time':
+            dates.append(parse_timestamp(attributes.get('datetime')))
+        if tag == 'a' and attributes.get('href'):
+            url = urllib.parse.urljoin(self.base_url, attributes['href'])
+            if is_treasury_release(url):
+                links.append(url)
+
+    def handle_endtag(self, tag):
+        if tag == 'div' and self.blocks:
+            dates, links = self.blocks.pop()
+            if len(links) == 1 and dates:
+                self.times.setdefault(links[0], set()).update(dates)
+
+
+def is_treasury_release(url):
+    return re.fullmatch(r"https://home[.]treasury[.]gov/news/press-releases/(?:jy|sm|sb)[0-9]+/?", url, re.I)
+
+
 class TreasuryAdapter(HtmlOfficialAdapter):
     name = "U.S. Treasury"
     source_url = "https://home.treasury.gov/news/press-releases"
@@ -179,8 +214,21 @@ class TreasuryAdapter(HtmlOfficialAdapter):
     polling_seconds = 60
 
     def fetch(self):
-        return [record for record in super().fetch()
-                if re.search(r"/news/press-releases/(?:jy|sm)\d+/?$", record.canonical_url, re.I)]
+        records = [record for record in super().fetch() if is_treasury_release(record.canonical_url)]
+        if not records:
+            raise ValueError('No Treasury release IDs recognized on listing')
+        parser = TreasuryListingTimes(self.base_url)
+        parser.feed(records[0].raw_content.decode('utf-8', errors='replace'))
+        parser.close()
+        result = []
+        for record in records:
+            dates = parser.times.get(record.canonical_url, set())
+            if len(dates) == 1 and None not in dates:
+                record = replace(record, published_at=next(iter(dates)),
+                                 source_metadata={**record.source_metadata,
+                                                  'publication_time_basis': 'treasury_listing_time'})
+            result.append(record)
+        return result
 
 
 class WhiteHouseAdapter(HtmlOfficialAdapter):
