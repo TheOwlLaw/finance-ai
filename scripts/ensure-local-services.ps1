@@ -35,7 +35,11 @@ try {
             if ($financeProcess) {
                 $financeDifference = [math]::Abs((([datetime]$financeProcess.CreationDate).ToUniversalTime()-([datetime]$financePrevious.started_at_utc).ToUniversalTime()).TotalSeconds)
                 if ($financeDifference -le 3 -and $financeProcess.CommandLine -match $financePattern) {
-                    return @{mode=$Mode; status='already_running'; process_id=$financeProcess.ProcessId}
+                    $worker = @{mode=$Mode; status='already_running'; process_id=$financeProcess.ProcessId}
+                    if ($Mode -eq 'serve') {
+                        $worker.progress = & (Join-Path $PSScriptRoot 'get-paper-progress.ps1') -Record $financePrevious
+                    }
+                    return $worker
                 }
                 # A reused PID is not the saved worker. Never stop it.
             }
