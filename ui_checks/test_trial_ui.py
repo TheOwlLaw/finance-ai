@@ -102,6 +102,11 @@ class TrialUiTests(unittest.TestCase):
             values = {m.label:m.value for m in app.metric}
             frame = next(t.value for t in app.dataframe if 'Put IV' in t.value.columns)
             self.assertEqual(list(frame['Difference']),['+1.00 pp','insufficient quotes'])
+            audit = dict(nonoverlapping=dict(count=0), pending=1, missing=0, invalid=[],
+                         status='insufficient_evidence')
+            with patch('finance_ai.trial_ui.evaluate_skew', return_value=audit):
+                app.button(key='check_skew').click().run()
+                self.assertTrue(any('Waiting for 20' in msg.value for msg in app.info))
         self.assertEqual(values['Risk-adjusted trend'],'IEF')
         self.assertEqual(values['Return difference'],'Awaiting fills')
         self.calls.assert_not_called()

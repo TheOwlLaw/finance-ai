@@ -12,6 +12,7 @@ import streamlit as st
 
 import sqlite3
 from .storage import Database
+from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
 from .timeutils import parse_timestamp,utc_now
 from .trial_ledger import read_trial_snapshot,request_trial_stop
@@ -150,6 +151,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                                'Call IV':f"{r['call_iv']:.2%}" if 'call_iv' in r else 'Unavailable',
                                'Difference':f"{r['skew_points']:+.2f} pp" if 'skew_points' in r else r['status'].replace('_',' ')}
                               for symbol,r in options['results'].items()],hide_index=True)
+                if st.button('Check SPY loss prediction history',key='check_skew'):
+                    audit = evaluate_skew(root)
+                    sample = audit['nonoverlapping']
+                    st.caption(f"{sample['count']} nonoverlapping windows scored · {audit['pending']} pending · {audit['missing']} missing options · {len(audit['invalid'])} invalid")
+                    if audit['invalid']:
+                        st.warning('Archive mismatch. Review required before interpreting results.')
+                    elif audit['status']=='insufficient_evidence':
+                        st.info('Waiting for 20 nonoverlapping windows including at least five losses and five nonlosses.')
+                    else:
+                        st.write(f"Loss ranking accuracy · Options {sample['skew_auc']:.1%} · Trailing volatility {sample['realized_auc']:.1%}")
+                        st.caption('Fraction of loss and nonloss pairs where the loss had the higher risk score. Ties receive half credit.')
             elif options.get('error'):
                 st.caption('Options data unavailable for this close.')
             evaluation = shadow['evaluation']
