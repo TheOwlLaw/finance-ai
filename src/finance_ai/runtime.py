@@ -19,7 +19,7 @@ def report_stage(stage: str) -> None:
 class ContinuousRuntime:
     """One restart-safe cycle for ingestion, supervision, and paper-only automation."""
 
-    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None, shadow_refresh=None) -> None:
+    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None, shadow_refresh=None, news_refresh=None) -> None:
         self.observer = observer
         self.executor = executor
         self.pilot = pilot
@@ -29,6 +29,7 @@ class ContinuousRuntime:
         self.distribution_refresh = distribution_refresh
         self.shadow_refresh = shadow_refresh
         self.last_shadow = None
+        self.news_refresh = news_refresh
 
     def run_once(self) -> dict:
         report_stage('ingestion')
@@ -115,6 +116,11 @@ class ContinuousRuntime:
                 result['shadow_error'] = type(exc).__name__
         if self.last_shadow:
             result['cross_market'] = self.last_shadow
+        if self.news_refresh:
+            try:
+                result['tagged_news'] = self.news_refresh()
+            except Exception as exc:
+                result['tagged_news'] = dict(status='unavailable',error=type(exc).__name__)
         report_stage('cycle_complete')
         return result
 

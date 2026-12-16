@@ -370,3 +370,11 @@ The estimate adds ordinary gross cash distributions to each leg using shares hel
 Results remain provisional. Provider delays, corrections, withholding and processing outside the buffer can change the estimate. Rerun after the trial to catch late records. Special distributions in the holding interval and unsupported actions in the query window require review. A zero accrual means no qualifying distribution was found in the available records. This report never certifies economic total return.
 
 The paper worker refreshes the supplemental estimate after execution checks once a matched comparison exists. The Paper trial view reads a local file beside the database with suffix `.distributions.json`. It reuses accruals for less than an hour only when the trial, plan, arming time, session and filled quantities still match. It applies them to the latest price comparison. Missing, expired or unreadable data hides the estimate while leaving the price chart available. The dashboard makes no market-data requests for this panel.
+
+## Watchlist news
+
+The local serve worker uses the existing news switch and Alpaca data connection to request up to 50 recent stories after the paper checks. The watchlist combines the corporate filing issuers, strategy funds, sectors and market context funds. The Paper trial view displays up to 25 locally observed headlines with source links. Ticker tags are provider associations and cannot establish materiality or direction.
+
+The local archive beside the ledger ends in `.news.sqlite3`. An article ID is counted once. Changed headline metadata produces a revision. Only first observations within 15 minutes of a timezone-aware creation time count as timely. Missing timestamps, future creation times and revisions never qualify. The creation time is a vendor timestamp and may differ from the first public release. Similar stories under different IDs can repeat. This bounded poll may miss bursts or downtime. The cycle reports whether another page was available.
+
+This feed is isolated from order submission, forecast selection and external classifiers. The first scan of 45 symbols returned 50 records, none timely. Raw news and links stay in the local archive.

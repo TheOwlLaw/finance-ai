@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
+import sqlite3
 from .storage import Database
+from .tagged_news import latest as latest_news
 from .timeutils import parse_timestamp,utc_now
 from .trial_ledger import read_trial_snapshot,request_trial_stop
 from .trial_monitor import runtime_snapshot
@@ -146,6 +148,23 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"Oldest pending forecast from {evaluation['day']} · {evaluation['completed']} of 21 sessions complete.")
             elif evaluation['status'] == 'measured':
                 st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
+
+    with st.expander('Watchlist news'):
+        try:
+            stories = latest_news(database_path)
+        except (OSError, sqlite3.Error):
+            stories = []
+            st.warning('The local news archive could not be read.')
+        if (cycle.get('tagged_news') or {}).get('status') == 'unavailable':
+            st.warning('The latest news refresh failed. Earlier records may still be available.')
+        if stories:
+            st.caption('Latest 25 locally observed stories. Provider tags indicate mentions. Times are shown in Winnipeg. No orders are generated.')
+            st.dataframe([{'Symbols':r['symbols'],'Headline':r['title'],'Source':r['source'],
+                           'Created':local_time(r['created']),'Observed':local_time(r['observed']),
+                           'Link':r['url']} for r in stories],hide_index=True,
+                         column_config={'Link':st.column_config.LinkColumn(display_text='Open')})
+        else:
+            st.caption('No ticker-tagged stories available yet.')
 
     positions=[]
     for leg,book in report['books'].items():

@@ -78,6 +78,19 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(app.dataframe[-1].value.iloc[0]['Statement direction'],'raised')
         self.calls.assert_not_called()
 
+    def test_watchlist_headline_reads_local_archive(self):
+        from finance_ai.tagged_news import collect
+        from unittest.mock import Mock
+        market = Mock()
+        market._get.return_value = dict(news=[dict(id=42,headline='Synthetic earnings release',
+            symbols=['AMD'],url='https://example.org/news',source='fixture')])
+        collect(market,{'AMD'},self.db.path)
+        app = self.app()
+        frame = next(table.value for table in app.dataframe if 'Headline' in table.value.columns)
+        self.assertEqual(frame.iloc[0]['Symbols'],'AMD')
+        self.assertEqual(frame.iloc[0]['Headline'],'Synthetic earnings release')
+        self.calls.assert_not_called()
+
     def test_pending_shadow_separate_from_fills(self):
         shadow = dict(status='recorded',day='2026-12-15',target='IEF',original='DBC',above50=0,
                       evaluation=dict(status='pending',day='2026-12-15',completed=0))
