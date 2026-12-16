@@ -73,6 +73,26 @@ class ArticleTimeTests(unittest.TestCase):
             self.assertEqual(second[0].raw_content,payload)
             self.assertIn('listing_sha256',second[0].source_metadata)
 
+    def test_slow_polls_prioritize_unseen_then_rotate_oldest(self):
+        from datetime import timedelta
+        now = datetime(2026, 12, 16, 12, tzinfo=timezone.utc)
+        rows = [SourceRecord('White House', str(i), f'https://www.whitehouse.gov/releases/2026/12/story-{i}/',
+                             'Synthetic article', '', None, None, now, b'listing') for i in range(6)]
+        adapter = WhiteHouseAdapter('test')
+        payload = b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
+        with patch('finance_ai.providers.official.HtmlOfficialAdapter.fetch', return_value=rows), patch(
+                'finance_ai.providers.official.utc_now') as clock, patch(
+                'finance_ai.providers.official.fetch_bytes', return_value=payload) as fetch:
+            for cycle, indexes in enumerate(((0,1), (2,3), (4,5), (0,1), (2,3), (4,5))):
+                clock.return_value = now + timedelta(minutes=11*cycle)
+                fetch.reset_mock()
+                result = adapter.fetch()
+                self.assertEqual([c.args[0] for c in fetch.call_args_list],
+                                 [rows[i].canonical_url for i in indexes])
+                self.assertEqual(sum(r.published_at is not None for r in result), min(6,2*(cycle+1)))
+            self.assertEqual(result[0].source_metadata['article_observed_at'],
+                             (now+timedelta(minutes=33)).isoformat())
+
     def test_only_unambiguous_publication_metadata_is_used(self):
         meta=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
         self.assertEqual(article_publication_time(meta).isoformat(),'2026-12-15T20:13:33+00:00')

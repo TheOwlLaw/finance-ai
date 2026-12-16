@@ -298,17 +298,24 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
                              record.canonical_url, re.I)]
         # URL month is scheduling priority only, never a publication timestamp.
         records.sort(key=lambda record: re.search(r'/\d{4}/\d{2}/', record.canonical_url).group(), reverse=True)
-        budget = 2
+        # Select before iterating. Slow polls can leave every item expired,
+        # otherwise the first two links can monopolize every subsequent poll.
+        now = utc_now()
+        urls = dict.fromkeys(r.canonical_url for r in records if self.trusted_record(r))
+        unseen = [url for url in urls if url not in self._article_cache]
+        expired = sorted(
+            (url for url in urls if url in self._article_cache
+             and (now - self._article_cache[url][0]).total_seconds() > 600),
+            key=lambda url: self._article_cache[url][0],
+        )
+        scheduled = set((unseen + expired)[:2])
         result = []
         for record in records:
-            if not self.trusted_record(record):
+            if record.canonical_url not in urls:
                 continue
-            now = utc_now()
             cached = self._article_cache.get(record.canonical_url)
-            if cached and budget and (now - cached[0]).total_seconds() > 600:
-                cached = None
-            if cached is None and budget:
-                budget -= 1
+            if record.canonical_url in scheduled:
+                scheduled.remove(record.canonical_url)
                 payload = published = None
                 try:
                     payload = fetch_bytes(record.canonical_url, self.user_agent, timeout=5, attempts=1)
@@ -318,6 +325,7 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
                 except Exception:
                     payload = None
                 cached = (utc_now(), payload, published)
+                self._article_cache.pop(record.canonical_url, None)
                 self._article_cache[record.canonical_url] = cached
                 while len(self._article_cache) > 64:
                     self._article_cache.pop(next(iter(self._article_cache)))
