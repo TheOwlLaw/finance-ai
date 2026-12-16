@@ -360,3 +360,11 @@ The score combines a category prior with source authority, confirmed-action vers
 The [Treasury press release listing](https://home.treasury.gov/news/press-releases) supplies headlines and publication times. The collector accepts sb, sm and jy release IDs. It pairs a dated listing block with one release URL and keeps the original HTML. Missing, ambiguous or timezone-free timestamps cannot establish freshness. A page without recognized release IDs produces an ingestion error.
 
 On December 15, 2026, the first corrected poll saved ten releases (sb0704 through sb0713). All ten listing times matched the individual release pages. All ten arrived more than 15 minutes after publication, so they are historical context only. A Treasury release is separate from a personal securities disclosure.
+
+## Supplemental cash distribution estimate
+
+Run `python -m finance_ai.trial_distributions` from the project root. This read-only command uses the existing trial ledger and [Alpaca corporate actions](https://docs.alpaca.markets/us/reference/corporateactions-1). It leaves the frozen price-return comparison, order sizes and buying power unchanged. It requests data only after the two legs have a valid comparison.
+
+The estimate adds ordinary gross cash distributions to each leg using shares held before the ex-date. An ex-date purchase gets no accrual and an ex-date sale retains it. Cash is neither reinvested nor treated as spendable. The query extends 90 days on each side of the measurement interval because processing dates can differ from ex-dates. A December 2025 test recovered a SPY distribution with December 19 ex-date and January 30 processing date that the December-only query missed. Only ex-dates through the last measured session count.
+
+Results remain provisional. Provider delays, corrections, withholding and processing outside the buffer can change the estimate. Rerun after the trial to catch late records. Special distributions in the holding interval and unsupported actions in the query window require review. A zero accrual means no qualifying distribution was found in the available records. This report never certifies economic total return.

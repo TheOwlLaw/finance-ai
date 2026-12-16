@@ -36,6 +36,22 @@ class AlpacaMarketData:
             raise ValueError("Alpaca trade lacked a timezone-aware timestamp")
         return price, observed_at
 
+    def corporate_actions(self, symbols, start, end):
+        query = dict(symbols=','.join(sorted(set(symbols))), start=start, end=end, limit=1000)
+        seen = set()
+        while True:
+            page = self._get('/v1/corporate-actions?' + urllib.parse.urlencode(query))
+            for kind, rows in page['corporate_actions'].items():
+                for row in rows:
+                    yield kind, row
+            token = page.get('next_page_token')
+            if not token:
+                return
+            if token in seen:
+                raise ValueError('Corporate action pagination did not advance')
+            seen.add(token)
+            query['page_token'] = token
+
     def daily_bars(self, symbol: str, start: str, end: str) -> list[dict]:
         """Dividend/split adjusted daily bars for benchmark return measurement."""
         return self._bars(symbol, start, end, "1Day", "all")
