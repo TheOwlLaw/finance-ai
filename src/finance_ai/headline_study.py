@@ -1,5 +1,6 @@
 """Prospective headline study, isolated from the trading ledger."""
 from contextlib import closing
+from decimal import Decimal
 from datetime import datetime, timedelta
 import json
 import re
@@ -56,6 +57,31 @@ def rating_change(plan, symbol, title):
     return 'upgrade' if match[2].lower() == 'upgrades' else 'downgrade'
 
 
+def target_policy(plan):
+    return digest(['analyst-price-target-v1', plan['issuers'], plan['names'], 15, 360])
+
+
+def target_change(plan, symbol, title):
+    title = ' '.join(title.split())
+    names = '|'.join(re.escape(n) for n in plan['names'][symbol])
+    price = r'\$((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)'
+    match = re.fullmatch(
+        rf"([\w.&' -]{{2,60}}?) (raises|reduces|adjusts|hikes|trims|cuts|lowers) "
+        rf"(?:price target (?:on|for) (?:{names})|(?:{names}) price target)"
+        rf"(?: to {price} from {price})?[.]?", title, re.I)
+    if not match or UNCERTAIN.search(match[1]) or re.search(r'\b(?:reportedly|after|potential|as|considers|plans|previous|why|how)\b', match[1], re.I):
+        return None
+    verb = match[2].lower()
+    direction = None if verb == 'adjusts' else ('up' if verb in ('raises','hikes') else 'down')
+    if match[3]:
+        new, old = (Decimal(v.replace(',', '')) for v in match.group(3, 4))
+        numeric = 'up' if new > old else 'down'
+        if min(new, old) <= 0 or new == old or direction not in (None, numeric):
+            return None
+        direction = numeric
+    return direction
+
+
 def record(db, plan, row, version, observed):
     tags = row.get('symbols') or []
     if len(tags)!=1 or tags[0] not in plan['issuers']:
@@ -64,11 +90,17 @@ def record(db, plan, row, version, observed):
     group = 'positive' if named_action(plan,tags[0],title) else 'comparison'
     rating = rating_change(plan, tags[0], title)
     stamp = utc_now()
-    if not observed <= stamp <= parse_timestamp(row['created_at'])+timedelta(minutes=15):
+    created = parse_timestamp(row['created_at'])
+    if not created <= observed <= stamp <= created+timedelta(hours=6):
         return
-    calls = [(digest(plan), group)]
-    if rating:
+    timely = stamp <= created+timedelta(minutes=15)
+    calls = [(digest(plan), group)] if timely else []
+    if timely and rating:
         calls.append((rating_policy(plan), rating))
+    target = target_change(plan, tags[0], title)
+    if target:
+        delay = 'timely' if timely else 'delayed'
+        calls.append((target_policy(plan), f'target {target} ({delay})'))
     for policy, cohort in calls:
         db.execute('''INSERT OR IGNORE INTO headline_calls
             (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
@@ -111,19 +143,19 @@ def measure(row, market, now):
 
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
-    policies = (digest(plan), rating_policy(plan))
+    policies = (digest(plan), rating_policy(plan), target_policy(plan))
     result = collect(news,watchlist(root),database,plan)
     now = utc_now()
     with closing(sqlite3.connect(archive_path(database))) as db:
         db.row_factory = sqlite3.Row
-        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?) AND session IS NULL',policies).fetchone()[0]
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
             calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
             with db:
                 for policy in policies:
                     assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?) AND session!='duplicate'
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?) AND session!='duplicate'
                             AND excess IS NULL AND julianday(closing)<=julianday(?)
                             ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
         if row:
@@ -141,5 +173,5 @@ def refresh(root, database, broker, news, market):
                                (*outcome,row['policy'],row['article']))
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
-            FROM headline_calls WHERE policy IN (?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
+            FROM headline_calls WHERE policy IN (?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result

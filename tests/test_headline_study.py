@@ -66,3 +66,38 @@ class StudyTests(TestCase):
         for title in ('JPMorgan Upgrades Roblox Corporation to Buy', 'Bank May Upgrade JPMorgan to Buy',
                       'Bank Upgrades JPMorgan to Buy?', 'Bank Upgrades JPMorgan Funds to Buy'):
             self.assertIsNone(rating_change(plan,'JPM',title))
+
+    def test_price_target_numeric_direction_and_conflicts(self):
+        import json
+        from finance_ai.headline_study import target_change
+        plan = json.loads(Path('config/issuer_headline_v2.json').read_text())
+        def change(title):
+            return target_change(plan, 'PFE', title)
+        self.assertEqual(change('Bank Adjusts Price Target on Pfizer to $24 From $28'), 'down')
+        self.assertEqual(change('Bank Raises Pfizer Price Target'), 'up')
+        self.assertEqual(change('Bank Adjusts Pfizer Price Target to $1,010.25 From $999'), 'up')
+        for title in ('Bank Adjusts Pfizer Price Target', 'Bank Raises Pfizer Price Target to $20 from $21',
+                      'Bank Adjusts Pfizer Price Target to $20 from $20', 'Bank Raises Pfizer Price Target?',
+                      'Pfizer Raises Apple Price Target', 'Bank May Raise Pfizer Price Target'):
+            self.assertIsNone(change(title))
+
+    def test_delayed_target_is_separate_and_never_backfilled(self):
+        now = parse_timestamp('2026-12-16T18:00:00Z')
+        broker, news, market = Mock(), Mock(), Mock()
+        broker.calendar.return_value = [dict(date=d,open='09:30',close='16:00')
+                                        for d in ('2026-12-16','2026-12-17')]
+        row = dict(id=1, headline='Bank Reduces Pfizer Price Target', symbols=['PFE'],
+                   created_at=(now-timedelta(hours=6)).isoformat(), url='https://example.org/a')
+        late = dict(row,id=2,symbols=['UPS'],headline='Bank Raises UPS Price Target',
+                    created_at=(now-timedelta(hours=6,seconds=1)).isoformat())
+        news._get.return_value = dict(news=[row,late])
+        with TemporaryDirectory() as tmp, patch('finance_ai.tagged_news.utc_now',return_value=now), patch(
+                'finance_ai.headline_study.utc_now',return_value=now):
+            def check():
+                return refresh(Path.cwd(),Path(tmp)/'db',broker,news,market)
+            first = check()
+            self.assertEqual(first['timely'],0)
+            self.assertEqual([r['cohort'] for r in first['study']],['target down (delayed)'])
+            late['created_at'] = now.isoformat()
+            self.assertEqual(check()['study'],first['study'])
+            market.daily_bars.assert_not_called()

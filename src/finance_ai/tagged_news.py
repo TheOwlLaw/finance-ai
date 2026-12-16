@@ -44,7 +44,7 @@ def collect(market, symbols, database, plan=None):
                                   (article,version,observed.isoformat(),created.isoformat() if created else None,
                                    source,', '.join(tags),title,url,timely,r.get('updated_at'))).rowcount
             if inserted:
-                if plan and timely:
+                if plan and not prior and created and created <= observed <= created+timedelta(hours=6):
                     record(db,plan,r,version,observed)
                 new += int(not prior)
                 fresh += int(timely)

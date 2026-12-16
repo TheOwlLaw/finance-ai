@@ -473,3 +473,12 @@ python -m finance_ai.opening_comparison research_runs/cross-market-shadow-v1/202
 This read-only check uses the next session's historical SIP asks six minutes after open and bids at noon Eastern. It requires a matching forecast checksum, a recorded observation before open, consecutive broker sessions and synchronized quotes within trial limits. Cash selections are unsupported. The archive timestamp is local evidence, not independent certification.
 
 On December 16, 2026, the archived momentum pick DBC returned -0.315%, the experimental IEF pick -0.087% and SPY +0.090% on this basis. These hypothetical returns include the displayed spread and exclude fees, additional slippage and modeled paper costs. The interval was chosen after the missed window. It cannot establish 21-session performance or substitute for broker fills. No result enters the trial ledger or changes the strategy.
+
+## Analyst price targets
+
+The prospective price target study asks whether returns after explicit analyst target increases exceed those after cuts. Compare each direction with SPY separately within each delay group. Keep the original issuer and rating studies unchanged.
+
+- Only new single-tag stories naming that issuer in the target action qualify. An adjustment without direction requires positive, unequal dollar amounts in new then old order. Conflicting directions and revisions are excluded.
+- Group by time from publication to local recording. Timely covers up to 15 minutes. Delayed covers over 15 minutes through six hours. A delay may reflect local downtime.
+- Keep the first qualifying target per issuer and session across both groups. Allow at least 15 minutes after local recording before the eligible open. Measure long stock open-to-close after 10 basis points per side against gross SPY. A negative result after a cut is a loss on the stock.
+- The same story can qualify for other studies. Shared dates and issuers limit independence. Archived parser examples are excluded from prospective scoring. No automatic orders or changes to paper allocations.
