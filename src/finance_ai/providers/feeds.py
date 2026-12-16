@@ -116,6 +116,50 @@ def article_publication_time(payload: bytes):
     return parsed[0]
 
 
+class ArticleBody(HTMLParser):
+    """Extract the first entry-content div, excluding executable/style content."""
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.blocked = 0
+        self.finished = False
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.finished:
+            return
+        if tag == 'div':
+            if self.depth:
+                self.depth += 1
+            elif 'entry-content' in dict(attrs).get('class', '').split():
+                self.depth = 1
+        if self.depth and tag in ('script', 'style'):
+            self.blocked += 1
+
+    def handle_endtag(self, tag):
+        if self.depth and tag in ('script', 'style') and self.blocked:
+            self.blocked -= 1
+        if self.depth and tag == 'div':
+            self.depth -= 1
+            if not self.depth:
+                self.finished = True
+
+    def handle_data(self, text):
+        if self.depth and not self.blocked:
+            self.parts.append(text)
+
+
+def article_body_text(payload: bytes, limit: int = 12000) -> tuple[str, bool]:
+    if limit < 1:
+        raise ValueError('Article text limit must be positive')
+    parser = ArticleBody()
+    parser.feed(payload.decode('utf-8', errors='replace'))
+    if not parser.finished:
+        return '', False
+    text = ' '.join(' '.join(parser.parts).split())
+    return text[:limit], len(text) > limit
+
+
 def parse_html_listing(payload: bytes, provider: str, base_url: str, path_fragments: tuple[str, ...],
                        retrieved_at: datetime, category_resolver, metadata: dict) -> list[SourceRecord]:
     parser = LinkCollector()

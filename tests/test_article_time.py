@@ -3,18 +3,28 @@ from unittest.mock import patch
 from datetime import datetime, timezone
 from finance_ai.models import SourceRecord
 from finance_ai.providers.official import WhiteHouseAdapter
-from finance_ai.providers.feeds import article_publication_time
+from finance_ai.providers.feeds import article_publication_time, article_body_text
 
 
 class ArticleTimeTests(unittest.TestCase):
+    def test_article_body_excludes_navigation_scripts_and_related_cards(self):
+        html=b'<nav>Buy NAV</nav><div class="entry-content"><p>Company ABC</p><div>receives contract</div><script>Buy XYZ</script><style>hidden</style></div><aside>Related DEF</aside>'
+        text,truncated=article_body_text(html)
+        self.assertEqual(text,'Company ABC receives contract')
+        self.assertFalse(truncated)
+        self.assertTrue(article_body_text(html,5)[1])
+        self.assertEqual(article_body_text(b'<div class="entry-content">unclosed'),('',False))
+
     def test_releases_are_discovered_from_official_listing(self):
         listing=b'<a href="/releases/2026/12/energy-announcement/">Synthetic energy announcement</a>'
-        article=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
+        article=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00"><div class="entry-content">Company ABC receives contract</div>'
         with patch('finance_ai.providers.official.fetch_bytes',side_effect=[listing,article]):
             rows=WhiteHouseAdapter('test').fetch()
         self.assertEqual(len(rows),1)
         self.assertIn('/releases/',rows[0].canonical_url)
         self.assertIsNotNone(rows[0].published_at)
+        self.assertEqual(rows[0].summary,'Company ABC receives contract')
+        self.assertTrue(rows[0].source_metadata['article_text_captured'])
 
     def test_article_requests_are_bounded_cached_and_evidence_is_retained(self):
         now=datetime.now(timezone.utc)

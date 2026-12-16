@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ..models import ScheduledRelease
 from ..timeutils import utc_now
-from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time
+from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time, article_body_text
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -224,8 +224,12 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
                 while len(self._article_cache) > 64:
                     self._article_cache.pop(next(iter(self._article_cache)))
             if cached and cached[1] is not None and cached[2] is not None:
+                body, truncated = article_body_text(cached[1])
                 record = replace(record, published_at=cached[2], raw_content=cached[1],
+                    summary=body or record.summary,
+                    category=event_category(record.title, body or record.summary),
                     source_metadata={**record.source_metadata, 'publication_time_basis':'article:published_time',
+                        'article_text_captured':bool(body), 'article_text_truncated':truncated,
                         'article_observed_at':cached[0].isoformat(),
                         'listing_sha256':hashlib.sha256(record.raw_content).hexdigest()})
             result.append(record)
