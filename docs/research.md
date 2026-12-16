@@ -503,3 +503,9 @@ A separate forward study tracks explicit annual financial guidance increases and
 Only first-seen single-issuer articles qualify. Separate local recordings within 15 minutes of publication from those over 15 minutes through six hours. Suppress the same direction for seven days after recording, with a reversal allowed. Score only the first qualifying report per issuer and entry session. The cooldown can suppress distinct events. Publication can lag a company announcement, so this measures reaction to observed coverage. It cannot establish the original event time.
 
 Compare each group's long return with gross SPY from the first regular open at least 15 minutes after recording through that close, charging 10 basis points per stock fill. No orders or historical backfill.
+
+### Intraday momentum sensitivity
+
+Run `python -m finance_ai.intraday_sensitivity` during the regular session with Alpaca paper access. This read-only diagnostic uses the last common completed minute of adjusted SIP trades within five minutes of a cutoff delayed by 16 minutes. It requires all 23 funds and does not substitute the latest available price for a missing minute. No trial or forecast records are written.
+
+The hypothetical close replaces today's price with the common minute close. For the leading fund, the roll effect advances the 126-session starting price by one session while holding yesterday's close fixed. The price effect then substitutes the observed minute close. The two changes plus the prior score equal the provisional score. The boundary is the price move to tie the higher of zero and the next best score, holding other prices fixed. A tie at zero produces cash. Positive ties follow the existing alphabetical rule. This is a sensitivity calculation, not a prediction of the closing price.

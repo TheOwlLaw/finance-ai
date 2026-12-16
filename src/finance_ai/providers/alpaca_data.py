@@ -58,23 +58,29 @@ class AlpacaMarketData:
 
     def daily_bars_batch(self, symbols, start: str, end: str) -> dict[str, list[dict]]:
         """Fetch the same adjusted daily history for all trial symbols in one paged query."""
+        return self._adjusted_batch(symbols, start, end, '1Day')
+
+    def adjusted_minutes_batch(self, symbols, start: str, end: str) -> dict[str, list[dict]]:
+        return self._adjusted_batch(symbols, start, end, '1Min')
+
+    def _adjusted_batch(self, symbols, start, end, timeframe):
         bars = {symbol: [] for symbol in symbols}
-        query = dict(symbols=','.join(bars), timeframe='1Day', start=start, end=end,
+        query = dict(symbols=','.join(bars), timeframe=timeframe, start=start, end=end,
                      adjustment='all', feed=self.feed, sort='asc', limit=10000)
         seen = set()
         while True:
             page = self._get('/v2/stocks/bars?' + urllib.parse.urlencode(query))
             for symbol, rows in page['bars'].items():
                 if symbol not in bars or not isinstance(rows, list):
-                    raise ValueError('unexpected daily bar response')
+                    raise ValueError('unexpected adjusted bar response')
                 bars[symbol].extend(rows)
             token = page.get('next_page_token')
             if not token:
                 if not bars or not all(bars.values()):
-                    raise ValueError('missing daily history for requested symbol')
+                    raise ValueError('missing adjusted history for requested symbol')
                 return bars
             if token in seen:
-                raise ValueError('daily bar pagination did not advance')
+                raise ValueError('adjusted bar pagination did not advance')
             seen.add(token)
             query['page_token'] = token
 
