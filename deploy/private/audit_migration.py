@@ -21,6 +21,7 @@ def audit(database: Path, old_root: str, local_archive: Path, target_root: str) 
     archive = local_archive.resolve(strict=True)
     rows = []
     with closing(sqlite3.connect(database.resolve(strict=True).as_uri() + '?mode=ro', uri=True)) as connection:
+        connection.execute('BEGIN')
         integrity = connection.execute('PRAGMA integrity_check').fetchall()
         if integrity != [('ok',)]:
             raise ValueError('Ledger integrity check failed')
@@ -43,14 +44,50 @@ def audit(database: Path, old_root: str, local_archive: Path, target_root: str) 
             'mappings': rows, 'limitations': 'Corporate filing archives only; no state has been transferred or rewritten.'}
 
 
+def prepare_copy(database: Path, output: Path, old_root: str, local_archive: Path, target_root: str) -> dict:
+    """Rewrite only a newly created review copy, after validating that snapshot."""
+    database = database.resolve(strict=True)
+    output = output.absolute()
+    # Exclusive creation refuses existing files and symlinks, including the source.
+    with output.open('xb'):
+        pass
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as source:
+        with closing(sqlite3.connect(output)) as destination:
+            source.backup(destination)
+    report = audit(output, old_root, local_archive, target_root)
+    with closing(sqlite3.connect(output)) as destination:
+        with destination:
+            for mapping in report['mappings']:
+                table = mapping['table']
+                if table not in TABLES:
+                    raise ValueError('Unknown evidence table')
+                cursor = destination.execute(f'''UPDATE {table} SET raw_path=?
+                    WHERE accession=? AND document_url=? AND raw_path=? AND content_hash=?''',
+                    (mapping['target_path'], mapping['accession'], mapping['document_url'],
+                     mapping['old_path'], mapping['sha256']))
+                if cursor.rowcount != 1:
+                    raise ValueError('Evidence identity changed during copy migration')
+            if destination.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
+                raise ValueError('Migrated copy failed integrity check')
+    report.update(mode='local_review_copy', output=str(output),
+                  output_sha256=hashlib.sha256(output.read_bytes()).hexdigest(),
+                  limitations='Only corporate archive paths changed in a separate copy. No upload, execution or host handoff occurred; this is not a deployable final snapshot while the source worker remains active.')
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--database', required=True, type=Path)
     parser.add_argument('--old-root', required=True)
     parser.add_argument('--local-archive', required=True, type=Path)
     parser.add_argument('--target-root', default='/srv/finance-ai/data/corporate_filings')
+    parser.add_argument('--review-copy', type=Path, help='Create a new local ledger copy; refuses overwrite')
     args = parser.parse_args()
-    print(json.dumps(audit(args.database, args.old_root, args.local_archive, args.target_root), indent=2))
+    if args.review_copy:
+        result = prepare_copy(args.database, args.review_copy, args.old_root, args.local_archive, args.target_root)
+    else:
+        result = audit(args.database, args.old_root, args.local_archive, args.target_root)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':

@@ -24,6 +24,8 @@ Then open http://127.0.0.1:8501. No public dashboard, domain or TLS proxy is req
 
 Linux CI validates the actual unit with `systemd-analyze verify` using temporary runner directories and the empty example environment. It does not create the readiness marker or start a service. This verifies unit configuration, not reboot behavior, network availability or production operation.
 
+`audit_migration.py` checks archive hashes and proposes path mappings read-only by default. Its optional `--review-copy NEW_FILE` uses SQLite backup to create a separate local snapshot, verifies the snapshot's referenced archives, and transactionally rewrites only its corporate filing paths. It refuses to overwrite an existing file. Keep its manifest and ledger copy in ignored local directories: both contain private paths or account state. A review copy made while the worker runs is a rehearsal, not the final handoff state. On validation failure retain the incomplete copy for diagnosis and choose a new output name when retrying.
+
 ## Before deployment approval
 
 1. Review this cost, provider, SSH access and credential destination with the owner. Resolve the repository's reported dependency security alerts before deployment. The latest API triage located the remaining open alerts in the Pillow pin in `ui_checks/requirements-tested.txt`; advisories identify 13.0.0 as the patched version. That archival environment list is not the runtime installer, which resolves dependencies from pyproject.toml. Verify the actual host dependency tree and rerun UI tests with a patched, pinned set. This proposal is not a production security certification.

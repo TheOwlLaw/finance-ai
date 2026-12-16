@@ -30,6 +30,15 @@ class MigrationAuditTests(unittest.TestCase):
             self.assertEqual(result['verified_references'], 2)
             self.assertEqual(result['mappings'][0]['target_path'], '/srv/evidence/body.html')
             self.assertEqual(database.read_bytes(), before)
+            output=root/'linux-review.sqlite3'
+            migrated=MODULE.prepare_copy(database,output,r'C:\old\archive',archive,'/srv/evidence')
+            self.assertEqual(migrated['mode'],'local_review_copy')
+            self.assertEqual(database.read_bytes(),before)
+            with sqlite3.connect(output) as check:
+                self.assertEqual(check.execute('SELECT raw_path FROM corporate_filing_documents').fetchone()[0],'/srv/evidence/body.html')
+            check.close()
+            with self.assertRaises(FileExistsError):
+                MODULE.prepare_copy(database,output,r'C:\old\archive',archive,'/srv/evidence')
             body.write_bytes(b'tampered')
             with self.assertRaisesRegex(ValueError, 'hash mismatch'):
                 MODULE.audit(database, r'C:\old\archive', archive, '/srv/evidence')
