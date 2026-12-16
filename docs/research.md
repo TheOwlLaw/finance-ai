@@ -191,3 +191,20 @@ Cumulative excess over SPY in percentage points at the trial's 10 bp per fill fo
 At 5 bp the corresponding counts were 0, 19 and 12. At 20 bp they were 0, 16 and 11. No schedule was selected. The results reinforce the original rejection.
 
 Run `python -m finance_ai.momentum_schedule` with the archived SIP panel to reproduce `momentum-schedule-ec90fad0df32832a.json`. Add `--recent` for a read-only check of the latest five settled closes using the broker calendar. DBC led on December 9, 10, 11, 14 and 15, 2026. Its 126-session return exceeded the next option by 0.11, 1.59, 0.63, 0.99 and 1.79 percentage points respectively. The runner-up was EFA on the first date and cash thereafter. These are trailing return gaps, not forecasts.
+
+## Staggering the momentum allocation
+
+Rejected. The [declared allocation](../config/staggered_momentum_v1.json) splits capital 21 ways. Each part starts at the same opening auction using a different one of the last 21 completed signals. Each subsequent open updates the oldest part. Holdings drift independently. The study assumes fractional units, no minimum order size and closing marks with no terminal sale. The original strategy was independently checked against the original simulator in all six scenarios.
+
+| Period | Cost per fill | Staggered return | Original return | Gross SPY | Staggered drawdown | Original drawdown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2018-20 | 10 bp | -13.75% | -5.77% | 47.13% | 33.29% | 28.75% |
+| 2021-23 | 10 bp | 46.51% | 47.63% | 32.40% | 20.70% | 19.42% |
+| 2024-Dec 11 2026 | 10 bp | 61.01% | 76.11% | 54.27% | 25.81% | 20.91% |
+| 2018-20 | 20 bp | -16.82% | -9.19% | 47.13% | 34.56% | 29.88% |
+| 2021-23 | 20 bp | 43.64% | 45.14% | 32.40% | 20.90% | 19.42% |
+| 2024-Dec 11 2026 | 20 bp | 56.70% | 71.76% | 54.27% | 26.47% | 21.23% |
+
+The staggered portfolio had lower returns and deeper closing drawdowns than the original in every comparison. At 10 bp the standard deviation of 63-session excess returns fell from 11.64 to 10.81 percentage points in the latest period, but the number of starts beating gross SPY fell from 336 to 314 of 678. Median excess fell from -0.08 to -0.74 points. These overlapping windows share most observations. Their counts are descriptive and do not estimate independent win probabilities. This retrospective check uses opening prices and omits the paper stop and intraday execution conditions.
+
+Run `python -m finance_ai.staggered_momentum` against the original SIP archive. Two runs produced `staggered-dceace8b87a0172c.json` locally.
