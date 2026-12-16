@@ -53,6 +53,18 @@ def load_series(directory, name, user_agent, start, end):
 def simulate(sessions, prices, short, long, bounds, lag, cost_bps):
     if lag < 2 or not 0 <= cost_bps < 10000:
         raise ValueError('Invalid signal lag or transaction cost')
+    def position(index, day):
+        if index < lag or sessions[index - lag] not in short or sessions[index - lag] not in long:
+            raise ValueError(f'Missing delayed volatility observation for {day}')
+        signal_day = sessions[index - lag]
+        return short[signal_day] > long[signal_day], signal_day
+    return simulate_open_cash(sessions, prices, bounds, cost_bps, position)
+
+
+def simulate_open_cash(sessions, prices, bounds, cost_bps, position):
+    """Run the SPY/cash accounting over a rule that supplies risk and evidence date."""
+    if not 0 <= cost_bps < 10000:
+        raise ValueError('Invalid transaction cost')
     rate = cost_bps / 10000
     low, high = bounds
     evaluations = [(index, day) for index, day in enumerate(sessions) if low <= day <= high]
@@ -64,10 +76,7 @@ def simulate(sessions, prices, short, long, bounds, lag, cost_bps):
     curve, benchmark, fills = [seed.copy()], [seed.copy()], []
     flat_sessions = 0
     for index, day in evaluations:
-        if index < lag or sessions[index - lag] not in short or sessions[index - lag] not in long:
-            raise ValueError(f'Missing delayed volatility observation for {day}')
-        signal_day = sessions[index - lag]
-        risk_off = short[signal_day] > long[signal_day]
+        risk_off, signal_day = position(index, day)
         opening = prices[day]['o']
         if risk_off:
             flat_sessions += 1
