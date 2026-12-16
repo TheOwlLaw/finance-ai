@@ -17,12 +17,32 @@ POSITIVE = re.compile(
 UNCERTAIN = re.compile(r"\?|\b(?:no|not|never|may|might|could|if|would|expected|expects|rumor|denies|cuts|lowers|withdraws|loses|fails|previously)\b|n't\b",re.I)
 
 
+def named_action(plan, symbol, title):
+    """Require a subject adjacent to the verb, independent of vendor tags."""
+    title = ' '.join(title.split())
+    if UNCERTAIN.search(title):
+        return False
+    names = '|'.join(re.escape(n) for n in plan['names'][symbol])
+    subject = re.match(rf'^(?:{names})(?: (?:Inc|Corp|Corporation|Co)[.]?)? ', title, re.I)
+    if not subject:
+        return False
+    action = title[subject.end():]
+    if action.lower().startswith(('is awarded ', 'was awarded ')):
+        action = action.split(' ',1)[1]
+    match = POSITIVE.match(action)
+    if not match:
+        return False
+    if action.lower().startswith('awarded ') and not re.match(r'^ by ', action[match.end():], re.I):
+        return False
+    return True
+
+
 def record(db, plan, row, version, observed):
     tags = row.get('symbols') or []
     if len(tags)!=1 or tags[0] not in plan['issuers']:
         return
     title = ' '.join(row['headline'].split())
-    group = 'positive' if POSITIVE.search(title) and not UNCERTAIN.search(title) else 'comparison'
+    group = 'positive' if named_action(plan,tags[0],title) else 'comparison'
     stamp = utc_now()
     if not observed <= stamp <= parse_timestamp(row['created_at'])+timedelta(minutes=15):
         return
@@ -66,7 +86,7 @@ def measure(row, market, now):
 
 
 def refresh(root, database, broker, news, market):
-    plan = json.loads((root/'config/issuer_headline_v1.json').read_text(encoding='utf8'))
+    plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
     policy = digest(plan)
     result = collect(news,watchlist(root),database,plan)
     now = utc_now()
