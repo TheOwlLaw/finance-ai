@@ -367,3 +367,11 @@ The study uses the modification timestamp of the first archived NASA version and
 Returns use the first regular open at least 15 minutes after modification through that session's close. Stock trades pay 10 basis points per fill against gross SPY. The calculation excludes after-hours moves and any remaining same-day session after a midday announcement. Other news may explain returns. Cases and matching terms were chosen after inspecting coverage. No trade rule follows from this sample.
 
 Run `python -m finance_ai.nasa_timing` with the original three event versions in the local ledger and Alpaca data access. The command reads the ledger without writing to it and saves evidence in the ignored research directory. It does not place orders.
+
+### Opening window scheduling
+
+While the trial is active, the continuous worker uses the broker's next opening or the calendar opening validated by the trial. Starting five minutes before the open and ending at the configured entry cutoff, it subtracts elapsed cycle time from the normal polling delay, subject to a 15-second sleep floor. A 44-second cycle with a 60-second setting leaves 16 seconds of idle time. The worker still runs one cycle at a time. Provider polling limits, execution gates, order caps, broker reconciliation and the trial plan stay unchanged.
+
+Cycle output includes elapsed and planned sleep seconds under `cadence` for active checks. Missing opening times and trial errors retain normal polling. Slow requests can still delay a check. A sleeping PC cannot run the worker.
+
+A local scheduling simulation rotated through 50 recorded complete cycles under ten minutes from the latest twelve worker logs, starting four minutes before the open. With the recorded time to reach the trial held fixed, median checks in minutes 5 through 15 increased from six to nine. Shorter waits may change provider availability and cycle duration. These are simulated checks, not order or fill counts.

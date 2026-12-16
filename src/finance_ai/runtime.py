@@ -5,7 +5,7 @@ import json
 import sys
 
 from .operations import supervise
-from .timeutils import utc_now
+from .timeutils import parse_timestamp, utc_now
 
 
 HISTORICAL_ENRICHMENT_BATCH = 100
@@ -14,6 +14,13 @@ HISTORICAL_ENRICHMENT_BATCH = 100
 def report_stage(stage: str) -> None:
     """Diagnostics contain no account payloads; stdout remains completed cycles only."""
     print(json.dumps({'runtime_stage': stage, 'observed_at': utc_now().isoformat()}), file=sys.stderr, flush=True)
+
+
+def opening_delay(poll_seconds, elapsed, now, opening, end_minutes):
+    """Only shorten the idle wait. No decision or market-hours authority."""
+    if opening is None or not -300 <= (now-opening).total_seconds() <= end_minutes*60:
+        return poll_seconds
+    return min(poll_seconds, max(15, poll_seconds-elapsed))
 
 
 class ContinuousRuntime:
@@ -125,6 +132,23 @@ class ContinuousRuntime:
         return result
 
     def serve(self, poll_seconds: int) -> None:
+        last_opening = None
         while True:
-            print(json.dumps(self.run_once(), default=str), flush=True)
-            time.sleep(poll_seconds)
+            started = time.monotonic()
+            result = self.run_once()
+            step = result.get('prospective_trial') or {}
+            delay = poll_seconds
+            if self.paper_trial and step.get('status') not in {
+                    None, 'not_armed', 'completed', 'stopped', 'error', 'another_cycle_running'}:
+                if step.get('status') == 'waiting_market_open':
+                    stamp = step.get('next_open')
+                    last_opening = parse_timestamp(stamp) if isinstance(stamp, str) else None
+                else:
+                    # Set only after the trial validates the broker clock and calendar.
+                    last_opening = getattr(self.paper_trial, '_session_open', None) or last_opening
+                elapsed = time.monotonic()-started
+                delay = opening_delay(poll_seconds, elapsed, utc_now(), last_opening,
+                                      self.paper_trial.plan['entry_window_end_minutes_after_open'])
+                result['cadence'] = dict(cycle_seconds=round(elapsed, 3), sleep_seconds=round(delay, 3))
+            print(json.dumps(result, default=str), flush=True)
+            time.sleep(delay)
