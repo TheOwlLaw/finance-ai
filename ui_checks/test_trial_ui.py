@@ -91,6 +91,16 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(frame.iloc[0]['Headline'],'Synthetic earnings release')
         self.calls.assert_not_called()
 
+    def test_inventory_visible_without_broker(self):
+        stamp = '2026-12-09T15:31:00Z'
+        inventory = dict(status='observed',week='2026-12-04',released=stamp,first_seen=stamp,
+                         checked=stamp,revised=False,change=2.361,seasonal=-1.812,deviation=4.173)
+        runtime = dict(status='running',cycle=dict(inventory=inventory))
+        with patch('finance_ai.trial_ui.runtime_snapshot',return_value=runtime):
+            values = {m.label:m.value for m in self.app().metric}
+        self.assertEqual(values['Difference from median'],'+4.173')
+        self.calls.assert_not_called()
+
     def test_pending_shadow_separate_from_fills(self):
         shadow = dict(status='recorded',day='2026-12-15',target='IEF',original='DBC',above50=0,
                       evaluation=dict(status='pending',day='2026-12-15',completed=0))

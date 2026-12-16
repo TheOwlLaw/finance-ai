@@ -147,6 +147,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
+    inventory = cycle.get('inventory') or {}
+    if inventory.get('status') in ('observed','stale'):
+        with st.container(border=True):
+            st.subheader('US commercial crude inventories')
+            st.caption(f"Week ending {inventory['week']} · Million barrels excluding strategic reserves · Research only")
+            if inventory['status']=='stale':
+                st.warning('The latest available report is more than nine days old.')
+            if inventory['revised']:
+                st.warning('The current figures differ from the first saved observation.')
+            with st.container(horizontal=True):
+                st.metric('Weekly change',f"{inventory['change']:+.3f}")
+                st.metric('Five-year seasonal median',f"{inventory['seasonal']:+.3f}")
+                st.metric('Difference from median',f"{inventory['deviation']:+.3f}")
+            st.caption('Released '+local_time(inventory['released'])+' · First observed '+local_time(inventory['first_seen'])+
+                       ' · Checked '+local_time(inventory['checked']))
+            st.caption('The comparison uses nearby weeks from the previous five years. It does not measure analyst expectations or predict DBC returns.')
+    elif inventory.get('status')=='unavailable':
+        st.caption('EIA inventory data unavailable. No inventory signal calculated.')
+
     shadow = cycle.get('cross_market') or {}
     if shadow.get('status') == 'recorded':
         with st.container(border=True):

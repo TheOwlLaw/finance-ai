@@ -423,3 +423,11 @@ A December 2026 audit found 86 extra 2026 dates from the former parser. The loca
 The BEA adapter reads the [agency calendar subscription](https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics) and retains the agency UID so changed dates can replace prior upcoming entries. The BLS adapter uses the [national feed](https://www.bls.gov/schedule/news_release/bls.ics) and supplements missing January coverage from the [monthly schedule](https://www.bls.gov/schedule/2027/01_sched.htm) during December and January. Provisional January entries are retired when the national calendar covers jobs, CPI and PPI. The fallback can be incomplete and depends on the agency's page layout.
 
 UTC timestamps remain UTC. Eastern timestamps use the local daylight-saving rules. Date-only entries are skipped because their release time is unknown. The calendar provides expected timing only. It does not predict the actual release or direct any trade.
+
+### Commercial crude inventories
+
+The paper dashboard shows [EIA weekly commercial crude stocks excluding the strategic reserve](https://ir.eia.gov/wpsr/psw00.json). The collector checks after the trial stage at most once every five minutes. A failed request withholds inventory context without changing trading eligibility. The first observed payload for each week is stored under `research_runs/eia-inventory-v1`. Preserve this directory during a host handoff.
+
+The collector subtracts the preceding seven-day value and converts thousand barrels to millions. It compares the change with the median of five changes ending within three days of the corresponding seasonal date in prior years. It rejects missing, suppressed or ambiguous observations. Release timestamps use [Eastern time](https://www.eia.gov/petroleum/supply/weekly/schedule.php). Reports older than nine days are marked stale. The dashboard flags changes relative to the first saved calculation.
+
+The report released December 9 for the week ending December 4, 2026 showed a 2.361 million barrel increase versus a seasonal median decline of 1.812 million. The first local capture was almost seven days after release. This is a historical comparison, with no consensus estimate or evidence of predictive value. It cannot trigger an order.

@@ -26,7 +26,7 @@ def opening_delay(poll_seconds, elapsed, now, opening, end_minutes):
 class ContinuousRuntime:
     """One restart-safe cycle for ingestion, supervision, and paper-only automation."""
 
-    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None, shadow_refresh=None, news_refresh=None) -> None:
+    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None, shadow_refresh=None, news_refresh=None, inventory_refresh=None) -> None:
         self.observer = observer
         self.executor = executor
         self.pilot = pilot
@@ -37,6 +37,7 @@ class ContinuousRuntime:
         self.shadow_refresh = shadow_refresh
         self.last_shadow = None
         self.news_refresh = news_refresh
+        self.inventory_refresh = inventory_refresh
 
     def run_once(self) -> dict:
         report_stage('ingestion')
@@ -128,6 +129,11 @@ class ContinuousRuntime:
                 result['tagged_news'] = self.news_refresh()
             except Exception as exc:
                 result['tagged_news'] = dict(status='unavailable',error=type(exc).__name__)
+        if self.inventory_refresh:
+            try:
+                result['inventory'] = self.inventory_refresh()
+            except Exception as exc:
+                result['inventory'] = dict(status='unavailable',error=type(exc).__name__)
         report_stage('cycle_complete')
         return result
 
