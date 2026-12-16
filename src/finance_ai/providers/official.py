@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import replace
 import hashlib
 import re
 import urllib.parse
@@ -8,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ..models import ScheduledRelease
 from ..timeutils import utc_now
-from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed
+from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time
 
 
 EASTERN = ZoneInfo("America/New_York")
@@ -189,10 +190,44 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
     path_fragments = ("/briefings-statements/", "/presidential-actions/", "/fact-sheets/", "/remarks/")
     polling_seconds = 30
 
+    def __init__(self, user_agent):
+        super().__init__(user_agent)
+        self._article_cache = {}
+
     def fetch(self):
-        return [record for record in super().fetch()
+        records = [record for record in super().fetch()
                 if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks)/\d{4}/\d{2}/[^/]+/?$",
                              record.canonical_url, re.I)]
+        budget = 2
+        result = []
+        for record in records:
+            if not self.trusted_record(record):
+                continue
+            now = utc_now()
+            cached = self._article_cache.get(record.canonical_url)
+            if cached and budget and (now - cached[0]).total_seconds() > 600:
+                cached = None
+            if cached is None and budget:
+                budget -= 1
+                payload = published = None
+                try:
+                    payload = fetch_bytes(record.canonical_url, self.user_agent, timeout=5, attempts=1)
+                    if len(payload) > 512000:
+                        raise ValueError('article exceeds timing capture limit')
+                    published = article_publication_time(payload)
+                except Exception:
+                    payload = None
+                cached = (utc_now(), payload, published)
+                self._article_cache[record.canonical_url] = cached
+                while len(self._article_cache) > 64:
+                    self._article_cache.pop(next(iter(self._article_cache)))
+            if cached and cached[1] is not None and cached[2] is not None:
+                record = replace(record, published_at=cached[2], raw_content=cached[1],
+                    source_metadata={**record.source_metadata, 'publication_time_basis':'article:published_time',
+                        'article_observed_at':cached[0].isoformat(),
+                        'listing_sha256':hashlib.sha256(record.raw_content).hexdigest()})
+            result.append(record)
+        return result
 
 
 def official_sources(user_agent: str):

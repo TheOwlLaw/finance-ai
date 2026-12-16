@@ -1,8 +1,29 @@
 import unittest
+from unittest.mock import patch
+from datetime import datetime, timezone
+from finance_ai.models import SourceRecord
+from finance_ai.providers.official import WhiteHouseAdapter
 from finance_ai.providers.feeds import article_publication_time
 
 
 class ArticleTimeTests(unittest.TestCase):
+    def test_article_requests_are_bounded_cached_and_evidence_is_retained(self):
+        now=datetime.now(timezone.utc)
+        rows=[SourceRecord('White House',str(i),f'https://www.whitehouse.gov/remarks/2026/12/example-{i}/',
+              'Synthetic official statement','Statement',None,None,now,b'listing') for i in range(3)]
+        payload=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
+        adapter=WhiteHouseAdapter('test')
+        with patch('finance_ai.providers.official.HtmlOfficialAdapter.fetch',return_value=rows), patch(
+                'finance_ai.providers.official.fetch_bytes',return_value=payload) as fetch:
+            first=adapter.fetch()
+            self.assertEqual(fetch.call_count,2)
+            self.assertIsNone(first[2].published_at)
+            second=adapter.fetch()
+            self.assertEqual(fetch.call_count,3)
+            self.assertTrue(all(r.published_at is not None for r in second))
+            self.assertEqual(second[0].raw_content,payload)
+            self.assertIn('listing_sha256',second[0].source_metadata)
+
     def test_only_unambiguous_publication_metadata_is_used(self):
         meta=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
         self.assertEqual(article_publication_time(meta).isoformat(),'2026-12-15T20:13:33+00:00')
