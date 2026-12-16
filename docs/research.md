@@ -36,6 +36,8 @@ At initial publication the maintainer's trial was armed but had no fills. A fres
 
 ## New hypotheses
 
+Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
+
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
 
 Before testing another signal family, declare availability times, the universe, costs, execution timing, evaluation periods, coverage rules, and decision criteria. Preserve failures. Once historical results have informed selection, describe subsequent observations as prospective exploratory evidence rather than an untouched historical holdout.
