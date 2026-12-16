@@ -251,9 +251,9 @@ class ProspectivePaperTrial:
         reference=self._clock_time(current)
         age=(reference-ensure_utc(stamp)).total_seconds()
         if not all(math.isfinite(v) and v>0 for v in (bid,ask)) or ask<bid or not 0<=age<=self.plan['max_quote_age_seconds']:
-            raise TrialGateError('trial quote is invalid, future dated, or stale')
+            raise TrialGateError(f'{symbol} trial quote is invalid, future dated, or stale')
         if (ask-bid)/((ask+bid)/2)*10000>self.plan['max_spread_bps']:
-            raise TrialGateError('trial quote spread exceeds limit')
+            raise TrialGateError(f'{symbol} trial quote spread exceeds limit')
         return (bid+ask)/2,stamp
 
     def _mark(self,current,session):
@@ -325,8 +325,14 @@ class ProspectivePaperTrial:
         asset=self.broker.asset(row['symbol'])
         if not asset.get('tradable') or not asset.get('fractionable'):
             raise TrialGateError('trial requires a tradable fractional asset')
+        if row['side'] == 'buy' and trial_state['first_session'] is None:
+            self._check_initial_pair(row, current)
         self._quote(row['symbol'],current)
         self._reserve([row['symbol']],current)
+        if row['side'] == 'buy':
+            minute = (self._clock_time(current) - self._session_open).total_seconds() / 60
+            if minute > self.plan['entry_window_end_minutes_after_open']:
+                raise TrialGateError('entry window closed before order submission')
         with self.database.connect() as c:
             c.execute("UPDATE paper_trial_orders SET status='submitting',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
         try:
@@ -344,6 +350,25 @@ class ProspectivePaperTrial:
             with self.database.connect() as c:
                 c.execute("UPDATE paper_trial_orders SET status='unknown',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
             raise
+
+    def _check_initial_pair(self, order, current):
+        # A first entry should not begin with a known-invalid counterpart.
+        # The second submission still runs the usual checks independently.
+        if any(book['positions'] for book in self.books().values()):
+            return
+        with self.database.connect() as connection:
+            decision = connection.execute(
+                '''SELECT target FROM paper_trial_decisions WHERE trial_id=? AND execution_session=?''',
+                (self.trial_id, order['execution_session']),
+            ).fetchone()
+        if decision is None:
+            raise ValueError('First-entry order has no stored trial decision')
+        counterparts = {decision['target'], self.plan['benchmark']} - {None, order['symbol']}
+        for symbol in sorted(counterparts):
+            asset = self.broker.asset(symbol)
+            if not asset.get('tradable') or not asset.get('fractionable'):
+                raise TrialGateError(f'{symbol} trial counterpart is not tradable and fractional')
+            self._quote(symbol, current)
 
     def run_once(self, now: datetime | None=None):
         current=ensure_utc(now or utc_now())

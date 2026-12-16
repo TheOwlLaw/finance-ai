@@ -149,6 +149,21 @@ class PaperTrialTests(unittest.TestCase):
         self.assertAlmostEqual(report['excess_return'],0)
         self.assertLess(report['returns_after_modeled_costs']['strategy'],0)
 
+    def test_stale_control_quote_blocks_first_strategy_order_and_can_recover(self):
+        self.arm()
+        valid_quote = self.market.latest_quote
+        def quote(symbol):
+            bid, ask, observed = valid_quote(symbol)
+            return bid, ask, observed - timedelta(minutes=1) if symbol == 'SPY' else observed
+        with patch.object(self.market, 'latest_quote', side_effect=quote):
+            blocked = self.cycle()
+        self.assertEqual(blocked['status'], 'risk_gate_blocked')
+        self.assertIn('SPY trial quote', blocked['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.cycle()['status'], 'order_recovered_or_submitted')
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
     def test_lost_post_response_is_recovered_without_duplicate_order(self):
         self.arm(); self.broker.timeout_after_submit=True
         with self.assertRaises(TimeoutError): self.cycle()
