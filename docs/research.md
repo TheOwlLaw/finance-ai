@@ -482,3 +482,16 @@ The prospective price target study asks whether returns after explicit analyst t
 - Group by time from publication to local recording. Timely covers up to 15 minutes. Delayed covers over 15 minutes through six hours. A delay may reflect local downtime.
 - Keep the first qualifying target per issuer and session across both groups. Allow at least 15 minutes after local recording before the eligible open. Measure long stock open-to-close after 10 basis points per side against gross SPY. A negative result after a cut is a loss on the stock.
 - The same story can qualify for other studies. Shared dates and issuers limit independence. Archived parser examples are excluded from prospective scoring. No automatic orders or changes to paper allocations.
+
+### Retrospective target screen
+
+Run `python -m finance_ai.target_screen` with Alpaca paper data access. Local news and price snapshots remain in the ignored research directory. This reads historical vendor records, never the prospective trial ledger.
+
+The November 1 through December 10, 2026 UTC query returned 1,380 news rows for the configured issuer list. Assume availability six hours after creation, exclude missing update times and updates outside that interval, then allow 15 more minutes before the next eligible open. Keep the first qualifying change per stock and session. Measure long open-to-close returns using adjusted daily bars, charging the stock 10 basis points per side versus gross SPY. Average stocks within a date, then weight each date equally.
+
+| Change | Stock sessions | Dates | Dates beating SPY | Mean excess |
+| --- | ---: | ---: | ---: | ---: |
+| Increase | 39 | 22 | 11 | -0.3593 pp |
+| Cut | 14 | 11 | 6 | -0.0071 pp |
+
+On eight shared dates increases beat cuts once, averaging -0.3047 percentage points relative to cuts. This screen does not support buying increases. Eight matched dates are too few to justify reversing the rule. The delay is simulated, the vendor archive can contain revisions, the issuer list is selected and the parser was informed by recent headlines. No paper performance or independent validation is implied.
