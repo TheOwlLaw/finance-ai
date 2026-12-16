@@ -970,6 +970,17 @@ class Database:
                 (int(frozen), reason, isoformat(utc_now())),
             )
 
+    def freeze_for_provider_failure(self) -> None:
+        # A transient outage must never replace an existing, non-recoverable hold.
+        with self.connect() as connection:
+            connection.execute(
+                """INSERT INTO execution_control(id, frozen, reason, updated_at)
+                   VALUES (1, 1, 'official provider health failure', ?)
+                   ON CONFLICT(id) DO UPDATE SET frozen=1, reason=excluded.reason,
+                   updated_at=excluded.updated_at WHERE execution_control.frozen=0""",
+                (isoformat(utc_now()),),
+            )
+
     def clear_execution_freeze_if_reason(self, reason: str) -> bool:
         with self.connect() as connection:
             cursor = connection.execute(
@@ -1112,9 +1123,10 @@ class Database:
     def providers_healthy(self) -> bool:
         with self.connect() as connection:
             rows = connection.execute(
-                """SELECT r.status FROM ingestion_runs r JOIN provider_state p ON p.provider=r.provider
-                   WHERE p.active=1 AND r.id IN (SELECT MAX(id) FROM ingestion_runs
-                   WHERE status!='running' GROUP BY provider)"""
+                """SELECT r.status FROM provider_state p LEFT JOIN ingestion_runs r
+                   ON r.id=(SELECT MAX(i.id) FROM ingestion_runs i
+                            WHERE i.provider=p.provider AND i.status!='running')
+                   WHERE p.active=1"""
             ).fetchall()
             return bool(rows) and all(row["status"] == "ok" for row in rows)
 

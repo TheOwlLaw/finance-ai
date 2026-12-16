@@ -659,6 +659,36 @@ class ObserverTests(unittest.TestCase):
         self.assertTrue(self.db.execution_frozen())
         self.assertEqual(broker.submissions, [])
 
+    def test_provider_health_requires_first_completed_poll_for_each_active_feed(self):
+        self.db.register_provider("first", "test", 60, {})
+        first = self.db.start_ingestion("first", datetime.now(UTC))
+        self.db.finish_ingestion(first, "ok", 0, 0)
+        self.assertTrue(self.db.providers_healthy())
+        self.db.register_provider("second", "test", 60, {})
+        self.assertFalse(self.db.providers_healthy())
+        second = self.db.start_ingestion("second", datetime.now(UTC))
+        self.assertFalse(self.db.providers_healthy())
+        self.db.finish_ingestion(second, "error", 0, 0)
+        self.assertFalse(self.db.providers_healthy())
+        self.db.set_active_providers(["first"])
+        self.assertTrue(self.db.providers_healthy())
+
+    def test_provider_outage_cannot_replace_a_prior_freeze(self):
+        broker = FakePaperBroker()
+        executor = PaperExecutionService(self.db, broker, FakeMarketData(datetime.now(UTC)),
+                                         PaperRiskLimits(100, 500, 50), armed=True)
+        pilot = AutomaticPaperPilot(self.db, executor, self.auto_policy(categories=("none",)))
+        for reason in ("manual kill switch", "reconciliation mismatch", None):
+            with self.subTest(reason=reason):
+                self.db.set_execution_frozen(True, reason)
+                with patch.object(self.db, "providers_healthy", side_effect=[False, False, True]):
+                    for _ in range(3):
+                        self.assertEqual(pilot.run_once()["status"], "frozen")
+                with self.db.connect() as connection:
+                    row = connection.execute("SELECT frozen,reason FROM execution_control WHERE id=1").fetchone()
+                self.assertEqual(tuple(row), (1, reason))
+                self.assertEqual(broker.submissions, [])
+
     def test_provider_health_freeze_recovers_only_after_health_is_restored(self):
         broker = FakePaperBroker()
         executor = PaperExecutionService(self.db, broker, FakeMarketData(datetime.now(UTC)),

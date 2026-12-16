@@ -41,7 +41,7 @@ class AutomaticPaperPilot:
         if self.execution.broker.BASE_URL != self.execution.PAPER_HOST:
             raise ValueError("automatic pilot requires the Alpaca paper endpoint")
         if not self.database.providers_healthy():
-            self.database.set_execution_frozen(True, "official provider health failure")
+            self.database.freeze_for_provider_failure()
             result = {"status": "frozen", "entries": 0, "exits": 0, "rejected": 0,
                       "reason": "provider health failure"}
             self.database.record_automation_run(started, result["status"], 0, 0, 0, result)
