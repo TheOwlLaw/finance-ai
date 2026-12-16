@@ -139,22 +139,65 @@ class BlsAdapter(XmlOfficialAdapter):
 
     def fetch_schedule(self):
         payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/calendar")
-        releases = []
-        for block in payload.decode("utf-8", errors="replace").replace("\r\n ", "").split("BEGIN:VEVENT"):
-            values = dict(line.split(":", 1) for line in block.splitlines() if ":" in line)
-            summary = values.get("SUMMARY", "")
-            raw_start = next((value for key, value in values.items() if key.startswith("DTSTART")), "")
-            match = re.search(r"(\d{8})T?(\d{4,6})?", raw_start)
-            if not summary or not match:
-                continue
-            clock = (match.group(2) or "083000")[:6].ljust(6, "0")
-            expected = datetime.strptime(match.group(1) + clock, "%Y%m%d%H%M%S").replace(tzinfo=EASTERN).astimezone(UTC)
-            uid = values.get("UID") or hashlib.sha256(f"{summary}{expected}".encode()).hexdigest()
-            releases.append(ScheduledRelease(
-                self.name, uid, summary, event_category(summary), expected, values.get("URL", self.schedule_url),
-                {"calendar": "BLS national releases"},
-            ))
+        releases = calendar_events(self.name, payload, self.schedule_url)
+        now = datetime.now(EASTERN)
+        if now.month in (12, 1) and any(r.expected_release_at.month == 12 for r in releases):
+            year = now.year + int(now.month == 12)
+            january = [r for r in releases if r.expected_release_at.year == year and r.expected_release_at.month == 1]
+            if not {'cpi','jobs','ppi'}.issubset({r.category for r in january}):
+                url = f'https://www.bls.gov/schedule/{year}/01_sched.htm'
+                upcoming = fetch_bytes(url,self.user_agent,accept='text/html',timeout=6,attempts=1)
+                known = {r.title.casefold() for r in january}
+                releases.extend(r for r in january_bls(upcoming,year,url) if r.title.casefold() not in known)
         return releases
+
+
+def january_bls(payload,year,url):
+    text = payload.decode('utf8',errors='replace')
+    if not re.search(rf'January\s+{year}\b', text, re.I):
+        raise ValueError('Unexpected BLS calendar year')
+    results = []
+    for day,cell in re.findall(r'<td id="d01(\d\d)">(.*?)</td>',text,re.I|re.S):
+        for block in re.findall(r'<p>(.*?)</p>',cell,re.S|re.I):
+            match = re.search(r'<strong>(.*?)</strong>.*?(\d{1,2}:\d\d [AP]M)',block,re.I|re.S)
+            if not match:
+                continue
+            title = ' '.join(html.unescape(re.sub('<[^>]+>',' ',match[1])).split())
+            expected = datetime.strptime(f'{year}-01-{day} {match[2]}','%Y-%m-%d %I:%M %p')
+            expected = expected.replace(tzinfo=EASTERN).astimezone(UTC)
+            key = hashlib.sha256(f'{title}{expected}'.encode()).hexdigest()
+            results.append(ScheduledRelease('BLS',f'january-{year}-{key}',title,event_category(title),
+                                            expected,url,{'calendar':'January monthly listing'}))
+    if not {'cpi','jobs','ppi'}.issubset({r.category for r in results}):
+        raise ValueError('Incomplete January BLS calendar')
+    return results
+
+
+def calendar_events(provider, payload, url):
+    text = re.sub(r'\r*\n[ \t]', '', payload.decode('utf8',errors='replace'))
+    releases = []
+    for block in text.split('BEGIN:VEVENT')[1:]:
+        fields = dict(line.split(':',1) for line in block.split('END:VEVENT')[0].splitlines() if ':' in line)
+        if fields.get('STATUS') == 'CANCELLED':
+            continue
+        title = fields.get('SUMMARY','').replace(r'\,',',').strip()
+        key = next((k for k in fields if k.split(';')[0]=='DTSTART'),None)
+        if not title or not key:
+            continue
+        raw = fields[key]
+        if re.fullmatch(r'\d{8}T\d{6}Z',raw):
+            expected = datetime.strptime(raw,'%Y%m%dT%H%M%SZ').replace(tzinfo=UTC)
+        elif key in ('DTSTART;TZID=US-Eastern','DTSTART;TZID=America/New_York') and re.fullmatch(r'\d{8}T\d{6}',raw):
+            expected = datetime.strptime(raw,'%Y%m%dT%H%M%S').replace(tzinfo=EASTERN).astimezone(UTC)
+        else:
+            continue
+        key = hashlib.sha256(f'{title}{expected}'.encode()).hexdigest()
+        uid = fields.get('UID') if provider == 'BLS' else None
+        releases.append(ScheduledRelease(provider,uid or key,title,event_category(title),expected,url,
+                                         {'calendar':'agency ICS','uid':fields.get('UID')}))
+    if not releases:
+        raise ValueError('No timed agency releases')
+    return releases
 
 
 class BeaAdapter(HtmlOfficialAdapter):
@@ -170,26 +213,12 @@ class BeaAdapter(HtmlOfficialAdapter):
                 if re.search(r"/news/\d{4}/[^/]+/?$", record.canonical_url)]
 
     def fetch_schedule(self):
-        payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/html")
-        html = re.sub(r"\s+", " ", payload.decode("utf-8", errors="replace"))
+        url = self.schedule_url + '/ics/online-calendar-subscription.ics'
+        payload = fetch_bytes(url, self.user_agent, accept='text/calendar')
         year = datetime.now(EASTERN).year
-        releases = []
-        pattern = re.compile(
-            r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}).{0,200}?(\d{1,2}:\d{2})\s*(AM|PM).{0,500}?>([^<>]{8,200})<",
-            re.I,
-        )
-        for month, day, clock, ampm, title in pattern.findall(html):
-            try:
-                local = datetime.strptime(f"{year} {month} {day} {clock} {ampm}", "%Y %B %d %I:%M %p").replace(tzinfo=EASTERN)
-            except ValueError:
-                continue
-            title = " ".join(title.split())
-            expected = local.astimezone(UTC)
-            external_id = hashlib.sha256(f"{title}{expected}".encode()).hexdigest()
-            releases.append(ScheduledRelease(
-                self.name, external_id, title, event_category(title), expected, self.schedule_url,
-                {"schedule": "BEA release schedule"},
-            ))
+        releases = [r for r in calendar_events(self.name,payload,url) if r.expected_release_at.year >= year]
+        if not releases:
+            raise ValueError('BEA schedule missing current year')
         return releases
 
 

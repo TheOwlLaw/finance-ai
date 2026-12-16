@@ -879,6 +879,21 @@ class Database:
         written = 0
         with self.connect() as connection:
             releases = list(releases)
+            # Retire provisional monthly rows when the national feed covers January.
+            january = {}
+            for item in releases:
+                if item.provider == 'BLS' and item.expected_release_at.month == 1:
+                    january.setdefault(item.expected_release_at.year, []).append(item)
+                if item.provider == 'BEA' and item.source_metadata.get('uid'):
+                    connection.execute("""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='BEA' AND status='upcoming' AND external_id!=?
+                        AND json_extract(metadata_json,'$.uid')=?""",
+                        (item.external_id,item.source_metadata['uid']))
+            for year, items in january.items():
+                if {'cpi','jobs','ppi'}.issubset({r.category for r in items}):
+                    connection.execute("""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='BLS' AND status='upcoming' AND external_id LIKE ?""",
+                        (f'january-{year}-%',))
             calendars = {}
             for item in releases:
                 if (item.provider == 'Federal Reserve'

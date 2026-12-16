@@ -417,3 +417,9 @@ Each side pays 10 basis points per fill. Cash earns zero. Nonoverlap is enforced
 The observer reads the [Federal Reserve meeting calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) by year and uses the final day of each regular meeting. The scheduled 2 p.m. Eastern release is an assumption. Minutes publication dates, historical panels and footnotes do not create decision events. The next year's calendar is included when present. The parser expects eight distinct regular meetings per listed year and reports a schedule error on unexpected counts. Emergency decisions require separate observation.
 
 A December 2026 audit found 86 extra 2026 dates from the former parser. The local refresh retained these entries as superseded, excluding them from upcoming dates and new matches. One older task-force announcement had previously matched an incorrect date and received no action. Historical event versions keep their original metadata. Exclude superseded links when studying old event timing.
+
+### Economic releases across the year boundary
+
+The BEA adapter reads the [agency calendar subscription](https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics) and retains the agency UID so changed dates can replace prior upcoming entries. The BLS adapter uses the [national feed](https://www.bls.gov/schedule/news_release/bls.ics) and supplements missing January coverage from the [monthly schedule](https://www.bls.gov/schedule/2027/01_sched.htm) during December and January. Provisional January entries are retired when the national calendar covers jobs, CPI and PPI. The fallback can be incomplete and depends on the agency's page layout.
+
+UTC timestamps remain UTC. Eastern timestamps use the local daylight-saving rules. Date-only entries are skipped because their release time is unknown. The calendar provides expected timing only. It does not predict the actual release or direct any trade.
