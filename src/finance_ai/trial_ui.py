@@ -172,9 +172,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.warning('Some mature observations lack verified prices. Results are incomplete.')
                 if study['measured']:
                     st.dataframe([{'Inventory change':name+' seasonal median','Reports':g['n'],
-                                   'Direction correct':g['correct'],
-                                   'Mean excess':f"{g['mean']*100:+.2f} pp" if g['n'] else 'Pending'}
+                                   'Correct before costs':g.get('gross_correct'),
+                                   'Cost-sensitive outcomes':g.get('sign_changes'),
+                                   'Gross gap':f"{g['gross_mean']*100:+.2f} pp" if g.get('gross_mean') is not None else 'Pending',
+                                   'Gap after DBC costs':f"{g['mean']*100:+.2f} pp" if g['n'] else 'Pending'}
                                   for name,g in study['groups'].items()],hide_index=True)
+                    st.caption('Both gaps are averages against gross SPY. The second deducts 10 basis points per DBC fill. Cost-sensitive outcomes change sign or become a tie after costs.')
                 st.caption('Research only. The hypothesis is weaker DBC performance after above-seasonal changes. The minimum sample is 30 reports with at least 10 on each side.')
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')

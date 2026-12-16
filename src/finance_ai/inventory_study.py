@@ -72,6 +72,31 @@ def screen(scores):
     return dict(status=status,groups=groups,measured=len(scores))
 
 
+def comparison(scores):
+    """Preserve the registered net test and check relative price direction independently."""
+    gross = []
+    for row in scores:
+        prices = row['prices']
+        for symbol in ('DBC','SPY'):
+            if not all(math.isfinite(prices[symbol][k]) and prices[symbol][k]>0 for k in ('open','close')):
+                raise ValueError('Invalid archived inventory prices')
+        dbc = prices['DBC']['close']/prices['DBC']['open']
+        spy = prices['SPY']['close']/prices['SPY']['open']
+        if not math.isclose(row['excess'],dbc*.999/1.001-spy,abs_tol=1e-12):
+            raise ValueError('Inventory score disagrees with archived prices')
+        gross.append(dict(call=row['call'],excess=dbc-spy))
+    original, direction = screen(scores), screen(gross)
+    summary = dict(original,net_status=original['status'],direction_status=direction['status'])
+    for name, group in summary['groups'].items():
+        neutral = direction['groups'][name]
+        group.update(gross_mean=neutral['mean'],gross_correct=neutral['correct'],
+                     sign_changes=sum((a['excess']>0)-(a['excess']<0) != (b['excess']>0)-(b['excess']<0)
+                                      for a,b in zip(scores,gross) if a['call']['group']==name))
+    if original['status']=='descriptive_pass' and direction['status']!='descriptive_pass':
+        summary['status']='unsupported'
+    return summary
+
+
 def evaluate(root,broker,market,now):
     plan = json.loads((root/'config/eia_dbc_intraday_v1.json').read_bytes())
     folder = root/'research_runs'/'eia-inventory-v1'
@@ -107,7 +132,7 @@ def evaluate(root,broker,market,now):
             skipped['outside_session'] = skipped.get('outside_session',0)+1
         else:
             raise ValueError('Unknown outcome')
-    summary = screen(scores)
+    summary = comparison(scores)
     if failures or any(now >= parse_timestamp(c['entry'])+timedelta(minutes=76) for c in pending):
         summary['status'] = 'pricing_incomplete'
     return dict(summary,skipped=skipped,pending=pending,failures=failures)

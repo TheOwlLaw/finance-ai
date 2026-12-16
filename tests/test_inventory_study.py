@@ -42,3 +42,28 @@ class InventoryStudyTests(TestCase):
         self.assertEqual(screen(rows)['status'],'descriptive_pass')
         rows[0]=dict(call=dict(group='above'),excess=.25)
         self.assertEqual(screen(rows)['status'],'unsupported')
+
+    def test_cost_only_bearish_results_cannot_pass(self):
+        from finance_ai.inventory_study import comparison
+        def score(group, close):
+            return dict(call=dict(group=group),excess=close*.999/1.001-1,
+                        prices=dict(DBC=dict(open=1,close=close),SPY=dict(open=1,close=1)))
+        rows = [score('above',1.001) for _ in range(15)]+[score('below',1.01) for _ in range(15)]
+        result = comparison(rows)
+        self.assertEqual(result['net_status'],'descriptive_pass')
+        self.assertEqual(result['direction_status'],'unsupported')
+        self.assertEqual(result['status'],'unsupported')
+        self.assertEqual(result['groups']['above']['sign_changes'],15)
+        self.assertEqual(result['groups']['above']['gross_correct'],0)
+        rows[:15] = [score('above',.99) for _ in range(15)]
+        self.assertEqual(comparison(rows)['status'],'descriptive_pass')
+        rows[0]['excess'] = -.5
+        with self.assertRaises(ValueError):
+            comparison(rows)
+
+    def test_ties_are_not_price_wins(self):
+        from finance_ai.inventory_study import comparison
+        prices = dict(DBC=dict(open=100,close=100),SPY=dict(open=200,close=200))
+        result = comparison([dict(call=dict(group='above'),prices=prices,excess=.999/1.001-1)])
+        self.assertEqual(result['groups']['above']['gross_correct'],0)
+        self.assertEqual(result['groups']['above']['sign_changes'],1)
