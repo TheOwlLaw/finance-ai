@@ -351,3 +351,19 @@ The dashboard also appends 21 unchanged closes to each price history and recompu
 The [NASA press release endpoint](https://www.nasa.gov/wp-json/wp/v2/press-release?search=contract&per_page=10) supplies the ten latest releases matching "contract". Every five minutes the observer checks for NASA award and selection headlines on official news-release URLs. It preserves the original publication time separately from the modification time, local observation time and source response hash. The initial retrieval found six matches. These include multi-vendor selections and may include non-contract awards. Narrow wording and the ten-item limit may miss other awards.
 
 The classifier rejects directional theses for this source. An issuer mention alone cannot establish the recipient, obligated dollars, incremental revenue or when markets first learned about the event. An older notice remains historical even when first retrieved today. No lead over issuer news has been established.
+
+### Did NASA provide an earlier entry?
+
+The [timing audit](../src/finance_ai/nasa_timing.py) reviewed three hand-picked cases from the first six archived notices. NASA's updated releases preceded both matched headlines, but the same regular-session entry was available from either source. There is no evidence here for an earlier opening trade.
+
+| Reviewed notice | Minutes before matched update | Eligible open | Stock excess vs SPY |
+| --- | ---: | --- | ---: |
+| [Viasat](https://www.nasa.gov/news-release/nasa-announces-ka-band-satellite-relay-awards-for-space-communications/) | Unknown | Nov 5, 2026 | −4.60 pp |
+| [Northrop Grumman](https://www.nasa.gov/news-release/nasa-awards-contract-for-noaas-near-earth-orbit-network-program/) | 346.3 | Nov 24, 2026 | +0.21 pp |
+| [Rocket Lab](https://www.nasa.gov/news-release/nasa-selects-first-vendors-for-space-weather-constellation/) | 121.4 | Dec 9, 2026 | +0.35 pp |
+
+The study uses the modification timestamp of the first archived NASA version and the matched headline's update time. It queries the Alpaca ticker archive from 24 hours before publication to 48 hours after modification. Matching requires issuer, project and award language. No match can mean limited coverage or different wording. These timestamps cannot establish actual delivery times or the first public disclosure. The releases were captured locally after all three outcomes.
+
+Returns use the first regular open at least 15 minutes after modification through that session's close. Stock trades pay 10 basis points per fill against gross SPY. The calculation excludes after-hours moves and any remaining same-day session after a midday announcement. Other news may explain returns. Cases and matching terms were chosen after inspecting coverage. No trade rule follows from this sample.
+
+Run `python -m finance_ai.nasa_timing` with the original three event versions in the local ledger and Alpaca data access. The command reads the ledger without writing to it and saves evidence in the ignored research directory. It does not place orders.
