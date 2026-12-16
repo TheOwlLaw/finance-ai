@@ -2,6 +2,9 @@
 from datetime import date, timedelta
 from decimal import Decimal
 import json
+import math
+from tempfile import NamedTemporaryFile
+from .strategy_experiment import digest
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -60,6 +63,60 @@ def estimate(snapshot, market):
                 gross_accruals={k:str(v) for k,v in totals.items()}, evidence=evidence,
                 price_excess=report['excess_return'], estimated_excess=report['excess_return']+difference,
                 economic_total_return_verified=False)
+
+
+def cache_path(database_path):
+    return Path(str(database_path) + '.distributions.json')
+
+
+def basis(snapshot):
+    report = snapshot['report']
+    fills = [[o[k] for k in ('symbol','leg','side','execution_session','filled_at','filled_qty')]
+             for o in snapshot['orders'] if o['filled_qty']]
+    return digest([report['trial_id'], report['plan_hash'], report['armed_at'],
+                   snapshot['marks'][-1]['execution_session'], fills])
+
+
+def cached_estimate(database_path, snapshot):
+    """Reuse accruals only for matching fills and session. Always revalue the spread."""
+    if snapshot['report'].get('comparison_status') != 'measured':
+        return None
+    try:
+        data = json.loads(cache_path(database_path).read_text(encoding='utf8'))
+        if data['basis'] != basis(snapshot):
+            return None
+        age = (utc_now() - parse_timestamp(data['checked'])).total_seconds()
+        if not 0 <= age < 3600:
+            return None
+        if data['status'] != 'provisional':
+            return {'status':'review_required'}
+        amounts = data['gross_accruals']
+        strategy, control = (float(amounts[key]) for key in ('strategy','control'))
+        if not all(math.isfinite(v) and v >= 0 for v in (strategy, control)):
+            return None
+        excess = snapshot['report']['excess_return']
+        return dict(status='provisional', checked=data['checked'], strategy=strategy, control=control,
+                    spread=excess + (strategy-control)/snapshot['plan']['initial_cash_each_leg'])
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError):
+        return None
+
+
+def refresh(trial):
+    snapshot = read_trial_snapshot(trial.database, trial.trial_id, trial.plan_hash)
+    status = snapshot['report'].get('comparison_status')
+    if status != 'measured':
+        return status or 'not_measured'
+    cached = cached_estimate(trial.database.path, snapshot)
+    if cached:
+        return cached['status']
+    result = estimate(snapshot, trial.history)
+    path = cache_path(trial.database.path)
+    payload = dict(basis=basis(snapshot), checked=utc_now().isoformat(), status=result['status'],
+                   gross_accruals=result.get('gross_accruals'))
+    with NamedTemporaryFile(mode='w', dir=path.parent, delete=False, encoding='utf8') as temp:
+        json.dump(payload, temp, allow_nan=False)
+    Path(temp.name).replace(path)
+    return result['status']
 
 
 def main():

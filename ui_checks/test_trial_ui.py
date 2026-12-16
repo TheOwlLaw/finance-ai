@@ -101,6 +101,35 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(self.broker.submit_calls,0)
         self.calls.assert_not_called()
 
+    def test_distribution_cache_follows_marks_and_rejects_changed_fills(self):
+        from finance_ai.trial_distributions import refresh, cached_estimate, cache_path
+        from finance_ai.trial_ledger import read_trial_snapshot
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        with patch.object(self.trial.history, 'corporate_actions', create=True, return_value=[]) as actions:
+            self.assertEqual(refresh(self.trial), 'provisional')
+            self.assertEqual(refresh(self.trial), 'provisional')
+            actions.assert_called_once()
+        app = self.app()
+        values = {metric.label:metric.value for metric in app.metric}
+        self.assertEqual(values['Estimated difference with distributions'], '+0.00 pp')
+        snapshot = read_trial_snapshot(self.db, self.trial.trial_id)
+        snapshot['report']['excess_return'] = .02
+        self.assertEqual(cached_estimate(self.db.path, snapshot)['spread'], .02)
+        from datetime import timedelta
+        from finance_ai.timeutils import utc_now
+        with patch('finance_ai.trial_distributions.utc_now', return_value=utc_now()+timedelta(hours=2)):
+            self.assertIsNone(cached_estimate(self.db.path, snapshot))
+        snapshot['orders'][0]['filled_qty'] += .01
+        self.assertIsNone(cached_estimate(self.db.path, snapshot))
+        cache_path(self.db.path).write_text('{', encoding='utf8')
+        rerun = app.run()
+        self.assertFalse(rerun.exception)
+        self.assertTrue(rerun.get('vega_lite_chart'))
+        self.assertNotIn('Estimated difference with distributions', [m.label for m in rerun.metric])
+        self.assertIsNone(cached_estimate(self.db.path, snapshot))
+        self.calls.assert_not_called()
+
     def test_valued_positions_render_orders_returns_and_chart(self):
         self.trial.run_once(NOW); self.trial.run_once(NOW)
         app=self.app()

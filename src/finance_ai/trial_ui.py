@@ -14,6 +14,7 @@ from .storage import Database
 from .timeutils import parse_timestamp,utc_now
 from .trial_ledger import read_trial_snapshot,request_trial_stop
 from .trial_monitor import runtime_snapshot
+from .trial_distributions import cached_estimate
 
 LOCAL=ZoneInfo('America/Winnipeg')
 
@@ -115,6 +116,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         else:
             st.info('The comparison chart starts with the first valued paper positions. Each allocation begins with $100.')
         st.caption('Exploratory forward test. The earlier historical robustness checks were not met, and market outperformance remains unproven.')
+
+    if measured:
+        with st.expander('Cash distributions · supplemental estimate'):
+            supplemental = cached_estimate(database_path, snapshot)
+            if not supplemental:
+                st.info('No recent distribution check matches this session and its fills.')
+            elif supplemental['status'] != 'provisional':
+                st.warning('Corporate actions require review. Distribution estimate withheld.')
+            else:
+                with st.container(horizontal=True):
+                    st.metric('Momentum accrual', f"${supplemental['strategy']:.4f}")
+                    st.metric('SPY accrual', f"${supplemental['control']:.4f}")
+                    st.metric('Estimated difference with distributions', f"{supplemental['spread']*100:+.2f} pp")
+                st.caption('Checked ' + local_time(supplemental['checked']) +
+                           '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
     positions=[]
     for leg,book in report['books'].items():

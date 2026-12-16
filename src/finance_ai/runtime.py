@@ -19,13 +19,14 @@ def report_stage(stage: str) -> None:
 class ContinuousRuntime:
     """One restart-safe cycle for ingestion, supervision, and paper-only automation."""
 
-    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None) -> None:
+    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None) -> None:
         self.observer = observer
         self.executor = executor
         self.pilot = pilot
         self.performance_tracker = performance_tracker
         self.forecast_collector = forecast_collector
         self.paper_trial = paper_trial
+        self.distribution_refresh = distribution_refresh
 
     def run_once(self) -> dict:
         report_stage('ingestion')
@@ -95,6 +96,11 @@ class ContinuousRuntime:
             self.observer.database.record_operational_alert(
                 'warning', 'company_enrichment', f'{type(exc).__name__}: {exc}', utc_now(),
             )
+        if self.distribution_refresh:
+            try:
+                result['distributions'] = self.distribution_refresh(self.paper_trial)
+            except Exception as exc:
+                result['distributions'] = {'status': 'unavailable', 'error': type(exc).__name__}
         report_stage('cycle_complete')
         return result
 
