@@ -49,3 +49,11 @@ The initial verification captured 11 recent primary documents across the eight c
 The installer copies only the two service helper scripts into a local application-data directory and passes the source project explicitly; it copies no credentials or datasets. Verify a new heartbeat from the scheduled process after installation. In the initial local check, manual watchdog launching worked but scheduled launching did not produce a heartbeat. The local scheduled task was disabled pending diagnosis; a manually launched watchdog is used instead. Automatic recovery after a future reboot is **not verified**. The registration result or task state alone is not proof of working recovery.
 
 Task names begin `FinanceAI-LocalServices-` followed by a project-path hash. Inspect the task and `logs/local-watchdog-status.json` for evidence. To stop automatic recovery, disable the task in Task Scheduler and stop its running instance before stopping the worker processes. Pausing the Codex goal alone does not stop an armed external paper worker or uninstall this task.
+
+## Expanded coverage and numeric outlooks
+
+On December 15, 2026 (Winnipeg), the live watchlist grew from 8 to 22 issuers using the 14 names from the historical expansion. Two bounded scans verified all 22 identities and completed the 30-day backfill of 26 filings and 20 selected exhibits. Five filings included Item 2.02. These captures cannot be backdated into trading decisions.
+
+The Corporate filings view computes full-year ranges when a selected exhibit contains an explicit standalone line with a year, metric, guidance range and dollar endpoints. Revenue needs a million or billion scale. Adjusted diluted EPS uses dollars per share. The review parser retains offsets and exact wording and leaves archived claims unchanged. It ignores tables, split lines and unsupported formats.
+
+The [Pfizer exhibit](https://www.sec.gov/Archives/edgar/data/78003/000007800326000139/pfe-12152026xexh99.htm) illustrates why this distinction matters. Three reaffirmation matches in one filing refer to the same year. Two separate numeric ranges describe the next year. Neither midpoint establishes a surprise without a comparable earlier estimate.

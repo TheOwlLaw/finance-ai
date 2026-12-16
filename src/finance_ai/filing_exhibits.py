@@ -92,3 +92,28 @@ def summarize_guidance(exhibits: list[dict]) -> dict:
             'statement_matches': len(matches),
             'supporting_exhibits': sum(bool(exhibit['guidance_statements']) for exhibit in exhibits),
             'event_unit': 'filing_accession', 'return_direction': None}
+
+def annual_guidance_ranges(text: str) -> list[dict]:
+    """Read explicit standalone annual ranges, preserving exact units and offsets."""
+    from decimal import Decimal
+
+    pattern = re.compile(
+        r'^[ \t]*[▪•-]?[ \t]*(?P<statement>Full[- ]Year[ ]+(?P<year>20[0-9]{2})[ ]+'
+        r'(?P<metric>Revenue|Adjusted(?:\([0-9]+\))?[ ]+Diluted[ ]+EPS)[ ]+'
+        r'Guidance(?:\([0-9]+\))?[ ]+Range[ ]+of[ ]+'
+        r'\$(?P<low>[0-9]{1,6}(?:\.[0-9]{1,4})?)[ ]+to[ ]+'
+        r'\$(?P<high>[0-9]{1,6}(?:\.[0-9]{1,4})?)(?P<scale>[ ]+(?:Billion|Million))?)'
+        r'[.]?[ \t\r]*$', re.I | re.M)
+    rows = []
+    for match in pattern.finditer(text):
+        revenue = match['metric'].lower() == 'revenue'
+        low, high = Decimal(match['low']), Decimal(match['high'])
+        if revenue != bool(match['scale']) or high < low:
+            continue
+        rows.append(dict(parser='annual-guidance-ranges-v1', year=int(match['year']),
+                         metric='Revenue' if revenue else 'Adjusted diluted EPS',
+                         unit=match['scale'].strip().lower() + ' dollars' if revenue else 'dollars per share',
+                         low=str(low), high=str(high), midpoint=str((low + high) / 2),
+                         start=match.start('statement'), end=match.end('statement'),
+                         evidence=match['statement']))
+    return rows
