@@ -90,8 +90,9 @@ class ProspectivePaperTrial:
     def books(self):
         return calculate_books(self.plan,self.orders())
 
-    def preview(self, now: datetime | None=None):
+    def preview(self, now: datetime | None=None, *, persist: bool=True, observed_at: datetime | None=None):
         current=ensure_utc(now or utc_now())
+        observed=ensure_utc(observed_at or current)
         today=current.astimezone(NY).date()
         calendar=self.broker.calendar((today-timedelta(days=400)).isoformat(),today.isoformat())
         prior=sorted(row['date'] for row in calendar if row['date']<today.isoformat())
@@ -107,10 +108,16 @@ class ProspectivePaperTrial:
                 raise ValueError('trial signal policy or evidence mismatch')
             return {'target':cached['target'],'signal_session':signal_session,'manifest_hash':cached['manifest_hash']}
         start=(today-timedelta(days=400)).isoformat()
-        end=datetime.combine(today,datetime.min.time(),tzinfo=NY).isoformat()
+        end=datetime.combine(today,datetime.min.time(),tzinfo=NY)
+        if observed_at is not None:
+            last_close = next(row['close'] for row in calendar if row['date'] == signal_session)
+            closed_at = datetime.fromisoformat(signal_session+'T'+last_close).replace(tzinfo=NY)
+            if observed < closed_at + timedelta(minutes=16):
+                raise TrialGateError('previous regular-session close is still settling')
+            end = min(end, observed-timedelta(minutes=16))
         dataset={}
         for symbol in self.plan['strategy']['symbols']:
-            dataset[symbol]=[bar for bar in self.history.daily_bars(symbol,start,end)
+            dataset[symbol]=[bar for bar in self.history.daily_bars(symbol,start,end.isoformat())
                              if parse_timestamp(bar['t']).astimezone(NY).date()<today]
         _,prices=normalize_bars(dataset,self.plan['strategy']['symbols'],self.plan['benchmark'])
         required=prior[-127:]
@@ -120,13 +127,63 @@ class ProspectivePaperTrial:
         history={symbol:[prices[symbol][day]['c'] for day in required] for symbol in prices}
         target=choose_target(history,self.plan['strategy'])
         evidence={'plan_hash':self.plan_hash,'signal_session':signal_session,'required_sessions':required,
-                  'bars':dataset,'calendar':calendar,'feed':'sip','created_at':isoformat(current),'target':target}
+                  'bars':dataset,'calendar':calendar,'feed':'sip','created_at':isoformat(observed),'target':target}
         manifest=digest(evidence)
-        with self.database.connect() as c:
-            c.execute('''INSERT OR IGNORE INTO paper_trial_signals
-                (trial_id,signal_session,plan_hash,target,manifest_hash,evidence_json) VALUES (?,?,?,?,?,?)''',
-                (self.trial_id,signal_session,self.plan_hash,target,manifest,json.dumps(evidence,sort_keys=True)))
+        if persist:
+            with self.database.connect() as c:
+                c.execute('''INSERT OR IGNORE INTO paper_trial_signals
+                    (trial_id,signal_session,plan_hash,target,manifest_hash,evidence_json) VALUES (?,?,?,?,?,?)''',
+                    (self.trial_id,signal_session,self.plan_hash,target,manifest,json.dumps(evidence,sort_keys=True)))
         return {'target':target,'signal_session':signal_session,'manifest_hash':manifest}
+
+    def entry_preflight(self):
+        """Inspect the first-entry inputs after hours without recording a signal or order."""
+        state = self.state()
+        clock = self.broker.clock()
+        if clock.get('is_open'):
+            return {'status': 'market_open'}
+        if not state or state['status'] != 'armed' or state['first_session'] is not None:
+            return {'status': 'not_awaiting_first_entry'}
+        observed = parse_timestamp(clock.get('timestamp'))
+        next_open = parse_timestamp(clock.get('next_open'))
+        if observed is None or next_open is None or next_open <= observed:
+            raise ValueError('Broker returned an invalid closed-session clock')
+        preview = self.preview(next_open, persist=False, observed_at=observed)
+        # A close may be delayed or absent if the service is called before the
+        # last completed session's data are ready. The preview's coverage checks apply.
+        account = self.broker.account()
+        target = preview['target']
+        legs = [self.plan['benchmark']] + ([target] if target else [])
+        symbols = set(legs)
+        assets = {symbol: self.broker.asset(symbol) for symbol in sorted(symbols)}
+        orders = self.broker.open_orders()
+        positions = self.broker.positions()
+        trial_orders = self.orders()
+        initial_notional = self._entry_notional(self.plan['initial_cash_each_leg'])
+        largest_symbol_notional = max(legs.count(symbol) for symbol in symbols) * initial_notional
+        checks = {
+            'account_matches': hashlib.sha256(str(account['id']).encode()).hexdigest() == state['account_hash'],
+            'account_active': account['status'] == 'ACTIVE' and not (
+                account.get('account_blocked') or account.get('trading_blocked')),
+            'execution_enabled': self.executor.armed and not self.executor.kill_switch and
+                                 not self.database.execution_frozen(),
+            'buying_power_sufficient': float(account.get('buying_power', 0)) >= len(legs) * initial_notional,
+            'order_and_position_limits_sufficient': (
+                initial_notional <= self.executor.limits.max_order_notional
+                and largest_symbol_notional <= self.executor.limits.max_position_notional
+            ),
+            'candidate_assets_fractionable': all(asset.get('tradable') and asset.get('fractionable')
+                                                 for asset in assets.values()),
+            'no_existing_candidate_exposure': not any(row['symbol'] in symbols for row in [*orders, *positions]),
+            'no_unresolved_trial_orders': not any(row['status'] not in TERMINAL for row in trial_orders),
+        }
+        return {'status': 'preflight_passed' if all(checks.values()) else 'preflight_blocked',
+                'next_open': isoformat(next_open), 'target': target, 'signal_session': preview['signal_session'],
+                'checks': checks, 'live_quote_check': 'pending_entry_window'}
+
+    def _entry_notional(self, cash):
+        return math.floor(min(cash / (1 + self.plan['cost_bps_each_fill'] / 10000),
+                              self.plan['max_buy_notional']) * 100) / 100
 
     def _reserve(self, symbols, now):
         books=self.books()
@@ -415,7 +472,7 @@ class ProspectivePaperTrial:
                     self._dispatch(row,current)
                     return {'status':'rebalance_selling','symbol':symbol,'leg':leg}
             if desired and not book['positions']:
-                notional=math.floor(min(book['cash']/(1+self.plan['cost_bps_each_fill']/10000),self.plan['max_buy_notional'])*100)/100
+                notional=self._entry_notional(book['cash'])
                 if notional<1: raise ValueError('trial has insufficient remaining cash for a fractional entry')
                 row=self._plan_order(leg,desired,'buy',session,current,notional=notional)
                 self._dispatch(row,current)

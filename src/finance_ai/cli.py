@@ -58,7 +58,7 @@ def build_service(settings: Settings) -> ObserverService:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Finance AI rapid-event observer (market data only; no orders)")
     parser.add_argument("command", choices=("init-db", "run-once", "run-cycle", "classify-existing", "enrich-existing", "phase10-audit", "reconcile-paper",
-                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "guidance-experiment", "filings-scan", "filings-watch", "trial-preview", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
+                                            "auto-paper-once", "replay", "evaluate-predictions", "benchmark-evaluation", "collect-forecast-outcomes", "paper-performance", "research-experiment", "insider-experiment", "guidance-experiment", "filings-scan", "filings-watch", "trial-preview", "trial-preflight", "trial-arm", "trial-status", "trial-cycle", "trial-stop", "health", "supervise", "backup", "serve"))
     parser.add_argument("--benchmark", default="SPY")
     parser.add_argument("--cost-bps", type=float, default=10)
     parser.add_argument("--materiality-bps", type=float, default=5)
@@ -93,7 +93,8 @@ def main(argv: list[str] | None = None) -> int:
         if not settings.alpaca_api_key or not settings.alpaca_secret_key:
             parser.error('trial commands require Alpaca paper credentials')
         database=Database(settings.database_path)
-        database.initialize()
+        if args.command != 'trial-preflight':
+            database.initialize()
         broker=AlpacaPaperBroker(settings.alpaca_api_key,settings.alpaca_secret_key)
         market=AlpacaMarketData(settings.alpaca_api_key,settings.alpaca_secret_key,settings.alpaca_data_feed)
         history=AlpacaMarketData(settings.alpaca_api_key,settings.alpaca_secret_key,'sip')
@@ -101,6 +102,9 @@ def main(argv: list[str] | None = None) -> int:
             settings.paper_max_position_notional,settings.paper_max_daily_loss),armed=settings.paper_trading_armed)
         plan=json.loads((root/'config'/'paper_trial_v1.json').read_text(encoding='utf-8'))
         trial=ProspectivePaperTrial(database,executor,history,plan)
+        if args.command=='trial-preflight':
+            print(json.dumps(trial.entry_preflight()))
+            return 0
         if args.command=='trial-preview':
             print(trial.preview())
         elif args.command=='trial-arm':

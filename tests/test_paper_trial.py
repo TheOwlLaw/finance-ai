@@ -18,7 +18,7 @@ NOW=datetime(2026,12,14,14,36,tzinfo=UTC)
 
 
 def plan():
-    return json.loads((Path(__file__).resolve().parents[1]/'config'/'paper_trial_v1.json').read_text())
+    return json.loads((Path(__file__).resolve().parents[1]/'config'/'paper_trial_v1.json').read_text(encoding='utf-8'))
 
 
 class Broker:
@@ -107,6 +107,24 @@ class PaperTrialTests(unittest.TestCase):
         self.broker.is_open=False; self.arm()
         self.assertEqual(self.cycle()['status'],'waiting_market_open')
         self.assertEqual(self.broker.submit_calls,0)
+
+    def test_preflight_uses_next_session_without_persisting_a_signal_or_order(self):
+        self.arm()
+        self.broker.is_open = False
+        close = NOW.replace(hour=22)
+        next_open = (NOW + timedelta(days=1)).replace(minute=30)
+        with self.db.connect() as connection:
+            before = connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0]
+        with patch.object(self.broker, 'clock', return_value={
+                'is_open': False, 'timestamp': close.isoformat(), 'next_open': next_open.isoformat()}):
+            result = self.trial.entry_preflight()
+        self.assertEqual(result['status'], 'preflight_passed')
+        self.assertEqual(result['signal_session'], NOW.date().isoformat())
+        self.assertEqual(result['target'], 'DBC')
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders(), [])
+        with self.db.connect() as connection:
+            self.assertEqual(connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0], before)
 
     def test_entry_window_and_stale_quote_do_not_create_broker_orders(self):
         self.arm(); self.broker.now=NOW.replace(minute=31)

@@ -34,6 +34,8 @@ Entry is the first SPY trading-session open strictly after filing day; exit is t
 
 At initial publication the maintainer's trial was armed but had no fills. A fresh clone has no trial state. This experiment can gather later evidence and exercise execution; it cannot undo historical rejection or establish persistent outperformance from a short sample. Paper dividend handling remains incomplete, so trial outputs are price-based returns rather than verified economic total returns.
 
+Run `finance-events trial-preflight` after the previous regular-session close has settled to check readiness for the first paper entry. The command uses the next session from the broker calendar to preview the signal, checks account identity, capacity, and candidate assets, and leaves trial signals and orders untouched. The first live cycle performs the quote and spread checks during the frozen entry window.
+
 ## New hypotheses
 
 ### Earnings reaction continuation
