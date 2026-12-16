@@ -878,13 +878,30 @@ class Database:
     def store_scheduled_releases(self, releases, observed_at: datetime) -> int:
         written = 0
         with self.connect() as connection:
+            releases = list(releases)
+            calendars = {}
+            for item in releases:
+                if (item.provider == 'Federal Reserve'
+                        and item.source_metadata.get('calendar_version') == 'fomc-regular-v2'):
+                    calendars.setdefault(item.expected_release_at.year, set()).add(item.external_id)
+            for year, ids in calendars.items():
+                if len(ids) != 8:
+                    raise ValueError('Partial regular FOMC calendar')
+                placeholders = ','.join('?' for _ in ids)
+                connection.execute(
+                    f"""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='Federal Reserve' AND external_id LIKE ?
+                        AND category='monetary_policy' AND external_id NOT IN ({placeholders})
+                        AND status!='superseded'""", (f'fomc-{year}-%', *sorted(ids)))
             for release in releases:
                 cursor = connection.execute(
                     """INSERT INTO scheduled_releases(provider, external_id, title, category, expected_release_at,
                        canonical_url, metadata_json, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                        ON CONFLICT(provider, external_id) DO UPDATE SET title=excluded.title, category=excluded.category,
                        expected_release_at=excluded.expected_release_at, canonical_url=excluded.canonical_url,
-                       metadata_json=excluded.metadata_json, last_seen_at=excluded.last_seen_at""",
+                       metadata_json=excluded.metadata_json, last_seen_at=excluded.last_seen_at,
+                       status=CASE WHEN scheduled_releases.status='superseded' THEN 'upcoming'
+                                   ELSE scheduled_releases.status END""",
                     (release.provider, release.external_id, release.title, release.category,
                      isoformat(release.expected_release_at), release.canonical_url,
                      json.dumps(release.source_metadata, sort_keys=True), isoformat(observed_at), isoformat(observed_at)),
@@ -900,7 +917,7 @@ class Database:
         with self.connect() as connection:
             candidates = connection.execute(
                 """SELECT external_id, expected_release_at FROM scheduled_releases
-                   WHERE provider=? AND category=? AND expected_release_at BETWEEN ? AND ?
+                   WHERE provider=? AND category=? AND status!='superseded' AND expected_release_at BETWEEN ? AND ?
                    ORDER BY ABS(julianday(expected_release_at)-julianday(?)) LIMIT 5""",
                 (provider, category, isoformat(window_start), isoformat(window_end), isoformat(event_time)),
             ).fetchall()

@@ -89,20 +89,39 @@ class FederalReserveAdapter(XmlOfficialAdapter):
     def fetch_schedule(self):
         payload = fetch_bytes(self.schedule_url, self.user_agent, accept="text/html")
         html = payload.decode("utf-8", errors="replace")
-        year = datetime.now(EASTERN).year
-        section = re.search(rf"{year}\s+FOMC Meetings(.*?)(?:{year + 1}\s+FOMC Meetings|$)", html, re.I | re.S)
-        text = re.sub(r"<[^>]+>", " ", section.group(1) if section else html)
+        return self.meetings(html, datetime.now(EASTERN).year)
+
+    def meetings(self, html, year):
+        # The Fed lists historical years between this year and next year.
+        sections = re.split(r'\b(20\d\d)\s+FOMC Meetings\b', html, flags=re.I)
         releases = []
-        for month, day_text in re.findall(
-            r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}(?:-\d{1,2})?)",
-            " ".join(text.split()),
-        ):
-            day = int(day_text.split("-")[-1])
-            expected = datetime.strptime(f"{year} {month} {day} 14:00", "%Y %B %d %H:%M").replace(tzinfo=EASTERN).astimezone(UTC)
-            releases.append(ScheduledRelease(
-                self.name, f"fomc-{expected.date()}", "FOMC policy decision", "monetary_policy",
-                expected, self.schedule_url, {"scheduled_time_basis": "2:00 p.m. ET"},
-            ))
+        seen = set()
+        for heading, section in zip(sections[1::2], sections[2::2]):
+            meeting_year = int(heading)
+            if meeting_year not in (year, year+1):
+                continue
+            cells = re.findall(
+                r'fomc-meeting__month[^>]*>(.*?)</div>\s*<div[^>]*fomc-meeting__date[^>]*>(.*?)</div>',
+                section, re.S | re.I)
+            dates = []
+            for month_html, day_html in cells:
+                month = re.sub('<[^>]+>', '', month_html).strip().split('/')[-1]
+                days = re.sub('<[^>]+>', '', day_html).strip()
+                match = re.fullmatch(r'\d{1,2}\s*[-\u2013]\s*(\d{1,2})\*?', days)
+                if not match:
+                    continue
+                local = datetime.strptime(f'{heading} {month} {match[1]} 14:00', '%Y %B %d %H:%M')
+                dates.append(local.replace(tzinfo=EASTERN).astimezone(UTC))
+            if len(set(dates)) != 8 or len(dates) != 8 or meeting_year in seen:
+                raise ValueError('Review changed FOMC regular meeting calendar')
+            seen.add(meeting_year)
+            for expected in dates:
+                releases.append(ScheduledRelease(
+                    self.name, f'fomc-{expected.date()}', 'FOMC policy decision', 'monetary_policy',
+                    expected, self.schedule_url, {'scheduled_time_basis':'2:00 p.m. ET assumption',
+                    'calendar_version':'fomc-regular-v2','calendar_year':meeting_year}))
+        if year not in seen:
+            raise ValueError('Current FOMC calendar missing')
         return releases
 
 

@@ -411,3 +411,9 @@ DBC was the sole positive fund and met both decline conditions on 35 dates. Six 
 | Sep 13, 2022 | Sep 14 to Oct 12 | −1.67% | −9.42% |
 
 Each side pays 10 basis points per fill. Cash earns zero. Nonoverlap is enforced separately within each group. Results cannot establish a reliable reason to skip or favor DBC. Run `python -m finance_ai.fading_leader` to reproduce the study with Alpaca data access. The local report identifier is `dc343e16a460fa39`.
+
+### FOMC calendar integrity
+
+The observer reads the [Federal Reserve meeting calendar](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) by year and uses the final day of each regular meeting. The scheduled 2 p.m. Eastern release is an assumption. Minutes publication dates, historical panels and footnotes do not create decision events. The next year's calendar is included when present. The parser expects eight distinct regular meetings per listed year and reports a schedule error on unexpected counts. Emergency decisions require separate observation.
+
+A December 2026 audit found 86 extra 2026 dates from the former parser. The local refresh retained these entries as superseded, excluding them from upcoming dates and new matches. One older task-force announcement had previously matched an incorrect date and received no action. Historical event versions keep their original metadata. Exclude superseded links when studying old event timing.
