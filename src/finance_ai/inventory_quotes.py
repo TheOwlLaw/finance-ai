@@ -16,13 +16,13 @@ class MissingQuote(ValueError):
     pass
 
 
-def boundary(market, when, plan):
+def boundary(market, when, plan, symbols=('DBC','SPY')):
     query = urlencode(dict(feed='sip',sort='desc',limit=1,
         start=(when-timedelta(seconds=plan['max_age_seconds'])).isoformat(),
         end=(when-timedelta(microseconds=1)).isoformat()))
     quotes = {}
     stamps = []
-    for symbol in ('DBC','SPY'):
+    for symbol in symbols:
         rows = market._get('/v2/stocks/'+symbol+'/quotes?'+query)['quotes']
         if not rows:
             raise MissingQuote(symbol+' missing')

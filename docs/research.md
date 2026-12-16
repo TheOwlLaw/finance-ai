@@ -461,3 +461,15 @@ Run `python -m finance_ai.inventory_quotes` to repeat the eight Wednesday covera
 | November 25 | +0.031 | +0.004 |
 
 Raw DBC trade queries showed 77, 28 and 11 shares traded in those three opening minutes respectively. The November 25 final minute had no reported trades. SPY had all 60 minute bars on each of the three dates. These coverage checks do not measure predictive performance.
+
+## Missed opening window diagnostic
+
+Run from the project root with paper credentials and an existing private forecast archive.
+
+```sh
+python -m finance_ai.opening_comparison research_runs/cross-market-shadow-v1/2026-12-15.json
+```
+
+This read-only check uses the next session's historical SIP asks six minutes after open and bids at noon Eastern. It requires a matching forecast checksum, a recorded observation before open, consecutive broker sessions and synchronized quotes within trial limits. Cash selections are unsupported. The archive timestamp is local evidence, not independent certification.
+
+On December 16, 2026, the archived momentum pick DBC returned -0.315%, the experimental IEF pick -0.087% and SPY +0.090% on this basis. These hypothetical returns include the displayed spread and exclude fees, additional slippage and modeled paper costs. The interval was chosen after the missed window. It cannot establish 21-session performance or substitute for broker fills. No result enters the trial ledger or changes the strategy.
