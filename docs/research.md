@@ -91,6 +91,20 @@ The overlay failed in every period. At the lower cost, the most recent maximum d
 
 Reproduce with `python -m finance_ai.volatility_curve --coverage-plan config/volatility_curve_coverage_v1.json --output-dir research_runs/vix-term-structure-spy-cash-available-history-v1`.
 
+### Sector breadth versus SPY trend
+
+The weekly rule holds SPY when at least five of nine established sector ETFs are above their 200-session average. It uses the prior close, trades at the first session open of the week and holds zero-yield cash when breadth is weaker. The nine-fund panel is a limited market breadth proxy. The comparison includes gross SPY and a weekly SPY-only trend rule with matching costs. [Sector ETF reference](https://www.ssga.com/us/en/institutional/capabilities/equities/sector-investing/sector-and-industry-etfs)
+
+| Evaluation period | Sector breadth at 10 bps per side | SPY trend at 10 bps per side | Gross SPY |
+| --- | ---: | ---: | ---: |
+| 2017–2019 | +37.23% | +27.01% | +50.71% |
+| 2020–2022 | -0.85% | +27.42% | +23.99% |
+| Jan 2023 to Oct 2026 | +66.98% | +68.65% | +106.14% |
+
+The rule reduced drawdown versus gross SPY in every period but lagged on total return at both 10 and 30 bps per side. Sector breadth beat the SPY-only trend rule only in the earliest period. The declared joint return and drawdown test rejected the strategy.
+
+Reproduce with `python -m finance_ai.sector_breadth --output-dir research_runs/sector-breadth-spy-cash-v1`. The study retains source digests, the complete calendar and every simulated fill.
+
 Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
