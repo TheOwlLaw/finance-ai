@@ -101,3 +101,34 @@ class StudyTests(TestCase):
             late['created_at'] = now.isoformat()
             self.assertEqual(check()['study'],first['study'])
             market.daily_bars.assert_not_called()
+
+    def test_annual_guidance_requires_direct_financial_revision(self):
+        from finance_ai.headline_study import annual_guidance
+        plan = {'names':{'PFE':['Pfizer']}}
+        def classify(title):
+            return annual_guidance(plan,'PFE',title)
+        self.assertEqual(classify('Pfizer Reports Third-Quarter 2026 Financial Results and Raises Full-Year Guidance'),'up')
+        self.assertEqual(classify('Pfizer Cuts Fiscal 2027 EPS Forecast'),'down')
+        for title in ('Pfizer May Raise Annual Guidance','Pfizer Raises Annual Guidance?',
+                      'Pfizer Raises Annual Guidance But Cuts Earnings Forecast',
+                      'Bank Raises Annual Outlook for Pfizer','Pfizer Raises Quarterly Revenue Guidance',
+                      'Pfizer Issues Full-Year Outlook','Pfizer Raises Annual Production Forecast'):
+            self.assertIsNone(classify(title))
+
+    def test_guidance_delay_suppression_and_reversal(self):
+        now = parse_timestamp('2026-12-16T18:00:00Z')
+        broker, news, market = Mock(), Mock(), Mock()
+        broker.calendar.return_value = [dict(date=d,open='09:30',close='16:00')
+                                        for d in ('2026-12-17','2026-12-18','2026-12-21')]
+        with TemporaryDirectory() as tmp, patch('finance_ai.tagged_news.utc_now') as seen, patch(
+                'finance_ai.headline_study.utc_now') as clock:
+            def check(index, verb):
+                stamp = now + timedelta(days=index)
+                seen.return_value = clock.return_value = stamp
+                news._get.return_value = dict(news=[dict(id=index+1,headline=f'Pfizer {verb} Full-Year Outlook',
+                    symbols=['PFE'],created_at=(stamp-timedelta(hours=2)).isoformat(),url='https://example.org/a')])
+                return {r['cohort']:r for r in refresh(Path.cwd(),Path(tmp)/'db',broker,news,market)['study']}
+            first = check(0,'Raises')
+            self.assertEqual(set(first),{'guidance up (delayed)'})
+            self.assertEqual(check(1,'Raises')['guidance up (delayed)']['calls'],1)
+            self.assertEqual(check(2,'Cuts')['guidance down (delayed)']['calls'],1)

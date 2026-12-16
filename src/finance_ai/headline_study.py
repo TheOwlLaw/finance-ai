@@ -82,6 +82,27 @@ def target_change(plan, symbol, title):
     return direction
 
 
+def guidance_policy(plan):
+    return digest(['annual-guidance-v1', plan['issuers'], plan['names'], 15, 360, 7])
+
+
+def annual_guidance(plan, symbol, title):
+    """Require the issuer to revise its own annual financial outlook."""
+    names = '|'.join(re.escape(n) for n in plan['names'][symbol])
+    quarter = r'(?:Q[1-4]|[1-4]Q|(?:first|second|third|fourth)[ -]quarter)'
+    results = rf'reports {quarter} (?:(?:fiscal )?20\d\d )?(?:financial results|results|performance|revenue growth) and '
+    match = re.fullmatch(
+        rf'(?:{names})(?: (?:Inc|Corp|Corporation|Co)[.]?)? (?:{results})?'
+        rf'(raises|boosts|lifts|lowers|cuts|reduces) (?:its )?'
+        rf'(?:full[ -]year|annual|fiscal year|fiscal 20\d\d|FY ?20\d\d) (?:20\d\d )?'
+        rf'(?:(?:financial|revenue|earnings|EPS) )?(?:guidance|outlook|forecast)'
+        rf'(?: amid {quarter} earnings (?:beat|miss))?[.]?',
+        ' '.join(title.split()), re.I)
+    if match:
+        return 'up' if match[1].lower() in ('raises','boosts','lifts') else 'down'
+    return None
+
+
 def record(db, plan, row, version, observed):
     tags = row.get('symbols') or []
     if len(tags)!=1 or tags[0] not in plan['issuers']:
@@ -101,6 +122,17 @@ def record(db, plan, row, version, observed):
     if target:
         delay = 'timely' if timely else 'delayed'
         calls.append((target_policy(plan), f'target {target} ({delay})'))
+    guidance = annual_guidance(plan, tags[0], title)
+    if guidance:
+        policy = guidance_policy(plan)
+        # Suppress repeated coverage across sessions, but keep a reversal.
+        prior = db.execute("""SELECT cohort, recorded FROM headline_calls
+            WHERE policy=? AND symbol=? ORDER BY recorded DESC, rowid DESC LIMIT 1""",
+            (policy, tags[0])).fetchone()
+        label = f'guidance {guidance}'
+        if not prior or not prior[0].startswith(label) or stamp-parse_timestamp(prior[1]) >= timedelta(days=7):
+            delay = 'timely' if timely else 'delayed'
+            calls.append((policy, f'{label} ({delay})'))
     for policy, cohort in calls:
         db.execute('''INSERT OR IGNORE INTO headline_calls
             (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
@@ -143,19 +175,19 @@ def measure(row, market, now):
 
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
-    policies = (digest(plan), rating_policy(plan), target_policy(plan))
+    policies = (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan))
     result = collect(news,watchlist(root),database,plan)
     now = utc_now()
     with closing(sqlite3.connect(archive_path(database))) as db:
         db.row_factory = sqlite3.Row
-        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?) AND session IS NULL',policies).fetchone()[0]
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
             calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
             with db:
                 for policy in policies:
                     assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?) AND session!='duplicate'
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?) AND session!='duplicate'
                             AND excess IS NULL AND julianday(closing)<=julianday(?)
                             ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
         if row:
@@ -173,5 +205,5 @@ def refresh(root, database, broker, news, market):
                                (*outcome,row['policy'],row['article']))
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
-            FROM headline_calls WHERE policy IN (?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
+            FROM headline_calls WHERE policy IN (?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result

@@ -495,3 +495,11 @@ The November 1 through December 10, 2026 UTC query returned 1,380 news rows for 
 | Cut | 14 | 11 | 6 | -0.0071 pp |
 
 On eight shared dates increases beat cuts once, averaging -0.3047 percentage points relative to cuts. This screen does not support buying increases. Eight matched dates are too few to justify reversing the rule. The delay is simulated, the vendor archive can contain revisions, the issuer list is selected and the parser was informed by recent headlines. No paper performance or independent validation is implied.
+
+### Annual guidance headlines
+
+A separate forward study tracks explicit annual financial guidance increases and decreases, including headlines that lead with quarterly results. The original issuer classification stays frozen. The parser recognized five increases across three issuers in the 1,380-story development sample. These examples informed the wording and do not count as forecasts.
+
+Only first-seen single-issuer articles qualify. Separate local recordings within 15 minutes of publication from those over 15 minutes through six hours. Suppress the same direction for seven days after recording, with a reversal allowed. Score only the first qualifying report per issuer and entry session. The cooldown can suppress distinct events. Publication can lag a company announcement, so this measures reaction to observed coverage. It cannot establish the original event time.
+
+Compare each group's long return with gross SPY from the first regular open at least 15 minutes after recording through that close, charging 10 basis points per stock fill. No orders or historical backfill.

@@ -262,7 +262,14 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('One-session headline study · Excess versus SPY after modeled stock costs. Results are preliminary and share trading dates.')
             st.caption('Rating changes use the first qualifying rating per issuer and session. The same story can also enter the issuer study. Downgrades show long stock returns.')
             st.caption('Price targets use the first change per issuer and session. Delayed means over 15 minutes through six hours. Cuts also show long stock returns.')
-            st.dataframe([{'Study':'Price targets' if r['cohort'].startswith('target ') else 'Ratings' if r['cohort'] in ('upgrade','downgrade') else 'Issuer news',
+            st.caption('Annual guidance is inferred from headlines. Repeated same-direction reports within seven days are suppressed. A report can describe an older event.')
+            def study_label(cohort):
+                if cohort.startswith('guidance '):
+                    return 'Annual guidance'
+                if cohort.startswith('target '):
+                    return 'Price targets'
+                return 'Ratings' if cohort in ('upgrade','downgrade') else 'Issuer news'
+            st.dataframe([{'Study':study_label(r['cohort']),
                            'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
                            'Mean excess':f"{r['mean_excess']*100:+.2f} pp" if r['scored'] else 'Pending'}
                           for r in study],hide_index=True)
