@@ -36,6 +36,14 @@ class TrialUiTests(unittest.TestCase):
         return app
     def stop_button(self,app): return next(button for button in app.button if button.label=='Request trial stop')
 
+    def test_source_timing_reads_local_ledger_without_broker_calls(self):
+        app=self.app()
+        app.radio[0].set_value('Source timing').run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.title[0].value,'Source timing')
+        self.assertEqual(app.metric[0].value,'0')
+        self.calls.assert_not_called()
+
     def test_corporate_filings_view_reads_local_evidence_without_broker_calls(self):
         from finance_ai.filing_research import SecFilingResearch
         from test_filing_research import policy, submissions, DOCUMENT, NOW as CAPTURE_TIME
