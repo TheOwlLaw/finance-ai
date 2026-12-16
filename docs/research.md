@@ -143,3 +143,21 @@ Of 22 original Item 2.02 filings, 20 had a prior consecutive quarter and 15 proj
 | NVIDIA | 9 | -3.87 | -4.25 |
 
 Run `python -m finance_ai.quarterly_outlook` with the private guidance archive. The local output `quarterly-outlook-b9f7961e2cb66f53.json` retains the filing pairs, selection decisions and matched outcomes. The small sample and issuer selection by available wording limit generalization.
+
+## Reported revenue above the company forecast
+
+Rejected. This [same-quarter test](../config/revenue_surprise_v1.json) matched 20 consecutive filing pairs in the previously studied AMD and NVIDIA archive. The parser checks the release title for the fiscal period, reconciles quarterly table revenue in millions with the rounded headline, and compares it to the earlier outlook for that quarter. It uses the upper end of the stated range, including either an absolute or percentage allowance. An exact tie does not qualify. Intervening guidance updates and analyst expectations are outside this measure.
+
+Fifteen observations qualified. The average five-session excess return was **-0.74 percentage points** at 10 basis points per side and **-1.14 points** at 30. Entry was the second open strictly after filing, with exit at the fifth holding close. Each comparison uses gross SPY over the same window.
+
+| Group | Events | Excess at 10 bp | Excess at 30 bp |
+| --- | ---: | ---: | ---: |
+| 2024 | 3 | -4.20 pp | -4.58 pp |
+| 2025 | 6 | -0.88 pp | -1.28 pp |
+| 2026 through September | 6 | +1.13 pp | +0.72 pp |
+| AMD | 5 | +4.74 pp | +4.31 pp |
+| NVIDIA | 10 | -3.48 pp | -3.87 pp |
+
+All ten NVIDIA pairs qualified, leaving no within-company comparison against quarters below the cutoff. All five selected AMD events beat SPY at both costs. Excluding the largest AMD win left +2.68 points on average at 30 bp. That last check was added after seeing the results. Selecting AMD alone now would require new observations for validation. These small, reused samples do not support changing the paper strategy.
+
+Run `python -m finance_ai.revenue_surprise` with the private guidance archive. The local audit is `revenue-surprise-40dcac1b1421655c.json`.

@@ -65,6 +65,10 @@ def main():
     audit, signals = select(docs, sessions, plan)
     print('filings', len(audit), 'paired', sum('growth' in r for r in audit), 'selected', len(signals))
     passed = not any(r['status'] in ('missing', 'conflict') for r in audit)
+    score(plan, calendar, hashes, prices, audit, signals, passed, directory.parent, 'quarterly-outlook')
+
+
+def score(plan, calendar, hashes, prices, audit, signals, passed, directory, name):
     results = {}
     for cost in plan['cost_bps']:
         rows = [event_outcome(s, prices[s['symbol']], prices[plan['benchmark']], cost) for s in signals]
@@ -77,7 +81,7 @@ def main():
                 passed &= len(values) >= (2 if key == 'period' else 1) and mean is not None and mean > 0
     report = dict(plan=plan, calendar_hash=calendar['rows_hash'], price_hashes=hashes,
                   audit=audit, results=results, passed=passed)
-    output = directory.parent / f'quarterly-outlook-{digest(report)[:16]}.json'
+    output = directory / f'{name}-{digest(report)[:16]}.json'
     if not output.exists():
         with output.open('x', encoding='utf8') as stream:
             json.dump(report, stream, indent=2, allow_nan=False)
