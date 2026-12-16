@@ -36,6 +36,22 @@ At initial publication the maintainer's trial was armed but had no fills. A fres
 
 ## New hypotheses
 
+### Earnings reaction continuation
+
+`config/earnings_reaction_v1.json` tests whether at least two percentage points of SPY-relative appreciation around an original Item 2.02 filing persist over the next five trading sessions. It measures the reaction from the close before filing day through the close of the first session after filing day. Entry is the following open. This measures a price response, which can include news other than earnings. See the [research review on post-earnings-announcement drift](https://static.uni-graz.at/fileadmin/sowi/Working_Paper/2020-04_Fink.pdf).
+
+The historical screen used the seven issuers and archived prices from the guidance study. It selected and priced 22 of 77 issuer filing days. The following values are mean five-session excess returns against SPY in percentage points, after charging the stated cost on each stock trade.
+
+| Filing year | Events | 10 bps per side | 30 bps per side |
+| --- | ---: | ---: | ---: |
+| 2024 | 11 | +1.15 | +0.75 |
+| 2025 | 4 | +0.11 | -0.29 |
+| 2026 through September | 7 | +2.24 | +1.83 |
+
+The screen failed its original criteria in 2025. The sample contained four qualifying events, below the five-event minimum, and mean excess was negative at the higher cost. These results describe individual events that can overlap. They cannot be interpreted as portfolio returns. The issuer universe uses currently known companies and the price archive was previously used for research. This strategy remains a research hypothesis.
+
+To reproduce with the original local archive, run `python -m finance_ai.earnings_reaction --output research_runs/earnings-reaction-replay.json`. Use a new output path on each run. Stored inputs include corporate filing hashes, the calendar hash and adjusted bar hashes.
+
 Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
