@@ -244,3 +244,17 @@ The local serve worker checks the challenger after the armed trial reports that 
 ## Extended entry-delay check
 
 Run `python -m finance_ai.entry_delay --full` to include both earlier periods and a continuous 2018 through December 11, 2026 replay. With no resets, the original daily open model returned +116.37% versus +199.06% for SPY. At 09:44 ET it returned +109.56% versus +199.07%. The 09:35 replay lacked a DBC minute on September 2, 2021 and 09:40 lacked an IEF minute on November 30, 2018. Both continuous results were withheld. The favorable latest period did not extend to the full history.
+
+## Does weak breadth support the Treasury forecast?
+
+The December 15 signal had zero of nine sector ETFs above their 50-session means and a falling 21-session HYG/LQD price ratio. This ratio also reflects differing interest-rate exposures. The [diagnostic](../config/breadth_credit_v1.json) replayed the saved model rules on a 23-fund adjusted SIP panel from January 2016 through October 2026, allowing 126 sessions of history and 21 sessions for outcomes. Each group takes its first matching close and skips overlapping holding windows. Groups can overlap one another. Both sides pay 10 bp on next-open entry and on sale at the 21st close.
+
+| Zero-breadth condition | Matching closes | Windows | IEF wins vs SPY | Median IEF minus SPY | Median IEF minus DBC |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 97 | 18 | 3 | -3.56 pp | +0.26 pp |
+| Falling ratio | 68 | 14 | 2 | -5.02 pp | -0.41 pp |
+| Flat or rising ratio | 29 | 10 | 2 | -4.34 pp | +0.26 pp |
+
+The current condition failed the 20-window minimum and both median comparisons. The challenger itself beat SPY in 3 of 14 windows with median excess of -4.49 points. Against momentum it won twice, tied seven times and lost five times. It selected IEF in just four of the 14 windows, with one win over SPY. None of those four paired IEF with a DBC momentum selection. The broader sample therefore gives limited evidence about the exact disagreement today. No selection rule was changed.
+
+Run `python -m finance_ai.breadth_credit` with Alpaca paper data credentials. The local audit is `research_runs/breadth-credit-analogues-v1/result-e31a03c13a78d942.json`.
