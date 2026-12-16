@@ -36,7 +36,7 @@ from finance_ai.config import Settings
 from finance_ai.evaluation import evaluate_directional_prediction
 from finance_ai.providers.official import (
     BeaAdapter, BlsAdapter, FederalReserveAdapter, SecAdapter, TreasuryAdapter, WhiteHouseAdapter,
-    official_sources,
+    NasaContractsAdapter, official_sources,
 )
 from finance_ai.providers.sec_fundamentals import SecCompanyFactsAdapter
 from finance_ai.providers.news import GdeltNewsAdapter, news_sources
@@ -290,13 +290,13 @@ class ObserverTests(unittest.TestCase):
         candidates = self.db.automation_candidates(now, ("monetary_policy",), 0)
         self.assertNotIn(thesis["thesis_id"], {row["thesis_id"] for row in candidates})
 
-    def test_six_official_sources_are_first_class_adapters(self):
+    def test_seven_official_sources_are_first_class_adapters(self):
         sources = official_sources("FinanceAI test@example.com")
         self.assertEqual(
             [type(source) for source in sources],
-            [FederalReserveAdapter, SecAdapter, BlsAdapter, BeaAdapter, TreasuryAdapter, WhiteHouseAdapter],
+            [FederalReserveAdapter, SecAdapter, BlsAdapter, BeaAdapter, TreasuryAdapter, WhiteHouseAdapter, NasaContractsAdapter],
         )
-        self.assertEqual(len({source.name for source in sources}), 6)
+        self.assertEqual(len({source.name for source in sources}), 7)
         self.assertTrue(all(source.polling_seconds >= 30 for source in sources))
 
     def test_gdelt_sources_are_independent_and_preserve_original_attribution(self):
@@ -354,8 +354,13 @@ class ObserverTests(unittest.TestCase):
     def test_official_adapter_rejects_spoofed_external_domain(self):
         html = b'<a href="https://evil.example/news/press-releases/jy0001">Treasury announces sanctions action</a>'
         with patch("finance_ai.providers.official.fetch_bytes", return_value=html):
+            with self.assertRaisesRegex(ValueError, "No Treasury release IDs"):
+                TreasuryAdapter("FinanceAI test@example.com").fetch()
+        mixed = html + b'<a href="/news/press-releases/sb123">Treasury publishes new guidance</a>'
+        with patch("finance_ai.providers.official.fetch_bytes", return_value=mixed):
             records = TreasuryAdapter("FinanceAI test@example.com").fetch()
-        self.assertEqual(records, [])
+        self.assertEqual([r.canonical_url for r in records],
+                         ["https://home.treasury.gov/news/press-releases/sb123"])
 
     def test_scheduled_release_is_matched_before_event_ingestion(self):
         now = datetime.now(UTC)

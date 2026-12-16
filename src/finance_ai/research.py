@@ -107,6 +107,8 @@ class ConservativeEventClassifier:
         signal_type = signal_type_for(decision_category, "direct" if explicit_company else None,
                                       explicit_company).value
         rejections: list[str] = []
+        if event.provider == 'NASA contracts' or event.category == 'procurement_notice':
+            rejections.append('procurement observation only, recipient and materiality unverified')
         if event.published_at is None and event.provider_time is None:
             rejections.append("publication timestamp is unavailable; retrieval does not establish freshness")
         if (reference_time - now).total_seconds() > 5:

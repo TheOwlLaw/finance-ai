@@ -346,3 +346,8 @@ Open **What drives the 126-session choice?** in the cross-market panel. The dash
 At the December 15, 2026 close, DBC gained 18.85% in the earlier half and lost 14.35% in the later half. Compounding left it up 1.79%, the only positive return among eight candidates. Over the latest 21 sessions DBC fell 7.76%, USO fell 12.49%, DBA fell 2.22% and DBB fell 10.43%.
 
 The dashboard also appends 21 unchanged closes to each price history and recomputes the leader one session at a time. In that snapshot the first change was to IEF on session 17. That illustrates sensitivity to the starting price alone. It neither predicts the next winner nor changes the actual 21-session rebalance schedule.
+### NASA procurement observations
+
+The [NASA press release endpoint](https://www.nasa.gov/wp-json/wp/v2/press-release?search=contract&per_page=10) supplies the ten latest releases matching "contract". Every five minutes the observer checks for NASA award and selection headlines on official news-release URLs. It preserves the original publication time separately from the modification time, local observation time and source response hash. The initial retrieval found six matches. These include multi-vendor selections and may include non-contract awards. Narrow wording and the ten-item limit may miss other awards.
+
+The classifier rejects directional theses for this source. An issuer mention alone cannot establish the recipient, obligated dollars, incremental revenue or when markets first learned about the event. An older notice remains historical even when first retrieved today. No lead over issuer news has been established.

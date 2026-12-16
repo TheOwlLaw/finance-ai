@@ -4,11 +4,13 @@ from datetime import datetime
 from html.parser import HTMLParser
 from dataclasses import replace
 import hashlib
+import html
+import json
 import re
 import urllib.parse
 from zoneinfo import ZoneInfo
 
-from ..models import ScheduledRelease
+from ..models import ScheduledRelease, SourceRecord
 from ..timeutils import parse_timestamp, utc_now
 from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time, article_body_text
 
@@ -286,6 +288,38 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
         return result
 
 
+class NasaContractsAdapter(OfficialAdapter):
+    name = 'NASA contracts'
+    source_url = ('https://www.nasa.gov/wp-json/wp/v2/press-release?search=contract'
+                  '&per_page=10&_fields=id,date_gmt,modified_gmt,link,title,content')
+    polling_seconds = 300
+
+    def fetch(self):
+        payload = fetch_bytes(self.source_url, self.user_agent, timeout=5, attempts=1, accept='application/json')
+        observed = utc_now()
+        records = []
+        for row in json.loads(payload):
+            url = row['link']
+            if not url.startswith('https://www.nasa.gov/news-release/'):
+                continue
+            title = html.unescape(row['title']['rendered'])
+            if not re.match(r'^NASA (?:Awards|Selects|Announces\b.*\bAwards)\b', title, re.I):
+                continue
+            published = parse_timestamp(row['date_gmt']+'Z')
+            modified = parse_timestamp(row['modified_gmt']+'Z')
+            if not published or not modified or modified < published or published > observed:
+                continue
+            body = ' '.join(html.unescape(re.sub(r'<[^>]*>', ' ', row['content']['rendered'])).split())
+            records.append(SourceRecord(
+                self.name, str(row['id']), url, title, body[:6000], published, modified, observed,
+                json.dumps(row, sort_keys=True).encode(), category='procurement_notice',
+                source_metadata={**self.metadata, 'research_only':True, 'recipient_verified':False,
+                                 'article_text_truncated':len(body)>6000, 'publication_time_basis':'date_gmt',
+                                 'response_sha256':hashlib.sha256(payload).hexdigest()}))
+        return records
+
+
 def official_sources(user_agent: str):
     return [FederalReserveAdapter(user_agent), SecAdapter(user_agent), BlsAdapter(user_agent),
-            BeaAdapter(user_agent), TreasuryAdapter(user_agent), WhiteHouseAdapter(user_agent)]
+            BeaAdapter(user_agent), TreasuryAdapter(user_agent), WhiteHouseAdapter(user_agent),
+            NasaContractsAdapter(user_agent)]
