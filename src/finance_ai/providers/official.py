@@ -198,6 +198,8 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
         records = [record for record in super().fetch()
                 if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks|releases)/\d{4}/\d{2}/[^/]+/?$",
                              record.canonical_url, re.I)]
+        # URL month is scheduling priority only, never a publication timestamp.
+        records.sort(key=lambda record: re.search(r'/\d{4}/\d{2}/', record.canonical_url).group(), reverse=True)
         budget = 2
         result = []
         for record in records:

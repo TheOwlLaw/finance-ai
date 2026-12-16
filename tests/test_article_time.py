@@ -20,6 +20,9 @@ class ArticleTimeTests(unittest.TestCase):
         now=datetime.now(timezone.utc)
         rows=[SourceRecord('White House',str(i),f'https://www.whitehouse.gov/remarks/2026/12/example-{i}/',
               'Synthetic official statement','Statement',None,None,now,b'listing') for i in range(3)]
+        from dataclasses import replace
+        rows[2]=replace(rows[2],canonical_url=rows[2].canonical_url.replace('/2026/12/','/2025/01/'))
+        rows=[rows[2],rows[0],rows[1]]
         payload=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00">'
         adapter=WhiteHouseAdapter('test')
         with patch('finance_ai.providers.official.HtmlOfficialAdapter.fetch',return_value=rows), patch(
@@ -27,6 +30,7 @@ class ArticleTimeTests(unittest.TestCase):
             first=adapter.fetch()
             self.assertEqual(fetch.call_count,2)
             self.assertIsNone(first[2].published_at)
+            self.assertIn('/2025/01/',first[2].canonical_url)
             second=adapter.fetch()
             self.assertEqual(fetch.call_count,3)
             self.assertTrue(all(r.published_at is not None for r in second))
