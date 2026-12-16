@@ -68,6 +68,41 @@ class TrialMonitorTests(unittest.TestCase):
         self.trial.run_once(NOW)
         self.assertEqual(self.trial.report()['comparison_status'], 'measured')
 
+    def test_same_timestamp_pretrade_mark_is_excluded_and_later_return_rebased(self):
+        self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        def quote(symbol):
+            price = 102 if symbol == 'DBC' else 100
+            return price-.01, price+.01, self.broker.now
+        with patch.object(self.trial.market, 'latest_quote', side_effect=quote):
+            self.trial.run_once(NOW)
+        snapshot = read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(len(snapshot['marks']),2)
+        self.assertEqual(len(snapshot['comparison_marks']),1)
+        first = snapshot['comparison_marks'][0]
+        entry = snapshot['report']['entry_comparison']
+        self.assertAlmostEqual(entry['initial_gap'],.01998)
+        self.assertIsNone(entry['subsequent_excess'])
+        self.broker.now = NOW+timedelta(seconds=60)
+        self.trial.run_once(self.broker.now)
+        report = self.trial.report()
+        self.assertAlmostEqual(report['excess_return'],0)
+        self.assertAlmostEqual(report['entry_comparison']['subsequent_excess'],
+                               first['control_equity']/first['strategy_equity']-1)
+
+    def test_delayed_control_fill_uses_later_shared_valuation(self):
+        self.trial.arm(NOW)
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.trial.run_once(NOW)
+        self.broker.now = NOW+timedelta(seconds=90)
+        self.trial.run_once(self.broker.now)
+        self.trial.run_once(self.broker.now)
+        report = self.trial.report()
+        self.assertEqual(report['first_fill_skew_seconds'],90)
+        self.assertIsNone(report['entry_comparison']['subsequent_excess'])
+        self.assertEqual(self.broker.submit_calls,2)
+
     def test_completed_cash_decision_has_measurable_spy_control(self):
         with patch('finance_ai.paper_trial.choose_target', return_value=None):
             self.trial.arm(NOW)
@@ -77,6 +112,8 @@ class TrialMonitorTests(unittest.TestCase):
         self.assertEqual(report['comparison_status'], 'measured')
         self.assertEqual(report['returns_after_modeled_costs']['strategy'], 0)
         self.assertGreater(report['excess_return'], 0)
+        self.assertIsNone(report['first_fill_skew_seconds'])
+        self.assertAlmostEqual(report['entry_comparison']['initial_gap'],report['excess_return'])
 
     def test_missing_and_tampered_trial_do_not_fabricate_results(self):
         self.assertEqual(read_trial_snapshot(self.db,'missing')['report'],{'status':'not_armed'})

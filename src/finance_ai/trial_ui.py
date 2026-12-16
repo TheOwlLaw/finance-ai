@@ -119,6 +119,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.line_chart(frame,x='Time',y=['Momentum','SPY control'],y_label='Virtual equity ($)',height=280)
         else:
             st.info('The comparison chart starts with the first valued paper positions. Each allocation begins with $100.')
+        if measured and report.get('entry_comparison'):
+            entry = report['entry_comparison']
+            gap = report['first_fill_skew_seconds']
+            later = entry['subsequent_excess']
+            with st.expander('How much of the gap was present at entry?'):
+                st.caption('First shared valuation at '+local_time(entry['observed_at']))
+                with st.container(horizontal=True):
+                    st.metric('Time between entry fills', f'{gap:.1f} s' if gap is not None else 'Cash target')
+                    st.metric('Gap at first valuation', f"{entry['initial_gap']*100:+.2f} pp")
+                    st.metric('Difference since first valuation', f'{later*100:+.2f} pp' if later is not None else 'Awaiting next valuation')
+                st.caption('The initial gap includes modeled costs and price changes before the first shared valuation. Later returns use each first valuation as the starting value. The two gaps do not add directly.')
         st.caption('Exploratory forward test. The earlier historical robustness checks were not met, and market outperformance remains unproven.')
 
     if measured:

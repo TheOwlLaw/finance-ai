@@ -389,3 +389,9 @@ The current paper candidate motivated a retrospective IEX quote check. Run `pyth
 | 15 | 600 | 595 |
 
 Of 2,961 initially valid pairs with room for another check, 13 failed five seconds later. All individual failures were excessive spreads. Keep checking both legs at execution. The second check is a sensitivity scenario. The replay uses exchange timestamps, omits network delay and cannot establish fill availability, actual execution prices or future pass rates. Consecutive observations overlap. The two funds were selected after the sample period, so this is an execution diagnostic only.
+
+### Separating entry effects from later performance
+
+The paper dashboard retains the original comparison from equal starting budgets. After the first completed decision, it verifies the stored holdings before accepting a shared valuation. This excludes a pretrade cash mark even if its timestamp matches a fill. For an intentional cash decision only the SPY control requires a purchase.
+
+The entry panel reports the interval between the recorded entry fill times and the difference at the first shared valuation. That initial gap can include costs, execution prices and subsequent moves before the mark. It cannot isolate slippage. Once a later valuation exists, the panel also compares each leg's return starting from its own first shared value. The denominators differ, so these two differences are not additive. Neither measure includes distributions.

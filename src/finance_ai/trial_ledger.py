@@ -38,7 +38,7 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         if digest(plan)!=state['plan_hash'] or (expected_plan_hash and state['plan_hash']!=expected_plan_hash):
             raise ValueError('armed trial plan changed; a new trial identity is required')
         orders=[dict(r) for r in c.execute('SELECT * FROM paper_trial_orders WHERE trial_id=? ORDER BY created_at,client_order_id',(trial_id,))]
-        marks=[dict(r) for r in c.execute('SELECT observed_at,execution_session,strategy_equity,control_equity FROM paper_trial_marks WHERE trial_id=? ORDER BY observed_at,id',(trial_id,))]
+        marks=[dict(r) for r in c.execute('SELECT observed_at,execution_session,strategy_equity,control_equity,id FROM paper_trial_marks WHERE trial_id=? ORDER BY observed_at,id',(trial_id,))]
         signal=c.execute('SELECT signal_session,target,manifest_hash FROM paper_trial_signals WHERE trial_id=? AND plan_hash=? ORDER BY signal_session DESC LIMIT 1',(trial_id,state['plan_hash'])).fetchone()
         decision=c.execute('SELECT execution_session,signal_session,target,status FROM paper_trial_decisions WHERE trial_id=? ORDER BY execution_session DESC LIMIT 1',(trial_id,)).fetchone()
         first_completed=c.execute(
@@ -46,12 +46,25 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
                WHERE trial_id=? AND status='completed' ORDER BY execution_session LIMIT 1""",
             (trial_id,),
         ).fetchone()
+        # A mark taken immediately before submission can share a rounded fill timestamp.
+        # Verify the actual books before using any mark as the first common baseline.
+        baseline_id = None
+        if first_completed:
+            for mark in c.execute("""SELECT id,payload_json FROM paper_trial_marks
+                    WHERE trial_id=? AND execution_session>=? ORDER BY observed_at,id""",
+                    (trial_id, first_completed['execution_session'])):
+                books = json.loads(mark['payload_json'])['books']
+                positions = books['strategy']['positions']
+                target = first_completed['target']
+                matches = positions.get(target,0)>0 if target else not positions
+                if matches and books['control']['positions'].get(plan['benchmark'],0)>0:
+                    baseline_id = mark['id']
+                    break
         control=c.execute('SELECT frozen,reason,updated_at FROM execution_control WHERE id=1').fetchone()
     budget=plan['initial_cash_each_leg']
     latest=marks[-1] if marks else None
     fills = [(order, parse_timestamp(order['filled_at'])) for order in orders if order['filled_qty'] > 0]
-    starts = {leg: [stamp for order, stamp in fills if stamp and order['leg'] == leg and order['side'] == 'buy']
-              for leg in ('strategy', 'control')}
+    skew = None
     comparison_marks = []
     comparison_status = 'awaiting_matched_entry' if fills else 'awaiting_fills'
     if first_completed:
@@ -64,9 +77,12 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
             for leg in required_legs
         ]
         if all(leg_starts):
+            if len(leg_starts) == 2:
+                skew = abs((leg_starts[0]-leg_starts[1]).total_seconds())
             comparison_start = max(*leg_starts, parse_timestamp(first_completed['created_at']))
             comparison_marks = [
-                mark for mark in marks if mark['execution_session'] >= first_completed['execution_session']
+                mark for mark in marks if baseline_id is not None and mark['id'] >= baseline_id
+                and mark['execution_session'] >= first_completed['execution_session']
                 and parse_timestamp(mark['observed_at']) >= comparison_start
             ]
             valued = latest is not None and all(
@@ -81,14 +97,26 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         for mark in comparison_marks:
             value=mark[leg+'_equity']; peak=max(peak,value); worst=min(worst,value/peak-1)
         drawdowns[leg]=worst if measured else None
-    skew=abs((min(starts['strategy'])-min(starts['control'])).total_seconds()) if all(starts.values()) else None
+    entry = None
+    if measured:
+        first = comparison_marks[0]
+        subsequent = None
+        if (parse_timestamp(latest['observed_at']) > parse_timestamp(first['observed_at'])
+                and min(first['strategy_equity'],first['control_equity']) > 0):
+            subsequent = (latest['strategy_equity']/first['strategy_equity']
+                          - latest['control_equity']/first['control_equity'])
+        entry = dict(observed_at=first['observed_at'],
+                     initial_gap=(first['strategy_equity']-first['control_equity'])/budget,
+                     subsequent_excess=subsequent)
+    for mark in marks:
+        mark.pop('id')
     report={'trial_id':trial_id,'status':state['status'],'armed_at':state['armed_at'],'first_session':state['first_session'],
             'last_rebalance_session':state['last_rebalance_session'],'stop_reason':state['stop_reason'],
             'plan_hash':state['plan_hash'],'books':calculate_books(plan,orders),'orders':len(orders),
             'latest_mark_at':latest['observed_at'] if latest else None,'returns_after_modeled_costs':returns,
             'excess_return':returns['strategy']-returns['control'] if measured else None,
             'comparison_status':comparison_status,
-            'first_fill_skew_seconds':skew,'economic_total_return_verified':False,
+            'first_fill_skew_seconds':skew,'entry_comparison':entry,'economic_total_return_verified':False,
             'return_definition':'Paper price returns from broker fills and quote marks after modeled costs; dividends are not simulated or allocated.',
             'intraday_sampled_drawdown':drawdowns,'conclusion':'Prospective exploratory data only; no claim of an established edge.'}
     return {'report':report,'plan':plan,'orders':orders,'marks':marks,'comparison_marks':comparison_marks,

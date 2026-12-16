@@ -181,6 +181,8 @@ class TrialUiTests(unittest.TestCase):
         values={metric.label:metric.value for metric in app.metric}
         self.assertEqual(values['Momentum value'],'$99.90')
         self.assertEqual(values['Return difference'],'+0.00 pp')
+        self.assertEqual(values['Time between entry fills'],'0.0 s')
+        self.assertEqual(values['Difference since first valuation'],'Awaiting next valuation')
         self.assertGreaterEqual(len(app.dataframe),2)
         self.assertTrue(app.get('vega_lite_chart'))
         self.calls.assert_not_called()
