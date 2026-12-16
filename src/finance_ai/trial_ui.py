@@ -12,6 +12,7 @@ import streamlit as st
 
 import sqlite3
 from .storage import Database
+from .momentum_context import load_context
 from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
 from .timeutils import parse_timestamp,utc_now
@@ -144,6 +145,27 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.metric('Risk-adjusted trend', shadow['target'] or 'Cash')
                 st.metric('126-session leader', shadow['original'] or 'Cash')
                 st.metric('Sectors above 50-day average', f"{shadow['above50']} / 9")
+            if shadow.get('sha'):
+                with st.expander('What drives the 126-session choice?'):
+                    try:
+                        context = load_context(root, shadow['day'], shadow['sha'])
+                        if context['original'] != shadow['original']:
+                            raise ValueError('Worker and archive disagree')
+                    except (ValueError, KeyError, TypeError, OSError, AttributeError):
+                        st.warning('Could not verify the saved momentum inputs. Breakdown withheld.')
+                    else:
+                        st.caption(f"{context['positive']} of {context['universe']} eligible funds had positive 126-session returns. USO, DBA and DBB provide commodity context only.")
+                        st.dataframe([{'Fund':symbol, 'First 63':f"{r['earlier']:+.2%}",
+                                       'Last 63':f"{r['recent']:+.2%}", 'Full 126':f"{r['full']:+.2%}",
+                                       'Last 21':f"{r['month']:+.2%}"} for symbol,r in context['rows'].items()],
+                                     hide_index=True)
+                        st.caption('The two 63-session returns compound to the full return. The latest 21 sessions are included in the second half.')
+                        change = context['first_change']
+                        if change:
+                            st.write(f"With unchanged closes, the first ranking change occurs after {change} sessions. The leader then becomes {context['flat'][change-1] or 'cash'}.")
+                        else:
+                            st.write('With unchanged closes, the choice stays the same for 21 sessions.')
+                        st.caption('This scenario isolates older prices leaving the window. It does not forecast prices or change the rebalance schedule.')
             options = shadow.get('options', {})
             if options.get('results'):
                 st.caption(f"Indicative options · {options['expiration']} expiry · Put minus call implied volatility near 25 delta. Research only.")

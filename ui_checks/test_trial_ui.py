@@ -102,6 +102,18 @@ class TrialUiTests(unittest.TestCase):
             values = {m.label:m.value for m in app.metric}
             frame = next(t.value for t in app.dataframe if 'Put IV' in t.value.columns)
             self.assertEqual(list(frame['Difference']),['+1.00 pp','insufficient quotes'])
+            shadow['sha'] = 'test'
+            context = dict(original='DBC', positive=1, universe=8, first_change=2, flat=['DBC','IEF'],
+                           rows={'DBC':dict(earlier=.2,recent=-.1,month=-.05,full=.08)})
+            with patch('finance_ai.trial_ui.load_context',return_value=context):
+                app.run()
+                frame = next(t.value for t in app.dataframe if 'Full 126' in t.value.columns)
+                self.assertEqual(frame.iloc[0]['Last 63'],'-10.00%')
+                self.assertTrue(any('after 2 sessions' in m.value for m in app.markdown))
+            with patch('finance_ai.trial_ui.load_context',side_effect=ValueError):
+                app.run()
+                self.assertTrue(any('Breakdown withheld' in m.value for m in app.warning))
+            del shadow['sha']
             audit = dict(nonoverlapping=dict(count=0), pending=1, missing=0, invalid=[],
                          status='insufficient_evidence')
             with patch('finance_ai.trial_ui.evaluate_skew', return_value=audit):

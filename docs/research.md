@@ -338,3 +338,11 @@ The strategy beat SPY on 20 full-period starts but beat the 50/50 mix on only ei
 In the recent period the rule lost to SPY on every start even before costs, with a median gross gap of −14.69 points. Median maximum drawdown was 21.81% versus 18.75% for SPY. These exploratory windows reuse market history. The rule stays outside paper execution.
 
 Run `python -m finance_ai.relative_leadership` with the breadth-credit cache. The [63 runs](relative-leadership.csv) use fractions for weights, returns and drawdowns. The local report identifier is `leadership-9cb2cab35e51857f`.
+
+### Why a falling fund can still lead
+
+Open **What drives the 126-session choice?** in the cross-market panel. The dashboard checks the archived forecast against the worker hash, reconstructs the momentum choice and splits each return into consecutive 63-session periods. The latest 21 sessions overlap the second period. USO, DBA and DBB are context funds and cannot win the ranking.
+
+At the December 15, 2026 close, DBC gained 18.85% in the earlier half and lost 14.35% in the later half. Compounding left it up 1.79%, the only positive return among eight candidates. Over the latest 21 sessions DBC fell 7.76%, USO fell 12.49%, DBA fell 2.22% and DBB fell 10.43%.
+
+The dashboard also appends 21 unchanged closes to each price history and recomputes the leader one session at a time. In that snapshot the first change was to IEF on session 17. That illustrates sensitivity to the starting price alone. It neither predicts the next winner nor changes the actual 21-session rebalance schedule.
