@@ -1,0 +1,59 @@
+import importlib.util
+import json
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+
+SPEC = importlib.util.spec_from_file_location('forward_snapshot', Path(__file__).resolve().parents[1] / 'deploy/private/forward_snapshot.py')
+snap = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(snap)
+
+
+class ForwardSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = root = Path(temp.name)
+        self.dest = root / 'copy'
+        for folder in ('data', snap.MARKET, snap.OPTIONS):
+            (root / folder).mkdir(parents=True)
+        db = sqlite3.connect(root / snap.NEWS)
+        db.executescript("""
+            CREATE TABLE stories(article,version);
+            CREATE TABLE headline_calls(article,version);
+            INSERT INTO stories VALUES ('a','1');
+            INSERT INTO headline_calls VALUES ('a','1');
+        """)
+        db.close()
+        day = '2026-12-15'
+        payload = dict(result=dict(day=day))
+        sha = snap.digest(payload)
+        (root / snap.MARKET / (day+'.json')).write_text(json.dumps(dict(payload=payload,sha=sha)))
+        (root / snap.MARKET / (day+'.score.json')).write_text(json.dumps(dict(sha=sha,result=dict(status='measured'))))
+        data = dict(forecast=sha)
+        self.options = root / snap.OPTIONS / (day+'.json')
+        self.options.write_text(json.dumps(dict(data=data,sha=snap.digest(data))))
+
+    def test_restore_and_detect_loss(self):
+        report = snap.prepare(self.root, self.dest)
+        self.assertEqual(snap.verify(self.dest), report)
+        self.assertEqual(report['scores'], 1)
+        with self.assertRaises(FileExistsError):
+            snap.prepare(self.root, self.dest)
+        (self.dest / self.options.relative_to(self.root)).unlink()
+        with self.assertRaisesRegex(ValueError, 'manifest'):
+            snap.verify(self.dest)
+
+    def test_reject_wrong_forecast(self):
+        data = dict(forecast='different')
+        self.options.write_text(json.dumps(dict(data=data,sha=snap.digest(data))))
+        with self.assertRaisesRegex(ValueError, 'Unmatched option'):
+            snap.prepare(self.root, self.dest)
+
+    def test_reject_orphan_call(self):
+        db = sqlite3.connect(self.root / snap.NEWS)
+        db.executescript("UPDATE stories SET version='2';")
+        db.close()
+        with self.assertRaisesRegex(ValueError, 'story version'):
+            snap.prepare(self.root, self.dest)

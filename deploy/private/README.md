@@ -47,3 +47,16 @@ Linux CI validates the unit and starts the dashboard as the service user on a di
 Stop and disable the cloud worker before any local restart. Reconcile broker orders and export a consistent cloud ledger/evidence snapshot back to the local host. Verify hashes and paths on a copy, then restore the same trial state. Never roll back to a stale ledger when orders may have been submitted. Keep both hosts unarmed if identity or reconciliation is uncertain.
 
 Approval requested only after the remaining validation/migration gates are resolved. This package prepares review; it does not deploy or arm trading.
+
+### Forward research rehearsal
+
+From the repository root, choose a fresh private directory for each rehearsal.
+
+```sh
+python deploy/private/forward_snapshot.py . --review-copy backups/forward-review
+python deploy/private/forward_snapshot.py backups/forward-review
+```
+
+The first command backs up the tagged news database through SQLite and copies dated cross-market forecasts, scores and indicative options. It checks database integrity, references to news versions, forecast hashes and links between observations. The second command compares the restored files with the resulting manifest. Keep a separate trusted copy of that manifest and compare it before verification on a destination host. Verify in staging before starting any writer.
+
+This supplements the ledger and corporate archive checks. It excludes other research directories, credentials and runtime state. A rehearsal with active writers can capture different instants across stores. Repeat with all writers stopped at the approved handoff, retain the original backup and transfer each dataset only once.
