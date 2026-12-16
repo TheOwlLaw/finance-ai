@@ -43,8 +43,11 @@ def select_events(documents, prices, sessions, plan):
             counts['below_threshold'] += 1
             continue
         counts['selected'] += 1
+        provenance = {key: row[key] for key in ('content_hash', 'metadata_hash') if key in row}
+        if not provenance:
+            raise ValueError('Missing earnings filing provenance')
         selected.append({'accession': row['accession'], 'symbol': symbol, 'filed_on': filed,
-                         'period': filed[:4], 'content_hash': row['content_hash'],
+                         'period': filed[:4], **provenance,
                          'reaction_start': start, 'reaction_end': end, 'reaction_excess': response,
                          'entry_session': sessions[entry], 'primary_exit_session': sessions[exit]})
     return selected, dict(counts)
@@ -72,6 +75,22 @@ def run(plan, directory, portfolio_plan=None):
     if set(benchmark) != set(sessions):
         raise ValueError('SPY price dates differ from the independent calendar')
     documents = read_filing_research(directory / 'corpus.sqlite3', limit=None)['documents']
+    result = evaluate_events(documents, prices, sessions, plan)
+    result.update(calendar_hash=calendar['rows_hash'], price_hashes=hashes)
+    if portfolio_plan is not None:
+        simulation_plan = {**plan, 'portfolio': portfolio_plan,
+                           'market_data_end_exclusive': calendar['end_exclusive']}
+        result['portfolio_diagnostic'] = {
+            'plan_hash': digest(portfolio_plan),
+            'scenarios': {str(cost): simulate_guidance_tilt(
+                result['signals'], prices, sessions, simulation_plan, cost, entry_reason='earnings_reaction',
+            ) for cost in plan['cost_bps_each_side']},
+        }
+    return result
+
+
+def evaluate_events(documents, prices, sessions, plan):
+    benchmark = prices[plan['benchmark']]
     selected, counts = select_events(documents, prices, sessions, plan)
     scenarios, failures = {}, []
     eligible = counts.get('eligible_issuer_days', 0)
@@ -89,19 +108,9 @@ def run(plan, directory, portfolio_plan=None):
                     or summary['missing_price_penalized_mean_excess'] <= 0):
                 failures.append(f'{year} at {cost} bps failed the sample, coverage or return criteria')
         scenarios[str(cost)] = {'annual': annual, 'outcomes': outcomes}
-    result = {'plan_hash': plan_hash, 'calendar_hash': calendar['rows_hash'], 'price_hashes': hashes,
-              'signals': selected, 'counts': counts, 'scenarios': scenarios, 'rejection_reasons': failures,
-              'decision': 'rejected' if failures else 'retrospective_screen_only_prospective_confirmation_required'}
-    if portfolio_plan is not None:
-        simulation_plan = {**plan, 'portfolio': portfolio_plan,
-                           'market_data_end_exclusive': calendar['end_exclusive']}
-        result['portfolio_diagnostic'] = {
-            'plan_hash': digest(portfolio_plan),
-            'scenarios': {str(cost): simulate_guidance_tilt(
-                selected, prices, sessions, simulation_plan, cost, entry_reason='earnings_reaction',
-            ) for cost in plan['cost_bps_each_side']},
-        }
-    return result
+    return {'plan_hash': digest(plan), 'signals': selected, 'counts': counts, 'scenarios': scenarios,
+            'rejection_reasons': failures,
+            'decision': 'rejected' if failures else 'retrospective_screen_only_prospective_confirmation_required'}
 
 
 def main():
