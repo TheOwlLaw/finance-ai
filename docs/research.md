@@ -110,3 +110,20 @@ Run `python -m finance_ai.source_quality` to audit first captures from the last 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
 
 Before testing another signal family, declare availability times, the universe, costs, execution timing, evaluation periods, coverage rules, and decision criteria. Preserve failures. Once historical results have informed selection, describe subsequent observations as prospective exploratory evidence rather than an untouched historical holdout.
+
+## Monthly sector rotation
+
+Rejected. The [rule](../config/sector_rotation_v1.json) was recorded before scoring rotation on the previously studied breadth panel. Only 2020 through 2022 beat both controls at both costs. The latest period trailed even the equal allocation by over 41 percentage points at 10 bp per side.
+
+| Period | Cost per side | Rotation | Equal sectors | Gross SPY | Rotation drawdown | SPY drawdown |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2017-19 | 10 bp | 31.06% | 41.63% | 50.71% | 15.33% | 19.33% |
+| 2017-19 | 30 bp | 25.84% | 40.85% | 50.71% | 15.58% | 19.33% |
+| 2020-22 | 10 bp | 48.40% | 34.33% | 23.99% | 33.22% | 33.79% |
+| 2020-22 | 30 bp | 41.32% | 33.50% | 23.99% | 33.31% | 33.79% |
+| 2023-Oct 2026 | 10 bp | 33.28% | 74.80% | 106.14% | 18.35% | 18.75% |
+| 2023-Oct 2026 | 30 bp | 26.37% | 73.66% | 106.14% | 18.93% | 18.75% |
+
+Returns are cumulative with fresh capital in each period. At each monthly open the strategy buys the three strongest sectors over 126 sessions through the previous close. The equal allocation resets all nine monthly. Both pay for actual changes in holdings and entry and exit. Drawdowns use daily closing equity. Adjusted historical bars approximate distributions. This is exploratory and reuses the same fixed sector universe.
+
+Run `python -m finance_ai.sector_rotation` from the project root with the original private breadth archive. The runner checks the calendar, prices and declaration against the pinned result before scoring. The local report `rotation-ae8cb25d68605df3.json` includes every monthly selection.
