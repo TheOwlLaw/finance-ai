@@ -395,3 +395,19 @@ Of 2,961 initially valid pairs with room for another check, 13 failed five secon
 The paper dashboard retains the original comparison from equal starting budgets. After the first completed decision, it verifies the stored holdings before accepting a shared valuation. This excludes a pretrade cash mark even if its timestamp matches a fill. For an intentional cash decision only the SPY control requires a purchase.
 
 The entry panel reports the interval between the recorded entry fill times and the difference at the first shared valuation. That initial gap can include costs, execution prices and subsequent moves before the mark. It cannot isolate slippage. Once a later valuation exists, the panel also compares each leg's return starting from its own first shared value. The denominators differ, so these two differences are not additive. Neither measure includes distributions.
+
+### Does a fading leader warrant skipping entry?
+
+The [predeclared diagnostic](../config/fading_leader_v1.json) looked for a positive 126-session winner with losses over both 63 and 21 sessions. The December 15, 2026 snapshot met that definition. This question was chosen after observing the current setup. The model and existing trial remain unchanged.
+
+In adjusted SIP data from January 2016 through December 15, 2026, the broader pattern occurred on 139 closes. Of these, 127 had complete outcomes and 17 remained after removing overlapping holding sessions. The median net return was +1.78% and the median difference from SPY was +1.20 percentage points. Neither this sample nor the narrower groups reached the 20-window minimum.
+
+DBC was the sole positive fund and met both decline conditions on 35 dates. Six lacked complete outcomes. The 29 remaining dates yielded just three distinct windows, all during the same 2022 market episode.
+
+| Signal close | Next open through 21st close | DBC | SPY |
+| --- | --- | ---: | ---: |
+| July 5, 2022 | July 6 to Aug 3 | +1.14% | +8.25% |
+| Aug 5, 2022 | Aug 8 to Sep 6 | +1.28% | −6.09% |
+| Sep 13, 2022 | Sep 14 to Oct 12 | −1.67% | −9.42% |
+
+Each side pays 10 basis points per fill. Cash earns zero. Nonoverlap is enforced separately within each group. Results cannot establish a reliable reason to skip or favor DBC. Run `python -m finance_ai.fading_leader` to reproduce the study with Alpaca data access. The local report identifier is `dc343e16a460fa39`.
