@@ -315,15 +315,25 @@ class ObserverTests(unittest.TestCase):
         self.assertEqual(records[0].authority.value, "secondary_news")
 
     def test_continuous_runtime_reconciles_when_automation_is_disabled(self):
+        steps = []
         class Observer:
             database = self.db
             def run_once(inner, force=False): return {"created": 0}
-            def enrich_existing(inner): return {"events": 0}
+            def enrich_existing(inner, *, limit):
+                steps.append(("historical_enrichment", limit))
+                raise TimeoutError("historical enrichment unavailable")
         class Executor:
             def reconcile(inner): return {"status": "ok"}
+        class PaperTrial:
+            def run_once(inner):
+                steps.append("trial")
+                return {"status": "waiting_market_open"}
         with patch("finance_ai.runtime.supervise", return_value={"status": "ok"}):
-            result = ContinuousRuntime(Observer(), Executor()).run_once()
+            result = ContinuousRuntime(Observer(), Executor(), paper_trial=PaperTrial()).run_once()
         self.assertEqual(result["paper"]["status"], "ok")
+        self.assertEqual(result["prospective_trial"]["status"], "waiting_market_open")
+        self.assertEqual(steps, ["trial", ("historical_enrichment", 100)])
+        self.assertEqual(result["intelligence"], {"status": "error", "error": "TimeoutError"})
 
     def test_bls_calendar_creates_timezone_aware_scheduled_release(self):
         calendar = b"""BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:cpi-2026-09\r\nDTSTART;TZID=America/New_York:20260911T083000\r\nSUMMARY:Consumer Price Index\r\nURL:https://www.bls.gov/cpi/\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"""

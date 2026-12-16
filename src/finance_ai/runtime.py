@@ -8,6 +8,9 @@ from .operations import supervise
 from .timeutils import utc_now
 
 
+HISTORICAL_ENRICHMENT_BATCH = 100
+
+
 def report_stage(stage: str) -> None:
     """Diagnostics contain no account payloads; stdout remains completed cycles only."""
     print(json.dumps({'runtime_stage': stage, 'observed_at': utc_now().isoformat()}), file=sys.stderr, flush=True)
@@ -27,8 +30,6 @@ class ContinuousRuntime:
     def run_once(self) -> dict:
         report_stage('ingestion')
         result = {"observer": self.observer.run_once(force=False)}
-        report_stage('company_enrichment')
-        result["intelligence"] = self.observer.enrich_existing()
         report_stage('decision_analytics')
         result["analytics"] = self.observer.database.refresh_decision_analytics(utc_now())
         report_stage('shadow_outcomes')
@@ -84,6 +85,16 @@ class ContinuousRuntime:
                 result['forecast_evaluation'] = {'status': 'error', 'error': type(exc).__name__}
                 self.observer.database.record_operational_alert(
                     'warning', 'forecast_evaluation', f'{type(exc).__name__}: {exc}', utc_now())
+        # Fresh events are enriched during ingestion. Historical upgrades can wait
+        # until the time-sensitive execution and measurement work has finished.
+        report_stage('company_enrichment')
+        try:
+            result["intelligence"] = self.observer.enrich_existing(limit=HISTORICAL_ENRICHMENT_BATCH)
+        except Exception as exc:
+            result["intelligence"] = {"status": "error", "error": type(exc).__name__}
+            self.observer.database.record_operational_alert(
+                'warning', 'company_enrichment', f'{type(exc).__name__}: {exc}', utc_now(),
+            )
         report_stage('cycle_complete')
         return result
 

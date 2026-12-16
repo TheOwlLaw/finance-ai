@@ -180,11 +180,11 @@ class ObserverService:
             written += self._classify(int(row["id"]), int(row["latest_version"]), event, float(row["impact_score"]))
         return {"events": len(events), "theses": written}
 
-    def enrich_existing(self) -> dict[str, int]:
+    def enrich_existing(self, *, limit: int = 1000) -> dict[str, int]:
         if not self.asset_intelligence:
             return {"events": 0, "stock_impacts": 0, "exposures": 0}
         self.database.seed_asset_intelligence(self.asset_intelligence, utc_now())
-        rows = self.database.events_missing_stock_intelligence(self.asset_intelligence.VERSION)
+        rows = self.database.events_missing_stock_intelligence(self.asset_intelligence.VERSION, limit=limit)
         impacts_written = exposures_written = 0
         for row in rows:
             event = Event(
