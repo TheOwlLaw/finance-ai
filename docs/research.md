@@ -161,3 +161,17 @@ Fifteen observations qualified. The average five-session excess return was **-0.
 All ten NVIDIA pairs qualified, leaving no within-company comparison against quarters below the cutoff. All five selected AMD events beat SPY at both costs. Excluding the largest AMD win left +2.68 points on average at 30 bp. That last check was added after seeing the results. Selecting AMD alone now would require new observations for validation. These small, reused samples do not support changing the paper strategy.
 
 Run `python -m finance_ai.revenue_surprise` with the private guidance archive. The local audit is `revenue-surprise-40dcac1b1421655c.json`.
+
+## AMD replication on earlier filings
+
+Rejected. The [2019 through 2023 study](../config/amd_revenue_earlier_v1.json) followed the five AMD wins in the later sample. It used the same threshold, second-open entry and five-session window. Of 22 original Item 2.02 filings, one seeded the forecast and one preliminary release on October 6, 2022 interrupted the sequence. The November 1 final release could therefore supply a new forecast but could not be scored against the earlier one. This left 19 of 20 required pairs. Older releases needed wording normalization to separate quarterly revenue from full-year totals. The pair list was saved before fetching prices.
+
+| Average excess over matched SPY | 10 bp per side | 30 bp per side |
+| --- | ---: | ---: |
+| Above forecast ceiling, 7 events | +3.23 pp | +2.82 pp |
+| Above ceiling excluding largest win, 6 events | -0.05 pp | -0.45 pp |
+| At or below ceiling, 12 events | +3.66 pp | +3.25 pp |
+
+Only four of seven signals beat SPY. The seven occurred consecutively from October 2020 through May 2022, so calendar effects could explain the difference between groups. The rule failed the coverage, control comparison and largest-win checks. AMD was selected after seeing later returns, making this an exploratory replication.
+
+Run `python -m finance_ai.amd_earlier` with SEC contact settings and Alpaca paper data credentials. The private archive under `research_runs/amd-revenue-earlier-v1` contains the frozen pairs and `result-6bced08de155b4d2.json`. Two local runs produced the same result identifier.
