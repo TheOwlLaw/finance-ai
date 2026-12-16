@@ -37,18 +37,42 @@ def named_action(plan, symbol, title):
     return True
 
 
+def rating_policy(plan):
+    return digest(['analyst-rating-v1', plan['issuers'], plan['names']])
+
+
+def rating_change(plan, symbol, title):
+    """Match the rated issuer, never the analyst's ticker."""
+    title = ' '.join(title.split())
+    if UNCERTAIN.search(title):
+        return None
+    names = '|'.join(re.escape(n) for n in plan['names'][symbol])
+    rating = r'(?:strong buy|buy|outperform|overweight|hold|neutral|equal[- ]weight|market perform|underperform|underweight|sell)'
+    match = re.fullmatch(
+        rf"([\w.&' -]{{2,60}}?) (Upgrades|Downgrades) (?:{names})(?: (?:Inc|Corp|Corporation|Co)[.]?)?"
+        rf" to {rating}(?: from {rating})?[.]?", title, re.I)
+    if not match or re.search(r'\b(?:plans|reportedly|considering|potential|after|as|sees|analysts expect|upgrades|downgrades)\b',match[1],re.I):
+        return None
+    return 'upgrade' if match[2].lower() == 'upgrades' else 'downgrade'
+
+
 def record(db, plan, row, version, observed):
     tags = row.get('symbols') or []
     if len(tags)!=1 or tags[0] not in plan['issuers']:
         return
     title = ' '.join(row['headline'].split())
     group = 'positive' if named_action(plan,tags[0],title) else 'comparison'
+    rating = rating_change(plan, tags[0], title)
     stamp = utc_now()
     if not observed <= stamp <= parse_timestamp(row['created_at'])+timedelta(minutes=15):
         return
-    db.execute('''INSERT OR IGNORE INTO headline_calls
-        (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
-        (digest(plan),str(row['id']),version,tags[0],observed.isoformat(),stamp.isoformat(),group))
+    calls = [(digest(plan), group)]
+    if rating:
+        calls.append((rating_policy(plan), rating))
+    for policy, cohort in calls:
+        db.execute('''INSERT OR IGNORE INTO headline_calls
+            (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
+            (policy,str(row['id']),version,tags[0],observed.isoformat(),stamp.isoformat(),cohort))
 
 
 def initialize(db):
@@ -87,34 +111,35 @@ def measure(row, market, now):
 
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
-    policy = digest(plan)
+    policies = (digest(plan), rating_policy(plan))
     result = collect(news,watchlist(root),database,plan)
     now = utc_now()
     with closing(sqlite3.connect(archive_path(database))) as db:
         db.row_factory = sqlite3.Row
-        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy=? AND session IS NULL',(policy,)).fetchone()[0]
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
             calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
             with db:
-                assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy=? AND session!='duplicate'
+                for policy in policies:
+                    assign(db,policy,calendar)
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?) AND session!='duplicate'
                             AND excess IS NULL AND julianday(closing)<=julianday(?)
-                            ORDER BY attempts,session,article LIMIT 1""",(policy,(now-timedelta(minutes=16)).isoformat())).fetchone()
+                            ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
         if row:
             try:
                 outcome = measure(row,market,now)
             except Exception:
                 with db:
                     db.execute('UPDATE headline_calls SET attempts=attempts+1 WHERE policy=? AND article=?',
-                               (policy,row['article']))
+                               (row['policy'],row['article']))
                 result['pricing'] = 'retry_pending'
                 outcome = None
             if outcome:
                 with db:
                     db.execute('UPDATE headline_calls SET excess=?,evidence=? WHERE policy=? AND article=? AND excess IS NULL',
-                               (*outcome,policy,row['article']))
+                               (*outcome,row['policy'],row['article']))
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
-            FROM headline_calls WHERE policy=? AND session!='duplicate' GROUP BY cohort""",(policy,))]
+            FROM headline_calls WHERE policy IN (?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result

@@ -181,7 +181,9 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         study = (cycle.get('tagged_news') or {}).get('study')
         if study:
             st.caption('One-session headline study · Excess versus SPY after modeled stock costs. Results are preliminary and share trading dates.')
-            st.dataframe([{'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
+            st.caption('Rating changes use the first qualifying rating per issuer and session. The same story can also enter the issuer study. Downgrades show long stock returns.')
+            st.dataframe([{'Study':'Ratings' if r['cohort'] in ('upgrade','downgrade') else 'Issuer news',
+                           'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
                            'Mean excess':f"{r['mean_excess']*100:+.2f} pp" if r['scored'] else 'Pending'}
                           for r in study],hide_index=True)
         if stories:

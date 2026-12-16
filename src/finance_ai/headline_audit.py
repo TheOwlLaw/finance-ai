@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from .config import Settings
-from .headline_study import named_action, POSITIVE, UNCERTAIN
+from .headline_study import rating_change, named_action, POSITIVE, UNCERTAIN
 from .providers.alpaca_data import AlpacaMarketData
 from .strategy_experiment import digest
 from .tagged_news import watchlist
@@ -19,6 +19,7 @@ def audit(rows, plan):
         while stamp-stamps[left]>=timedelta(minutes=15):
             left += 1
         peak = max(peak,i-left+1)
+    ratings = dict(upgrade=0, downgrade=0)
     eligible = old = new = 0
     for row in rows:
         tags = row['symbols']
@@ -26,9 +27,12 @@ def audit(rows, plan):
             continue
         eligible += 1
         text = ' '.join(row['headline'].split())
+        change = rating_change(plan, tags[0], text)
+        if change:
+            ratings[change] += 1
         old += bool(POSITIVE.search(text) and not UNCERTAIN.search(text))
         new += named_action(plan,tags[0],text)
-    return dict(unique=len(rows),peak_15_minutes=peak,single_issuer=eligible,v1=old,v2=new)
+    return dict(unique=len(rows),peak_15_minutes=peak,single_issuer=eligible,v1=old,v2=new, ratings=ratings)
 
 
 def main():
