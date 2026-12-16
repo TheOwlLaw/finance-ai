@@ -5,6 +5,7 @@ import math
 from statistics import fmean
 
 from .inventory import URL, summarize
+from .inventory_quotes import collect as quote_comparison
 from .strategy_experiment import NY, digest
 from .timeutils import parse_timestamp
 
@@ -103,11 +104,13 @@ def evaluate(root,broker,market,now):
     scores, skipped, pending = [], {}, []
     attempted = False
     failures = []
+    calls = []
     for path in sorted(folder.glob('????-??-??.json'), reverse=True):
         call = signal(json.loads(path.read_bytes()),path.stem,plan,now)
         if isinstance(call,str):
             skipped[call] = skipped.get(call,0)+1
             continue
+        calls.append(call)
         dest = path.with_suffix('.score.json')
         if not dest.exists() and not attempted:
             attempted = True
@@ -133,6 +136,10 @@ def evaluate(root,broker,market,now):
         else:
             raise ValueError('Unknown outcome')
     summary = comparison(scores)
+    try:
+        summary['quotes'] = quote_comparison(root,calls,broker,market,now)
+    except Exception as exc:
+        summary['quotes'] = dict(error=type(exc).__name__)
     if failures or any(now >= parse_timestamp(c['entry'])+timedelta(minutes=76) for c in pending):
         summary['status'] = 'pricing_incomplete'
     return dict(summary,skipped=skipped,pending=pending,failures=failures)

@@ -445,3 +445,19 @@ The worker checks one unscored snapshot per refresh, newest first. Missing price
 Before any qualifying report, we added a separate gross price-direction check to the original inventory screen. DBC bears two modeled trading costs while SPY is gross. This can make a small positive relative move look negative. The dashboard now counts correct directions before costs and shows both mean gaps. A descriptive pass needs both screens to succeed. A tie receives no directional credit. The worker recomputes net excess from saved endpoint prices when reading each score.
 
 Run `python -m finance_ai.inventory_cost_audit` for a read-only check of eight Wednesdays ending December 9, 2026. The window runs from the 10:46 Eastern minute open through the 11:45 minute close, regardless of actual announcement times. Five dates had both required endpoints. October 28, November 11 and November 25 lacked a usable endpoint. On December 9 the DBC gap changed from +0.101 percentage points gross to −0.098 after costs. This diagnostic uses no inventory labels, measures no trading skill and contributes zero forward observations.
+
+### Separate inventory quote comparison
+
+The [quote plan](../config/eia_paired_quotes_v1.json) covers every eligible first observation, including weeks with complete trade bars. Both funds use the last SIP quote strictly before each endpoint. The collector rejects nonpositive sizes, crossed prices, spreads over 15 basis points, quotes older than 15 seconds and timestamp differences over 10 seconds. The dashboard reports the difference in midpoint returns and the difference when each fund buys at the displayed ask and sells at the displayed bid. Displayed prices cannot establish fills. No additional hypothetical costs apply to these two diagnostics.
+
+The collector stores results separately in `research_runs/eia-paired-quotes-v1`. Keep this directory during host migration. Missing primary bars still prevent a complete primary result.
+
+Run `python -m finance_ai.inventory_quotes` to repeat the eight Wednesday coverage checks without labels or forward writes. All eight quote windows were usable. The three dates with missing trade endpoints had the following differences in percentage points.
+
+| 2026 date | Midpoint gap | Ask to bid gap |
+| --- | ---: | ---: |
+| October 28 | −0.116 | −0.141 |
+| November 11 | −0.273 | −0.303 |
+| November 25 | +0.031 | +0.004 |
+
+Raw DBC trade queries showed 77, 28 and 11 shares traded in those three opening minutes respectively. The November 25 final minute had no reported trades. SPY had all 60 minute bars on each of the three dates. These coverage checks do not measure predictive performance.

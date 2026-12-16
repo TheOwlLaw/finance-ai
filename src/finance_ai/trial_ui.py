@@ -178,6 +178,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                                    'Gap after DBC costs':f"{g['mean']*100:+.2f} pp" if g['n'] else 'Pending'}
                                   for name,g in study['groups'].items()],hide_index=True)
                     st.caption('Both gaps are averages against gross SPY. The second deducts 10 basis points per DBC fill. Cost-sensitive outcomes change sign or become a tie after costs.')
+                quotes = study.get('quotes')
+                if quotes and quotes.get('error'):
+                    st.caption('Supplementary quote comparison unavailable.')
+                elif quotes:
+                    st.caption(f"Separate quote sample: {quotes['measured']} measured, {quotes['waiting']} pending, {quotes['excluded']} excluded.")
+                    if quotes['measured']:
+                        st.dataframe([{'Inventory change':name+' seasonal median','Reports':g['n'],
+                                       'Midpoint gap':f"{g['mid']*100:+.3f} pp",
+                                       'Ask to bid gap':f"{g['cross']*100:+.3f} pp"}
+                                      for name,g in quotes['groups'].items() if g['n']],hide_index=True)
+                        st.caption('Both funds use displayed quotes. These averages do not establish fills or replace missing trades.')
                 st.caption('Research only. The hypothesis is weaker DBC performance after above-seasonal changes. The minimum sample is 30 reports with at least 10 on each side.')
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')

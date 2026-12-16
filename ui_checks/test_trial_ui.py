@@ -97,6 +97,8 @@ class TrialUiTests(unittest.TestCase):
                          checked=stamp,revised=False,change=2.361,seasonal=-1.812,deviation=4.173)
         inventory['study'] = dict(status='insufficient_evidence',measured=1,pending=[],skipped={'late':1},
                                   groups={'above':dict(n=1,correct=1,mean=-.002,gross_mean=0.,gross_correct=0,sign_changes=1),'below':dict(n=0,correct=0,mean=None)})
+        inventory['study']['quotes'] = dict(measured=1,waiting=0,excluded=0,
+                                             groups={'above':dict(n=1,mid=.001,cross=.0007)})
         runtime = dict(status='running',cycle=dict(inventory=inventory))
         with patch('finance_ai.trial_ui.runtime_snapshot',return_value=runtime):
             app = self.app()
@@ -105,6 +107,8 @@ class TrialUiTests(unittest.TestCase):
             self.assertEqual(list(frame['Gap after DBC costs']),['-0.20 pp','Pending'])
             self.assertEqual(list(frame['Gross gap']),['+0.00 pp','Pending'])
             self.assertEqual(frame.iloc[0]['Correct before costs'],0)
+            quotes = next(t.value for t in app.dataframe if 'Ask to bid gap' in t.value.columns)
+            self.assertEqual(quotes.iloc[0]['Ask to bid gap'],'+0.070 pp')
         self.assertEqual(values['Difference from median'],'+4.173')
         self.calls.assert_not_called()
 
