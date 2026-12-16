@@ -104,7 +104,9 @@ class ProspectivePaperTrial:
                              (self.trial_id,signal_session)).fetchone()
         if cached:
             evidence=json.loads(cached['evidence_json'])
-            if cached['plan_hash']!=self.plan_hash or digest(evidence)!=cached['manifest_hash']:
+            if (cached['plan_hash'] != self.plan_hash or digest(evidence) != cached['manifest_hash']
+                    or evidence['plan_hash'] != self.plan_hash or evidence['signal_session'] != signal_session
+                    or evidence['target'] != cached['target']):
                 raise ValueError('trial signal policy or evidence mismatch')
             return {'target':cached['target'],'signal_session':signal_session,'manifest_hash':cached['manifest_hash']}
         start=(today-timedelta(days=400)).isoformat()
@@ -115,10 +117,13 @@ class ProspectivePaperTrial:
             if observed < closed_at + timedelta(minutes=16):
                 raise TrialGateError('previous regular-session close is still settling')
             end = min(end, observed-timedelta(minutes=16))
-        dataset={}
-        for symbol in self.plan['strategy']['symbols']:
-            dataset[symbol]=[bar for bar in self.history.daily_bars(symbol,start,end.isoformat())
-                             if parse_timestamp(bar['t']).astimezone(NY).date()<today]
+        symbols = self.plan['strategy']['symbols']
+        batch = getattr(self.history, 'daily_bars_batch', None)
+        raw = (batch(symbols, start, end.isoformat()) if batch else
+               {symbol: self.history.daily_bars(symbol, start, end.isoformat()) for symbol in symbols})
+        dataset = {symbol: [bar for bar in raw[symbol]
+                            if parse_timestamp(bar['t']).astimezone(NY).date() < today]
+                   for symbol in symbols}
         _,prices=normalize_bars(dataset,self.plan['strategy']['symbols'],self.plan['benchmark'])
         required=prior[-127:]
         for symbol in prices:

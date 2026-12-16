@@ -90,6 +90,35 @@ class PaperTrialTests(unittest.TestCase):
         self.broker=Broker(); self.market=Market(self.broker); self.history=History(self.broker)
         self.executor=PaperExecutionService(self.db,self.broker,self.market,PaperRiskLimits(200,1000,1000),armed=True)
         self.plan=plan(); self.trial=ProspectivePaperTrial(self.db,self.executor,self.history,self.plan)
+    def test_batch_signal_matches_serial_and_cached_target_is_bound(self):
+        self.history.poison = True
+        reference = self.trial.preview(NOW, persist=False)
+        def batch(symbols, start, end):
+            return {s: self.history.daily_bars(s, start, end) for s in reversed(symbols)}
+        with patch.object(self.history, 'daily_bars_batch', create=True, side_effect=batch) as fetch:
+            self.assertEqual(self.trial.preview(NOW), reference)
+            self.assertEqual(self.trial.preview(NOW), reference)
+            fetch.assert_called_once()
+        with self.db.connect() as db:
+            db.execute("UPDATE paper_trial_signals SET target='QQQ'")
+        with self.assertRaisesRegex(ValueError, 'evidence mismatch'):
+            self.trial.preview(NOW)
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_daily_batch_pages_and_rejects_partial_or_unexpected_results(self):
+        from finance_ai.providers.alpaca_data import AlpacaMarketData
+        market = AlpacaMarketData('key', 'secret', 'sip')
+        def fetch():
+            return market.daily_bars_batch(['DBC','SPY'], 'start', 'end')
+        first = dict(bars={'DBC':[1]}, next_page_token='next')
+        with patch.object(market, '_get', side_effect=[first,dict(bars={'DBC':[2],'SPY':[3]})]) as request:
+            self.assertEqual(fetch(), {'DBC':[1,2], 'SPY':[3]})
+            for part in ('page_token=next', 'feed=sip', 'adjustment=all', 'timeframe=1Day'):
+                self.assertIn(part, request.call_args.args[0])
+        for pages in ([first,first], [dict(bars={'DBC':[1]})], [dict(bars={'OTHER':[1]})]):
+            with patch.object(market, '_get', side_effect=pages), self.assertRaises(ValueError):
+                fetch()
+
     def tearDown(self): self.temp.cleanup()
     def arm(self): return self.trial.arm(self.broker.now)
     def cycle(self): return self.trial.run_once(self.broker.now)
