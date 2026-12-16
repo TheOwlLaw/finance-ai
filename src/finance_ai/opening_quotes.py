@@ -1,0 +1,98 @@
+"""Read-only opening quote replay. No calls to order or account endpoints."""
+from collections import Counter
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlencode
+
+from .config import Settings
+from .paper_trial import ProspectivePaperTrial, TrialGateError
+from .providers.alpaca_data import AlpacaMarketData
+from .providers.alpaca_paper import AlpacaPaperBroker
+from .strategy_experiment import NY, digest
+from .timeutils import parse_timestamp
+
+
+def quotes(market, symbol, start, end):
+    query = dict(feed='iex',start=start.isoformat(),end=end.isoformat(),limit=10000,sort='asc')
+    tokens = set()
+    while True:
+        page = market._get('/v2/stocks/'+symbol+'/quotes?'+urlencode(query))
+        yield from page['quotes'] or []
+        token = page.get('next_page_token')
+        if not token:
+            return
+        if token in tokens or len(tokens)>=99:
+            raise ValueError('Incomplete quote pagination')
+        tokens.add(token)
+        query['page_token'] = token
+
+
+def sample(rows, times, symbol, plan):
+    result = []
+    previous = None
+    count = 0
+    market = SimpleNamespace(latest_quote=lambda _: previous)
+    trial = SimpleNamespace(plan=plan,market=market,_clock_time=lambda now:now)
+    for row in rows:
+        stamp = parse_timestamp(row['t'])
+        if stamp is None or (previous and stamp < previous[2]):
+            raise ValueError('Unexpected quote timestamp')
+        # Strictly before the sample to avoid rounding nanoseconds into the past.
+        while len(result)<len(times) and times[len(result)]<=stamp:
+            result.append(previous)
+        previous = (float(row['bp']),float(row['ap']),stamp)
+        count += 1
+    result.extend([previous]*(len(times)-len(result)))
+    statuses = []
+    for now,previous in zip(times,result):
+        if previous is None:
+            statuses.append('missing')
+            continue
+        try:
+            ProspectivePaperTrial._quote(trial,symbol,now)
+            statuses.append('ok')
+        except TrialGateError as exc:
+            statuses.append('spread' if 'spread' in str(exc) else 'invalid_or_stale')
+    return dict(count=count, status=statuses, observations=[
+        [v[0],v[1],v[2].isoformat()] if v else None for v in result])
+
+
+def paired(left, right, lag=5):
+    if len(left)!=len(right) or not 0<lag<len(left):
+        raise ValueError('Invalid sample grid')
+    good = [a==b=='ok' for a,b in zip(left,right)]
+    repeats = [a and b for a,b in zip(good,good[lag:])]
+    return dict(samples=len(good),both=sum(good),repeat_samples=len(repeats),
+                initial_passes=sum(good[:-lag]),both_twice=sum(repeats))
+
+
+def main():
+    plan = json.loads(Path('config/paper_trial_v1.json').read_text())
+    settings = Settings.from_env()
+    auth = settings.alpaca_api_key,settings.alpaca_secret_key
+    market = AlpacaMarketData(*auth,'iex')
+    calendar = AlpacaPaperBroker(*auth).calendar('2026-12-01','2026-12-15')[-5:]
+    if len(calendar)!=5 or calendar[-1]['date']!='2026-12-15':
+        raise ValueError('Incomplete calendar')
+    report = dict(plan=digest(plan),feed='iex',lag=5,days={})
+    for row in calendar:
+        opening = datetime.fromisoformat(row['date']+'T'+row['open']).replace(tzinfo=NY)
+        first = opening+timedelta(minutes=plan['entry_window_start_minutes_after_open'])
+        end = opening+timedelta(minutes=plan['entry_window_end_minutes_after_open'])
+        times = [first+timedelta(seconds=i) for i in range(int((end-first).total_seconds()))]
+        start = first-timedelta(seconds=plan['max_quote_age_seconds'])
+        legs = {s:sample(quotes(market,s,start,end),times,s,plan) for s in ('DBC','SPY')}
+        stats = paired(legs['DBC']['status'],legs['SPY']['status'])
+        report['days'][row['date']] = dict(first=first.isoformat(),legs=legs,stats=stats)
+        print(row['date'],stats,{s:dict(Counter(v['status'])) for s,v in legs.items()},flush=True)
+    path = Path('research_runs')/('opening-quotes-'+digest(report)[:16]+'.json')
+    if not path.exists():
+        with path.open('x') as f:
+            json.dump(report,f,allow_nan=False)
+    print(path)
+
+
+if __name__=='__main__':
+    main()

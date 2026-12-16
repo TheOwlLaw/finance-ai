@@ -375,3 +375,17 @@ While the trial is active, the continuous worker uses the broker's next opening 
 Cycle output includes elapsed and planned sleep seconds under `cadence` for active checks. Missing opening times and trial errors retain normal polling. Slow requests can still delay a check. A sleeping PC cannot run the worker.
 
 A local scheduling simulation rotated through 50 recorded complete cycles under ten minutes from the latest twelve worker logs, starting four minutes before the open. With the recorded time to reach the trial held fixed, median checks in minutes 5 through 15 increased from six to nine. Shorter waits may change provider availability and cycle duration. These are simulated checks, not order or fill counts.
+
+### Were DBC and SPY quotes usable together?
+
+The current paper candidate motivated a retrospective IEX quote check. Run `python -m finance_ai.opening_quotes` with Alpaca historical access. The script samples the last quote strictly before each second from 09:35:00 through 09:44:59 Eastern and applies the trial's quote validation to each symbol. The 15-second age limit and 15 basis point spread limit remain unchanged.
+
+| December 2026 | Both usable / 600 | Both usable twice, five seconds apart / 595 |
+| --- | ---: | ---: |
+| 9 | 592 | 580 |
+| 10 | 598 | 591 |
+| 11 | 596 | 587 |
+| 14 | 600 | 595 |
+| 15 | 600 | 595 |
+
+Of 2,961 initially valid pairs with room for another check, 13 failed five seconds later. All individual failures were excessive spreads. Keep checking both legs at execution. The second check is a sensitivity scenario. The replay uses exchange timestamps, omits network delay and cannot establish fill availability, actual execution prices or future pass rates. Consecutive observations overlap. The two funds were selected after the sample period, so this is an execution diagnostic only.
