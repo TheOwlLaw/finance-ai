@@ -73,6 +73,22 @@ The separate [issuer expansion](../config/earnings_reaction_expansion_v1.json) a
 
 The additional cohort failed in every year at both cost assumptions. This is an event study over a separate current-issuer sample, with possible overlap and the same retrospective data limitations. Reproduce using `python -m finance_ai.earnings_expansion --output-dir research_runs/earnings-reaction-issuer-expansion-v1`.
 
+### Volatility curve and SPY timing
+
+The rule holds cash when the 30-day VIX close exceeds the three-month volatility index close from two SPY sessions earlier. Otherwise it holds SPY. Positions change at the open. The lag gives the published observations time to arrive and is an assumption about availability. Prices are adjusted, the SPY comparator is gross, and modeled cash earns zero. Sources: [30-day VIX via FRED](https://fred.stlouisfed.org/series/VIXCLS) and [three-month VIX via FRED](https://fred.stlouisfed.org/series/VXVCLS).
+
+The original range failed coverage checks because available SPY data began on January 4, 2016. A separate coverage declaration moved the first eligible trade to January 6 after two warmup sessions. The signal, costs and acceptance criteria were kept fixed before any returns were evaluated.
+
+| Period | Overlay at 10 bps per side | Overlay at 30 bps per side | Gross SPY |
+| --- | ---: | ---: | ---: |
+| Jan 2016 to Dec 2019 | +32.17% | +16.75% | +73.78% |
+| 2020 to 2022 | +1.29% | -5.37% | +23.99% |
+| Jan 2023 to Oct 2026 | +92.23% | +78.87% | +106.14% |
+
+The overlay failed in every period. At the lower cost, the most recent maximum drawdown fell from 18.75% to 11.86%, while the two earlier drawdowns were slightly worse than SPY. Current historical releases cannot certify what was available on every past date. The results support rejecting this particular rule and do not evaluate other possible uses of volatility data.
+
+Reproduce with `python -m finance_ai.volatility_curve --coverage-plan config/volatility_curve_coverage_v1.json --output-dir research_runs/vix-term-structure-spy-cash-available-history-v1`.
+
 Run `python -m finance_ai.source_quality` to audit first captures from the last 48 hours using a read-only ledger connection. The report separates missing/future source times, late arrivals and captures inside the 900-second decision window. It includes late and unknown-time events in the denominator rather than silently excluding them. Initial backfill, feed polling cadence and machine downtime affect these measurements; they do not independently measure vendor speed or forecasting accuracy. Providers without new captured events are absent, not certified healthy by this report.
 
 Whole-account benchmark reports include idle cash and any account activity. A flat cash account can show positive excess when SPY falls. That comparison does not attribute returns to this predictor; assess the separately recorded prospective trial and its actual fills before making strategy claims.
