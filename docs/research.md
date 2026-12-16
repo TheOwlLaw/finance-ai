@@ -294,3 +294,17 @@ The forward news collector tracks explicit upgrades and downgrades separately fr
 The hypothesis is that upgraded stocks outperform downgraded stocks over the next eligible regular session. Each group reports the return from buying the stock at the open and selling at the close after 10 bp per fill, less gross SPY. A negative downgrade return does not represent a short trade. The first qualifying rating per issuer and entry session counts. The issuer study can include the same article, so never sum both studies. Only first observations within 15 minutes qualify and entry requires another 15 minutes of lead time. No orders are generated.
 
 Running `python -m finance_ai.headline_audit` on the November 15 to December 16 UTC sample in 2026 found one upgrade and five downgrades in 1,011 articles. This checks coverage only. The historical articles are excluded from forward scoring. The observed peak of 15 creations in 15 minutes does not rule out missing stories during bursts of updates because Alpaca [orders news by update time](https://docs.alpaca.markets/us/reference/news-3).
+
+### Does the challenger improve portfolio returns?
+
+The fixed risk-adjusted rule beat SPY in one of 21 full-period replays and the original momentum rule in seven. Keep it in observation. The [individual runs](rotation-replay.csv) report returns and drawdowns as fractions. The table gives median cumulative returns across starts.
+
+| Period | Challenger | Momentum | SPY | Challenger wins vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2017 through Oct 2026 | 161.18% | 178.73% | 285.86% | 1/21 |
+| 2017 through 2023 | 61.59% | 61.67% | 134.99% | 0/21 |
+| 2024 through Oct 2026 | 61.29% | 75.50% | 63.09% | 10/21 |
+
+Median full-period maximum drawdown measured at daily closes was 29.77% for the challenger, 36.92% for momentum and 33.79% for SPY. Each start shifts the first entry and the SPY purchase together by zero to twenty sessions. These paths overlap heavily. The subperiods restart in cash. The models use prior closes, trade at the next open every 21 sessions when holdings change, and liquidate at the final close. The simulation charges 10 basis points per fill, allows fractional shares and earns zero on idle cash. Actual paper entries use intraday quotes. Historical adjusted prices and today's fixed universe limit interpretation. No start was selected for trading.
+
+Run `python -m finance_ai.breadth_credit` to populate the local SIP cache, then `python -m finance_ai.rotation_replay`. The latter verifies input hashes and session coverage and writes a local report with decision hashes. The original report identifier was `rotation-be388f3633ac5eeb`. Data revisions can change results.

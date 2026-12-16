@@ -24,6 +24,11 @@ def features(closes, volumes):
                 eligible=above and min(returns['21'],returns['63'],score)>0)
 
 
+def select_target(symbols, stats):
+    eligible = [s for s in symbols if stats[s]['eligible']]
+    return min(eligible, key=lambda s: (-stats[s]['score'], s), default=None)
+
+
 def forecast(plan, strategy, days, dataset):
     symbols = plan['symbols']+plan['sectors']+plan['context']
     _, bars = normalize_bars(dataset,symbols,'SPY')
@@ -32,8 +37,7 @@ def forecast(plan, strategy, days, dataset):
         volume = {parse_timestamp(b['t']).astimezone(NY).date().isoformat():float(b['v']) for b in dataset[s]}
         history[s] = [bars[s][d]['c'] for d in days]
         stats[s] = features(history[s],[volume[d] for d in days])
-    eligible = [s for s in plan['symbols'] if stats[s]['eligible']]
-    return dict(day=days[-1],target=min(eligible,key=lambda s:(-stats[s]['score'],s),default=None),
+    return dict(day=days[-1],target=select_target(plan['symbols'], stats),
                 original=choose_target(history,strategy),above50=sum(stats[s]['above50'] for s in plan['sectors']),
                 credit_ratio_21=(1+stats['HYG']['returns']['21'])/(1+stats['LQD']['returns']['21'])-1,
                 stats=stats)

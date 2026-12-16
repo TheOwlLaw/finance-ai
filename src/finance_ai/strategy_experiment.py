@@ -74,7 +74,7 @@ def choose_target(history: dict[str, list[float]], strategy: dict) -> str | None
 
 
 def simulate(sessions: list[str], bars: dict, strategy: dict, start: str, end: str,
-             benchmark: str, starting_cash: float, cost_bps: float, *, offset: int = 0) -> dict:
+             benchmark: str, starting_cash: float, cost_bps: float, *, offset: int = 0, selector=choose_target) -> dict:
     if not math.isfinite(cost_bps) or not 0 <= cost_bps < 10000:
         raise ValueError('cost_bps must be finite and between 0 and 10000')
     if not math.isfinite(starting_cash) or starting_cash <= 0:
@@ -98,7 +98,7 @@ def simulate(sessions: list[str], bars: dict, strategy: dict, start: str, end: s
     annual = {}
     for index, day in enumerate(days):
         if index == 0 or index % strategy['rebalance_sessions'] == offset:
-            target = choose_target(history, strategy)
+            target = selector(history, strategy)
             decision_day = max(value for value in sessions if value < day)
             decisions.append({'decision_session': decision_day, 'fill_session': day, 'target': target})
             if target != holding:
