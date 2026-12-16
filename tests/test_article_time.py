@@ -39,6 +39,19 @@ class ArticleTimeTests(unittest.TestCase):
         self.assertEqual(rows[0].summary,'Company ABC receives contract')
         self.assertTrue(rows[0].source_metadata['article_text_captured'])
 
+    def test_enriched_record_is_available_only_after_article_capture(self):
+        listing=b'<a href="/releases/2026/12/energy-announcement/">Synthetic energy announcement</a>'
+        article=b'<meta property="article:published_time" content="2026-12-15T20:13:33+00:00"><div class="entry-content">Company ABC receives contract</div>'
+        seen_listing=datetime.fromisoformat('2026-12-15T20:14:00+00:00')
+        seen_article=datetime.fromisoformat('2026-12-15T20:14:03+00:00')
+        with patch('finance_ai.providers.official.fetch_bytes',side_effect=[listing,article]), patch(
+                'finance_ai.providers.official.utc_now',
+                side_effect=[seen_listing, seen_listing, seen_article]):
+            record=WhiteHouseAdapter('test').fetch()[0]
+        self.assertEqual(record.retrieved_at, seen_article)
+        self.assertEqual(record.source_metadata['listing_observed_at'], seen_listing.isoformat())
+        self.assertEqual(record.source_metadata['article_observed_at'], seen_article.isoformat())
+
     def test_article_requests_are_bounded_cached_and_evidence_is_retained(self):
         now=datetime.now(timezone.utc)
         rows=[SourceRecord('White House',str(i),f'https://www.whitehouse.gov/remarks/2026/12/example-{i}/',

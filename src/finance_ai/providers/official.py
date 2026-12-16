@@ -226,11 +226,13 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
             if cached and cached[1] is not None and cached[2] is not None:
                 body, truncated = article_body_text(cached[1])
                 record = replace(record, published_at=cached[2], raw_content=cached[1],
+                    retrieved_at=max(record.retrieved_at, cached[0]),
                     summary=body or record.summary,
                     category=event_category(record.title, body or record.summary),
                     source_metadata={**record.source_metadata, 'publication_time_basis':'article:published_time',
                         'article_text_captured':bool(body), 'article_text_truncated':truncated,
                         'article_observed_at':cached[0].isoformat(),
+                        'listing_observed_at':record.retrieved_at.isoformat(),
                         'listing_sha256':hashlib.sha256(record.raw_content).hexdigest()})
             result.append(record)
         return result
