@@ -27,7 +27,11 @@ def fetch_bytes(url: str, user_agent: str, timeout: int = 20, attempts: int = 3,
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read()
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500:
+                # Do not repeat invalid requests or immediately retry throttled feeds.
+                if exc.code != 408:
+                    raise
             if attempt + 1 >= attempts:
                 raise
             time.sleep(0.5 * (2 ** attempt))

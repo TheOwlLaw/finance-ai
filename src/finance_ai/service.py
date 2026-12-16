@@ -59,6 +59,7 @@ class ObserverService:
                  asset_intelligence: CompanyAssetIntelligence | None = None) -> None:
         self.database = database
         self.sources = sources
+        self._schedule_refresh_at: dict[str, float] = {}
         self.mapper = mapper
         self.market_data = market_data
         self.impact_estimator = impact_estimator or DeterministicImpactEstimator()
@@ -84,10 +85,13 @@ class ObserverService:
             try:
                 schedule_error = None
                 fetch_schedule = getattr(source, "fetch_schedule", None)
-                if fetch_schedule:
+                if fetch_schedule and (force or time.monotonic() >= self._schedule_refresh_at.get(source.name, 0)):
                     try:
-                        releases = fetch_schedule()
+                        releases = list(fetch_schedule())
                         totals["scheduled"] += self.database.store_scheduled_releases(releases, utc_now())
+                        # The database retains releases for matching on every headline poll.
+                        if releases:
+                            self._schedule_refresh_at[source.name] = time.monotonic() + 900
                     except Exception as exc:
                         schedule_error = f"schedule: {type(exc).__name__}: {exc}"
                 records = source.fetch()
