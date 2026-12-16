@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .filing_research import read_filing_research
-from .guidance_backtest import event_outcome, summarize_events
+from .guidance_backtest import event_outcome, simulate_guidance_tilt, summarize_events
 from .insider_experiment import daily_prices
 from .strategy_experiment import digest
 
@@ -50,7 +50,10 @@ def select_events(documents, prices, sessions, plan):
     return selected, dict(counts)
 
 
-def run(plan, directory):
+def run(plan, directory, portfolio_plan=None):
+    plan_hash = digest(plan)
+    if portfolio_plan is not None and portfolio_plan['event_plan_hash'] != plan_hash:
+        raise ValueError('Portfolio declaration refers to a different event plan')
     calendar = json.loads((directory / 'calendar.json').read_text(encoding='utf-8'))
     sessions = [row['date'] for row in calendar['rows']]
     if digest(calendar['rows']) != calendar['rows_hash'] or sessions != sorted(set(sessions)):
@@ -86,18 +89,31 @@ def run(plan, directory):
                     or summary['missing_price_penalized_mean_excess'] <= 0):
                 failures.append(f'{year} at {cost} bps failed the sample, coverage or return criteria')
         scenarios[str(cost)] = {'annual': annual, 'outcomes': outcomes}
-    return {'plan_hash': digest(plan), 'calendar_hash': calendar['rows_hash'], 'price_hashes': hashes,
-            'signals': selected, 'counts': counts, 'scenarios': scenarios, 'rejection_reasons': failures,
-            'decision': 'rejected' if failures else 'retrospective_screen_only_prospective_confirmation_required'}
+    result = {'plan_hash': plan_hash, 'calendar_hash': calendar['rows_hash'], 'price_hashes': hashes,
+              'signals': selected, 'counts': counts, 'scenarios': scenarios, 'rejection_reasons': failures,
+              'decision': 'rejected' if failures else 'retrospective_screen_only_prospective_confirmation_required'}
+    if portfolio_plan is not None:
+        simulation_plan = {**plan, 'portfolio': portfolio_plan,
+                           'market_data_end_exclusive': calendar['end_exclusive']}
+        result['portfolio_diagnostic'] = {
+            'plan_hash': digest(portfolio_plan),
+            'scenarios': {str(cost): simulate_guidance_tilt(
+                selected, prices, sessions, simulation_plan, cost, entry_reason='earnings_reaction',
+            ) for cost in plan['cost_bps_each_side']},
+        }
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', type=Path, default=Path('config/earnings_reaction_v1.json'))
     parser.add_argument('--archive', type=Path, default=Path('research_runs/explicit-guidance-tilt-v1'))
+    parser.add_argument('--portfolio-plan', type=Path)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
-    result = run(json.loads(args.plan.read_text(encoding='utf-8')), args.archive)
+    portfolio_plan = (json.loads(args.portfolio_plan.read_text(encoding='utf-8'))
+                      if args.portfolio_plan else None)
+    result = run(json.loads(args.plan.read_text(encoding='utf-8')), args.archive, portfolio_plan)
     with args.output.open('x', encoding='utf-8') as output:
         json.dump(result, output, indent=2, allow_nan=False)
     print(json.dumps({'decision': result['decision'], 'counts': result['counts'],

@@ -80,7 +80,8 @@ def summarize_events(outcomes: list[dict], missing_return=-1) -> dict:
                 missing_return-row['benchmark_return'] for row in mature)/len(mature) if mature else None}
 
 
-def simulate_guidance_tilt(signals: list[dict], prices: dict, sessions: list[str], plan: dict, cost_bps: float) -> dict:
+def simulate_guidance_tilt(signals: list[dict], prices: dict, sessions: list[str], plan: dict, cost_bps: float,
+                           *, entry_reason: str = 'guidance_event') -> dict:
     benchmark = plan['benchmark']; config = plan['portfolio']; rate = cost_bps/10000
     if not math.isfinite(rate) or not 0 <= rate < 1:
         raise ValueError('invalid portfolio transaction costs')
@@ -117,7 +118,7 @@ def simulate_guidance_tilt(signals: list[dict], prices: dict, sessions: list[str
             holdings[symbol] = {'quantity':quantity,'exit':signal['primary_exit_session']}
             fills.extend([
                 {'session':day,'symbol':benchmark,'side':'sell','quantity':sold,'price':spy[day]['o'],'reason':'fund_event'},
-                {'session':day,'symbol':symbol,'side':'buy','quantity':quantity,'price':stock[day]['o'],'reason':'guidance_event'},
+                {'session':day,'symbol':symbol,'side':'buy','quantity':quantity,'price':stock[day]['o'],'reason':entry_reason},
             ])
         for symbol, holding in list(holdings.items()):
             if day not in prices[symbol]:
