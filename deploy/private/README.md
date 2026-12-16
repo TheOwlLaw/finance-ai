@@ -32,6 +32,24 @@ Linux CI validates the unit and starts the dashboard as the service user on a di
 2. Verify the chosen commit passes Linux/Windows CI. On the approved host, run an unarmed smoke test and check time synchronization, disk headroom and reboot recovery.
 3. Create user and directories, install the selected reviewed commit and venv. Give the service user write access only to `data`, `logs`, `research_runs`, `backups`; source and environment stay administrator-owned. Install the unit in `/etc/systemd/system/`. Do not create the readiness marker or start services during review.
 
+## Verify the paper policy before handoff
+
+The generic example is for smoke testing. For an approved migration, use the installed project environment on the source host to generate a private template in an ignored directory. Choose an unused filename. The command refuses to overwrite a previous export.
+
+```sh
+python deploy/private/review_policy.py --export backups/policy-review.env
+```
+
+Keep the printed SHA-256 separately. It covers the frozen trial configuration and 14 effective settings including the quote feed, polling interval, news switch, risk limits and automated event policy. The trial uses SIP for historical bars independently of the live quote feed. The printed armed and automatic flags describe the invoking environment. The exported file always disables both switches, omits personal contact details and leaves credentials empty.
+
+On the approved host, install the reviewed template as the protected host environment and replace the contact placeholder. Before adding any keys, run the following using the same service account and environment file as the worker. Substitute the source digest for REVIEWED_HASH.
+
+```sh
+sudo systemd-run --wait --pipe --collect --uid=finance-ai --working-directory=/srv/finance-ai -p EnvironmentFile=/etc/finance-ai/host.env /srv/finance-ai/.venv/bin/python deploy/private/review_policy.py --expect REVIEWED_HASH
+```
+
+Require a successful comparison and both effective flags false before proceeding to unarmed checks. A mismatch requires investigation. The digest excludes credentials, activation switches and ledger state. Verify account identity, order reconciliation and single-host operation separately.
+
 ## State handoff after approval
 
 1. Keep cloud unarmed. Record the local trial ID, frozen plan hash, broker account fingerprint, cash, orders and fills. Reconcile with the paper broker. Never reset or re-arm a new trial to manufacture a fresh record.
