@@ -53,10 +53,7 @@ def select_events(documents, prices, sessions, plan):
     return selected, dict(counts)
 
 
-def run(plan, directory, portfolio_plan=None):
-    plan_hash = digest(plan)
-    if portfolio_plan is not None and portfolio_plan['event_plan_hash'] != plan_hash:
-        raise ValueError('Portfolio declaration refers to a different event plan')
+def load_panel(plan, directory):
     calendar = json.loads((directory / 'calendar.json').read_text(encoding='utf-8'))
     sessions = [row['date'] for row in calendar['rows']]
     if digest(calendar['rows']) != calendar['rows_hash'] or sessions != sorted(set(sessions)):
@@ -75,6 +72,14 @@ def run(plan, directory, portfolio_plan=None):
     if set(benchmark) != set(sessions):
         raise ValueError('SPY price dates differ from the independent calendar')
     documents = read_filing_research(directory / 'corpus.sqlite3', limit=None)['documents']
+    return calendar, sessions, prices, hashes, documents
+
+
+def run(plan, directory, portfolio_plan=None):
+    plan_hash = digest(plan)
+    if portfolio_plan is not None and portfolio_plan['event_plan_hash'] != plan_hash:
+        raise ValueError('Portfolio declaration refers to a different event plan')
+    calendar, sessions, prices, hashes, documents = load_panel(plan, directory)
     result = evaluate_events(documents, prices, sessions, plan)
     result.update(calendar_hash=calendar['rows_hash'], price_hashes=hashes)
     if portfolio_plan is not None:

@@ -127,3 +127,19 @@ Rejected. The [rule](../config/sector_rotation_v1.json) was recorded before scor
 Returns are cumulative with fresh capital in each period. At each monthly open the strategy buys the three strongest sectors over 126 sessions through the previous close. The equal allocation resets all nine monthly. Both pay for actual changes in holdings and entry and exit. Drawdowns use daily closing equity. Adjusted historical bars approximate distributions. This is exploratory and reuses the same fixed sector universe.
 
 Run `python -m finance_ai.sector_rotation` from the project root with the original private breadth archive. The runner checks the calendar, prices and declaration against the pinned result before scoring. The local report `rotation-ae8cb25d68605df3.json` includes every monthly selection.
+
+## Quarterly revenue outlook growth
+
+Rejected. A review of 103 archived exhibits found zero matches for the standalone annual range grammar. AMD and NVIDIA used recurring quarterly outlook wording, so the [quarterly rule](../config/quarterly_outlook_v1.json) was recorded before scoring on this reused sample. It compares two successive projections for different fiscal quarters. Seasonality can drive the change. This measure does not capture revisions for the same quarter or surprises versus analyst estimates.
+
+Of 22 original Item 2.02 filings, 20 had a prior consecutive quarter and 15 projected growth of at least 10%. Identical estimates across exhibits counted once. The model entered at the second session open after filing and exited at the fifth holding-session close. The figures are mean stock returns after modeled costs minus gross SPY returns over matching windows, in percentage points. They are event averages, not annual portfolio returns.
+
+| Filing period or issuer | Events | 10 bp per side | 30 bp per side |
+| --- | ---: | ---: | ---: |
+| 2024 | 5 | -4.53 | -4.90 |
+| 2025 | 5 | -1.53 | -1.93 |
+| 2026 through September | 5 | +0.56 | +0.16 |
+| AMD | 6 | +1.22 | +0.82 |
+| NVIDIA | 9 | -3.87 | -4.25 |
+
+Run `python -m finance_ai.quarterly_outlook` with the private guidance archive. The local output `quarterly-outlook-b9f7961e2cb66f53.json` retains the filing pairs, selection decisions and matched outcomes. The small sample and issuer selection by available wording limit generalization.
