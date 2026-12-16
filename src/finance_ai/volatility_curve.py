@@ -100,10 +100,16 @@ def simulate(sessions, prices, short, long, bounds, lag, cost_bps):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', required=True, type=Path)
+    parser.add_argument('--coverage-plan', type=Path)
     args = parser.parse_args()
     root = Path.cwd()
     directory = args.output_dir
     plan = json.loads((root / 'config/volatility_curve_v1.json').read_text(encoding='utf-8'))
+    if args.coverage_plan:
+        revision = json.loads(args.coverage_plan.read_text(encoding='utf-8'))
+        if set(revision) != {'id', 'market_data_start', 'periods', 'coverage_revision'}:
+            raise ValueError('Coverage revision can only set the starting date and evaluation periods')
+        plan = {**plan, **revision}
     settings = Settings.from_env(root)
     if not settings.alpaca_api_key or not settings.alpaca_secret_key:
         parser.error('Alpaca data and calendar credentials are required')
@@ -125,6 +131,13 @@ def main():
     prices, failures = cache_prices(directory / 'prices', plan, market, lambda row: None)
     bars = prices['SPY']
     if failures or set(bars) != set(sessions):
+        report = {'plan_hash': digest(plan), 'failures': failures,
+                  'missing_price_sessions': sorted(set(sessions) - set(bars)),
+                  'unexpected_price_sessions': sorted(set(bars) - set(sessions))}
+        path = directory / f'coverage-failure-{digest(report)[:16]}.json'
+        if not path.exists():
+            with path.open('x', encoding='utf-8') as stream:
+                json.dump(report, stream, indent=2)
         raise ValueError('SPY price archive does not match the trading calendar')
     scenarios = {str(cost): {period: simulate(sessions, bars, short, long, bounds,
                                              plan['signal_lag_sessions'], cost)
