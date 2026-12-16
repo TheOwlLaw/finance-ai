@@ -78,6 +78,16 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(app.dataframe[-1].value.iloc[0]['Statement direction'],'raised')
         self.calls.assert_not_called()
 
+    def test_pending_shadow_separate_from_fills(self):
+        shadow = dict(status='recorded',day='2026-12-15',target='IEF',original='DBC',above50=0,
+                      evaluation=dict(status='pending',day='2026-12-15',completed=0))
+        runtime = dict(status='running',cycle=dict(cross_market=shadow))
+        with patch('finance_ai.trial_ui.runtime_snapshot',return_value=runtime):
+            values = {m.label:m.value for m in self.app().metric}
+        self.assertEqual(values['Risk-adjusted trend'],'IEF')
+        self.assertEqual(values['Return difference'],'Awaiting fills')
+        self.calls.assert_not_called()
+
     def test_unfilled_view_has_no_performance_claim_and_no_broker_calls(self):
         app=self.app()
         self.assertEqual(app.radio[0].value,'Paper trial')

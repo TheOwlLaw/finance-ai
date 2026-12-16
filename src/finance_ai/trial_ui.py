@@ -132,6 +132,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
+    shadow = cycle.get('cross_market') or {}
+    if shadow.get('status') == 'recorded':
+        with st.container(border=True):
+            st.subheader('Cross-market forecast')
+            st.caption(f"Research only · {shadow['day']} close · No orders from this model")
+            with st.container(horizontal=True):
+                st.metric('Risk-adjusted trend', shadow['target'] or 'Cash')
+                st.metric('126-session leader', shadow['original'] or 'Cash')
+                st.metric('Sectors above 50-day average', f"{shadow['above50']} / 9")
+            evaluation = shadow['evaluation']
+            if evaluation['status'] == 'pending':
+                st.caption(f"Oldest pending forecast from {evaluation['day']} · {evaluation['completed']} of 21 sessions complete.")
+            elif evaluation['status'] == 'measured':
+                st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
+
     positions=[]
     for leg,book in report['books'].items():
         for symbol,quantity in book['positions'].items():

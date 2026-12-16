@@ -19,7 +19,7 @@ def report_stage(stage: str) -> None:
 class ContinuousRuntime:
     """One restart-safe cycle for ingestion, supervision, and paper-only automation."""
 
-    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None) -> None:
+    def __init__(self, observer, executor=None, pilot=None, performance_tracker=None, forecast_collector=None, paper_trial=None, distribution_refresh=None, shadow_refresh=None) -> None:
         self.observer = observer
         self.executor = executor
         self.pilot = pilot
@@ -27,6 +27,8 @@ class ContinuousRuntime:
         self.forecast_collector = forecast_collector
         self.paper_trial = paper_trial
         self.distribution_refresh = distribution_refresh
+        self.shadow_refresh = shadow_refresh
+        self.last_shadow = None
 
     def run_once(self) -> dict:
         report_stage('ingestion')
@@ -101,6 +103,18 @@ class ContinuousRuntime:
                 result['distributions'] = self.distribution_refresh(self.paper_trial)
             except Exception as exc:
                 result['distributions'] = {'status': 'unavailable', 'error': type(exc).__name__}
+        step = result.get('prospective_trial', {})
+        if self.shadow_refresh and step.get('status') == 'waiting_market_open':
+            try:
+                update = self.shadow_refresh(step['next_open'])
+                if update['status'] == 'recorded':
+                    self.last_shadow = update
+                result['shadow_status'] = update['status']
+            except Exception as exc:
+                result['shadow_status'] = 'unavailable'
+                result['shadow_error'] = type(exc).__name__
+        if self.last_shadow:
+            result['cross_market'] = self.last_shadow
         report_stage('cycle_complete')
         return result
 

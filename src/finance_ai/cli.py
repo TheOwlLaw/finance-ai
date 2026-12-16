@@ -20,6 +20,7 @@ from .operations import backup_database, operational_health, supervise
 from .replay import HistoricalEventReplay, ReplayConfig
 from .timeutils import utc_now
 from .runtime import ContinuousRuntime
+from .cross_market_worker import ShadowRefresh
 from .trial_distributions import refresh as refresh_distributions
 from .performance import PaperPerformanceTracker
 from .forecast_capture import ForecastOutcomeCollector
@@ -219,7 +220,8 @@ def main(argv: list[str] | None = None) -> int:
             runtime = ContinuousRuntime(service, executor, pilot,
                                         PaperPerformanceTracker(service.database, broker, market, args.benchmark),
                                         ForecastOutcomeCollector(service.database, market, args.benchmark,
-                                                                 args.cost_bps, args.materiality_bps),trial, distribution_refresh=refresh_distributions)
+                                                                 args.cost_bps, args.materiality_bps),trial, distribution_refresh=refresh_distributions,
+                                        shadow_refresh=ShadowRefresh(root, broker, history) if args.command=='serve' else None)
             print(runtime.run_once()) if args.command == "run-cycle" else runtime.serve(settings.poll_seconds)
             return 0
         print(pilot.run_once())

@@ -46,6 +46,17 @@ def main():
     auth = settings.alpaca_api_key,settings.alpaca_secret_key
     broker = AlpacaPaperBroker(*auth)
     market = AlpacaMarketData(*auth,'sip')
+    _, saved = capture(plan,strategy,broker,market,Path('research_runs'))
+    payload = saved['payload']
+    r = payload['result']
+    print(saved['sha'],payload['observed'],r['day'],r['target'],r['original'],r['above50'],r['credit_ratio_21'])
+    for s in plan['symbols']+plan['context']:
+        f = r['stats'][s]
+        print(s,*[round(f['returns'][str(h)]*100,2) for h in (5,21,63,126)],
+              round(f['relative_volume'],2),round(f['score'],2),f['eligible'])
+
+
+def capture(plan, strategy, broker, market, root):
     clock = broker.clock()
     now = parse_timestamp(clock['timestamp']).astimezone(NY)
     cutoff = now-timedelta(minutes=16)
@@ -54,11 +65,12 @@ def main():
         raise ValueError('Requires a closed market before the next open')
     start = (now.date()-timedelta(days=260)).isoformat()
     calendar = broker.calendar(start,now.date().isoformat())
+    calendar = [r for r in calendar if r['date'] < opening.astimezone(NY).date().isoformat()]
     days = [r['date'] for r in calendar]
     if datetime.fromisoformat(days[-1]+'T'+calendar[-1]['close']).replace(tzinfo=NY)>cutoff:
         raise ValueError('Wait for close settlement')
-    directory = Path('research_runs')/plan['id']
-    directory.mkdir(exist_ok=True)
+    directory = root/plan['id']
+    directory.mkdir(parents=True,exist_ok=True)
     path = directory/(days[-1]+'.json')
     if not path.exists():
         dataset = {s:market.daily_bars(s,start,cutoff.isoformat())
@@ -75,12 +87,9 @@ def main():
     payload = saved['payload']
     if digest(payload)!=saved['sha'] or payload['plan']!=plan or payload['strategy']!=strategy:
         raise ValueError('Archive or rule changed')
-    r = payload['result']
-    print(saved['sha'],payload['observed'],r['day'],r['target'],r['original'],r['above50'],r['credit_ratio_21'])
-    for s in plan['symbols']+plan['context']:
-        f = r['stats'][s]
-        print(s,*[round(f['returns'][str(h)]*100,2) for h in (5,21,63,126)],
-              round(f['relative_volume'],2),round(f['score'],2),f['eligible'])
+    if payload['result']['day'] != days[-1] or parse_timestamp(payload['next_open']) != opening:
+        raise ValueError('Archive calendar mismatch')
+    return path, saved
 
 
 if __name__=='__main__':

@@ -237,7 +237,9 @@ python -m finance_ai.cross_market
 python -m finance_ai.cross_market_score research_runs/cross-market-shadow-v1/2026-12-15.json
 ```
 
-The second command checks the saved inputs and recomputes the selection. It waits for 21 completed sessions before scoring next-open to final-close performance at 10 bp per fill against both comparators. This is a separate simulated comparison without orders. The existing 63-session paper trial retains its own execution policy. The research commands run on demand.
+The second command checks the saved inputs and recomputes the selection. It waits for 21 completed sessions before scoring next-open to final-close performance at 10 bp per fill against both comparators. This is a separate simulated comparison without orders. The existing 63-session paper trial retains its own execution policy. The research commands also run on demand.
+
+The local serve worker checks the challenger after the armed trial reports that the market is closed. It waits for the latest close to settle, skips new checks within 45 minutes of the next open and normally rechecks hourly. It preserves the first observation for each date and evaluates the oldest outstanding forecast. A measured result is stored beside its input as a .score.json file. Additional mature records drain one per check with a ten-minute cooldown. The dashboard reads the latest recorded summary from worker output. The date matters if data access fails or the PC sleeps. Missed forecasts are never backdated. The automated comparison depends on an active paper trial, an awake computer and write access to research_runs. It does not place challenger orders.
 
 ## Extended entry-delay check
 
