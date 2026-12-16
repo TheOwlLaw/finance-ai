@@ -95,9 +95,14 @@ class TrialUiTests(unittest.TestCase):
         stamp = '2026-12-09T15:31:00Z'
         inventory = dict(status='observed',week='2026-12-04',released=stamp,first_seen=stamp,
                          checked=stamp,revised=False,change=2.361,seasonal=-1.812,deviation=4.173)
+        inventory['study'] = dict(status='insufficient_evidence',measured=1,pending=[],skipped={'late':1},
+                                  groups={'above':dict(n=1,correct=1,mean=-.002),'below':dict(n=0,correct=0,mean=None)})
         runtime = dict(status='running',cycle=dict(inventory=inventory))
         with patch('finance_ai.trial_ui.runtime_snapshot',return_value=runtime):
-            values = {m.label:m.value for m in self.app().metric}
+            app = self.app()
+            values = {m.label:m.value for m in app.metric}
+            frame = next(t.value for t in app.dataframe if 'Inventory change' in t.value.columns)
+            self.assertEqual(list(frame['Mean excess']),['-0.20 pp','Pending'])
         self.assertEqual(values['Difference from median'],'+4.173')
         self.calls.assert_not_called()
 

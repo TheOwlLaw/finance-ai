@@ -431,3 +431,11 @@ The paper dashboard shows [EIA weekly commercial crude stocks excluding the stra
 The collector subtracts the preceding seven-day value and converts thousand barrels to millions. It compares the change with the median of five changes ending within three days of the corresponding seasonal date in prior years. It rejects missing, suppressed or ambiguous observations. Release timestamps use [Eastern time](https://www.eia.gov/petroleum/supply/weekly/schedule.php). Reports older than nine days are marked stale. The dashboard flags changes relative to the first saved calculation.
 
 The report released December 9 for the week ending December 4, 2026 showed a 2.361 million barrel increase versus a seasonal median decline of 1.812 million. The first local capture was almost seven days after release. This is a historical comparison, with no consensus estimate or evidence of predictive value. It cannot trigger an order.
+
+### Forward inventory test
+
+The [study plan](../config/eia_dbc_intraday_v1.json) was stored before the December 16, 2026 report. Only the first archived snapshot for each week qualifies. Reports observed more than 15 minutes after publication, exact seasonal ties and older releases are excluded. A missed report with no snapshot cannot be counted as an exclusion. Subsequent revisions do not replace the original signal.
+
+Entry is the next whole minute after local observation plus 15 minutes. The study compares a hypothetical DBC purchase held for one hour with gross SPY over the same minutes. It deducts 10 basis points per DBC fill. A negative return difference counts as directionally correct for an above-seasonal build, a positive one for a below-seasonal change. This does not model a short trade. Both endpoints must be available in the same regular session, and delayed SIP prices are checked only after another 16 minutes.
+
+The worker checks one unscored snapshot per refresh, newest first. Missing prices keep the study incomplete. Each score is linked to its original observation and plan by hash. The dashboard displays the group counts and results separately from the broker trial. The screen needs 30 observations with at least 10 in each group, the expected signs for both means and more than half correct in each. Even a pass is descriptive only.

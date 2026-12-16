@@ -163,6 +163,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('Released '+local_time(inventory['released'])+' · First observed '+local_time(inventory['first_seen'])+
                        ' · Checked '+local_time(inventory['checked']))
             st.caption('The comparison uses nearby weeks from the previous five years. It does not measure analyst expectations or predict DBC returns.')
+            study = inventory.get('study',{})
+            if study.get('status')=='review_required':
+                st.warning('Inventory study unavailable. Check the archived evidence.')
+            elif study:
+                st.caption(f"One-hour DBC vs SPY study · {study['measured']} measured · {len(study['pending'])} pending · {sum(study['skipped'].values())} excluded")
+                if study['status']=='pricing_incomplete':
+                    st.warning('Some mature observations lack verified prices. Results are incomplete.')
+                if study['measured']:
+                    st.dataframe([{'Inventory change':name+' seasonal median','Reports':g['n'],
+                                   'Direction correct':g['correct'],
+                                   'Mean excess':f"{g['mean']*100:+.2f} pp" if g['n'] else 'Pending'}
+                                  for name,g in study['groups'].items()],hide_index=True)
+                st.caption('Research only. The hypothesis is weaker DBC performance after above-seasonal changes. The minimum sample is 30 reports with at least 10 on each side.')
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')
 

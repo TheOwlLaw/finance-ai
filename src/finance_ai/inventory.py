@@ -52,7 +52,8 @@ def summarize(payload, observed):
 
 
 class InventoryRefresh:
-    def __init__(self, root, user_agent):
+    def __init__(self, root, user_agent, study=None):
+        self.study = study
         self.folder = root/'research_runs'/'eia-inventory-v1'
         self.user_agent = user_agent
         self.next_check = 0
@@ -82,4 +83,9 @@ class InventoryRefresh:
         age = now-parse_timestamp(stats['released'])
         self.latest = dict(stats,status='stale' if age>timedelta(days=9) else 'observed',
                            first_seen=data['observed'],checked=now.isoformat(),revised=first!=stats)
+        if self.study:
+            try:
+                self.latest['study'] = self.study(now)
+            except Exception as exc:
+                self.latest['study'] = dict(status='review_required',error=type(exc).__name__)
         return self.latest
