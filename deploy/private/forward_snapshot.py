@@ -10,6 +10,9 @@ import sqlite3
 NEWS = 'data/rapid_events.sqlite3.news.sqlite3'
 MARKET = 'research_runs/cross-market-shadow-v1'
 OPTIONS = 'research_runs/indicative-skew-v1'
+INVENTORY = 'research_runs/eia-inventory-v1'
+QUOTES = 'research_runs/eia-paired-quotes-v1'
+FOLDERS = (MARKET, OPTIONS, INVENTORY, QUOTES)
 MANIFEST = 'forward-manifest.json'
 
 
@@ -18,12 +21,12 @@ def digest(value):
 
 
 def files(root):
-    for folder in (MARKET, OPTIONS):
+    for folder in FOLDERS:
         directory = root / folder
         if not directory.is_dir():
             raise ValueError('Missing forward research directory')
         for path in sorted(directory.glob('*.json')):
-            pattern = r'\d{4}-\d{2}-\d{2}' + (r'(\.score)?' if folder == MARKET else '') + r'\.json'
+            pattern = r'\d{4}-\d{2}-\d{2}' + (r'(\.score)?' if folder in (MARKET, INVENTORY) else '') + r'\.json'
             if not re.fullmatch(pattern, path.name):
                 raise ValueError('Unexpected archive filename')
             yield path.relative_to(root).as_posix()
@@ -53,6 +56,9 @@ def inspect(root):
         calls = db.execute('SELECT count(*) FROM headline_calls').fetchone()[0]
     hashes = {}
     forecasts = {}
+    releases = {}
+    calls_by_week = {}
+    inventory_scores = paired_quotes = 0
     scores = options = 0
     for name in [NEWS, *files(root)]:
         raw = safe(root, name).read_bytes()
@@ -61,7 +67,26 @@ def inspect(root):
             continue
         record = json.loads(raw)
         day = Path(name).name[:10]
-        if name.startswith(OPTIONS + '/'):
+        if name.startswith(INVENTORY + '/') and not name.endswith('.score.json'):
+            data = record['data']
+            if (digest(data) != record['sha'] or not data['observed']
+                    or data['payload']['metadata']['time_period']['end_date'] != day):
+                raise ValueError('Invalid inventory observation')
+            releases[day] = record['sha']
+        elif name.startswith((INVENTORY + '/', QUOTES + '/')):
+            result = record['result']
+            call = result['call']
+            quote = name.startswith(QUOTES + '/')
+            allowed = ('measured', 'outside_session', 'unavailable') if quote else ('measured', 'outside_session')
+            if (digest(result) != record['sha'] or result['status'] not in allowed
+                    or call['week'] != day or day not in releases or call['archive'] != releases[day]
+                    or calls_by_week.setdefault(day, call) != call):
+                raise ValueError('Unmatched inventory outcome')
+            if quote:
+                paired_quotes += 1
+            else:
+                inventory_scores += 1
+        elif name.startswith(OPTIONS + '/'):
             data = record['data']
             if digest(data) != record['sha'] or data['forecast'] != forecasts[day]:
                 raise ValueError('Unmatched option observation')
@@ -78,13 +103,14 @@ def inspect(root):
     if not forecasts:
         raise ValueError('Empty forecast archive')
     return dict(stories=stories, headline_calls=calls, forecasts=len(forecasts),
+                inventory=len(releases), inventory_scores=inventory_scores, paired_quotes=paired_quotes,
                 options=options, scores=scores, hashes=hashes)
 
 
 def prepare(root, output):
     names = list(files(root))
     output.mkdir(mode=0o700)
-    for folder in ('data', MARKET, OPTIONS):
+    for folder in ('data', *FOLDERS):
         (output / folder).mkdir(parents=True)
     with readonly(safe(root, NEWS)) as source, closing(sqlite3.connect(output / NEWS)) as dest:
         source.backup(dest)

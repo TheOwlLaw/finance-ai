@@ -16,7 +16,7 @@ class ForwardSnapshotTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = root = Path(temp.name)
         self.dest = root / 'copy'
-        for folder in ('data', snap.MARKET, snap.OPTIONS):
+        for folder in ('data', *snap.FOLDERS):
             (root / folder).mkdir(parents=True)
         db = sqlite3.connect(root / snap.NEWS)
         db.executescript("""
@@ -57,3 +57,28 @@ class ForwardSnapshotTests(unittest.TestCase):
         db.close()
         with self.assertRaisesRegex(ValueError, 'story version'):
             snap.prepare(self.root, self.dest)
+
+    def test_inventory_linkage(self):
+        day = '2026-12-04'
+        data = dict(observed='2026-12-09T15:31:00Z',
+                    payload=dict(metadata=dict(time_period=dict(end_date=day))))
+        sha = snap.digest(data)
+        source = self.root / snap.INVENTORY / (day+'.json')
+        source.write_text(json.dumps(dict(data=data,sha=sha)))
+        result = dict(call=dict(week=day,archive=sha,group='above'),status='measured')
+        def save(path):
+            path.write_text(json.dumps(dict(result=result,sha=snap.digest(result))))
+        quote = self.root / snap.QUOTES / source.name
+        save(quote)
+        self.assertEqual(snap.inspect(self.root)['paired_quotes'], 1)
+        save(source.with_suffix('.score.json'))
+        report = snap.prepare(self.root, self.dest)
+        self.assertEqual(report, snap.verify(self.dest))
+        self.assertEqual(report['inventory_scores'], 1)
+        result['call']['group'] = 'below'
+        save(quote)
+        with self.assertRaisesRegex(ValueError, 'Unmatched inventory'):
+            snap.inspect(self.root)
+        source.unlink()
+        with self.assertRaisesRegex(ValueError, 'Unmatched inventory'):
+            snap.inspect(self.root)
