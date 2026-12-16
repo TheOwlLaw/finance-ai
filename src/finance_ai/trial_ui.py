@@ -87,10 +87,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     if age is not None and age>=0:
         st.caption(f'Last completed worker cycle: {int(age)} seconds ago.')
 
-    filled=[order for order in snapshot['orders'] if order['filled_qty']>0]
-    marked=parse_timestamp(report.get('latest_mark_at'))
-    latest_fill=max((parse_timestamp(order['filled_at']) for order in filled if order['filled_at']),default=None)
-    measured=bool(marked and latest_fill and marked>=latest_fill)
+    comparison_status=report['comparison_status']
+    measured=comparison_status=='measured'
+    awaiting={'awaiting_fills':'Awaiting fills', 'awaiting_matched_entry':'Awaiting matched entry',
+              'awaiting_valuation':'Awaiting valuation'}
     latest=snapshot['marks'][-1] if snapshot['marks'] else None
     with st.container(horizontal=True):
         for leg,label in (('strategy','Momentum value'),('control','SPY control value')):
@@ -98,16 +98,16 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             value=f"${latest[leg+'_equity']:,.2f}" if measured else (f"${book['cash']:,.2f} cash" if not book['positions'] else 'Awaiting valuation')
             change=f"{report['returns_after_modeled_costs'][leg]:+.2%}" if measured else None
             st.metric(label,value,delta=change,border=True)
-        st.metric('Return difference',f"{report['excess_return']*100:+.2f} pp" if measured else 'Awaiting fills',border=True)
+        st.metric('Return difference',f"{report['excess_return']*100:+.2f} pp" if measured else awaiting[comparison_status],border=True)
     if measured:
         st.caption('Last valuation: '+local_time(report['latest_mark_at'])+'. Price returns include modeled costs; dividends are excluded.')
     else:
-        st.caption('Returns appear after broker fills and a subsequent valuation. No prospective performance result is available yet.')
+        st.caption('Returns appear after the first completed entry and a valuation that includes all recorded fills.')
 
     with st.container(border=True):
         st.subheader('Momentum vs SPY')
         if measured:
-            frame=pd.DataFrame(snapshot['marks'])
+            frame=pd.DataFrame(snapshot['comparison_marks'])
             frame['Time']=pd.to_datetime(frame['observed_at'],utc=True).dt.tz_convert(LOCAL)
             frame['Momentum']=frame['strategy_equity']
             frame['SPY control']=frame['control_equity']

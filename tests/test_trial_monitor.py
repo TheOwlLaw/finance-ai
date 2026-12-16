@@ -48,6 +48,36 @@ class TrialMonitorTests(unittest.TestCase):
         self.assertEqual(snapshot['report']['status'],'stopping')
         self.assertEqual(snapshot['report']['stop_reason'],'dashboard_stop_request')
 
+    def test_one_filled_leg_does_not_publish_a_benchmark_difference(self):
+        self.trial.arm(NOW)
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.trial.run_once(NOW)
+        original_quote = self.trial.market.latest_quote
+        def quote(symbol):
+            bid, ask, observed = original_quote(symbol)
+            return bid, ask, observed - timedelta(minutes=1) if symbol == 'SPY' else observed
+        with patch.object(self.trial.market, 'latest_quote', side_effect=quote):
+            self.assertEqual(self.trial.run_once(NOW)['status'], 'risk_gate_blocked')
+        snapshot = read_trial_snapshot(self.db, self.trial.trial_id)
+        self.assertEqual(snapshot['report']['comparison_status'], 'awaiting_matched_entry')
+        self.assertIsNone(snapshot['report']['excess_return'])
+        self.assertTrue(snapshot['marks'])
+        self.assertFalse(snapshot['comparison_marks'])
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        self.assertEqual(self.trial.report()['comparison_status'], 'measured')
+
+    def test_completed_cash_decision_has_measurable_spy_control(self):
+        with patch('finance_ai.paper_trial.choose_target', return_value=None):
+            self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        report = self.trial.report()
+        self.assertEqual(report['comparison_status'], 'measured')
+        self.assertEqual(report['returns_after_modeled_costs']['strategy'], 0)
+        self.assertGreater(report['excess_return'], 0)
+
     def test_missing_and_tampered_trial_do_not_fabricate_results(self):
         self.assertEqual(read_trial_snapshot(self.db,'missing')['report'],{'status':'not_armed'})
         self.trial.arm(NOW)
