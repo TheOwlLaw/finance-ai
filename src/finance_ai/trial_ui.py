@@ -15,6 +15,7 @@ from .storage import Database
 from .momentum_context import load_context
 from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
+from .official_deals import read_deals
 from .timeutils import parse_timestamp,utc_now
 from .trial_ledger import read_trial_snapshot,request_trial_stop
 from .trial_monitor import runtime_snapshot
@@ -248,6 +249,22 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"Oldest pending forecast from {evaluation['day']} · {evaluation['completed']} of 21 sessions complete.")
             elif evaluation['status'] == 'measured':
                 st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
+
+    with st.expander('White House deal announcements'):
+        st.caption('Review only. Reports naming the same issuer and dollar amount within 30 days may describe one deal. Distinct deals can share a value. No orders are generated.')
+        try:
+            deals = read_deals(database_path)
+        except (OSError, sqlite3.Error, ValueError):
+            st.warning('The official article archive could not be read.')
+        else:
+            if not deals:
+                st.caption('No qualifying company deals in the captured articles.')
+            for deal in deals[:10]:
+                lag = (deal['observed'] - deal['published']).total_seconds()/3600
+                st.write(f"{deal['symbol']} · {deal['evidence']}")
+                st.caption(f"Published {local_time(deal['published'].isoformat())} · First seen {local_time(deal['observed'].isoformat())} · Delay {lag:.1f} hours")
+                for index, url in enumerate(deal['sources'], 1):
+                    st.link_button(f"{deal['symbol']} {deal['dollars']:,} | Source {index} · {url.rstrip('/').split('/')[-1]}", url)
 
     with st.expander('Watchlist news'):
         try:

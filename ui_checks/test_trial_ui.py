@@ -78,6 +78,15 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(app.dataframe[-1].value.iloc[0]['Statement direction'],'raised')
         self.calls.assert_not_called()
 
+    def test_deal_review_shows_delay_without_broker(self):
+        from datetime import timedelta
+        item = dict(symbol='BA', dollars=1000000, evidence='Boeing signed a $1 million contract',
+                    published=NOW-timedelta(hours=27), observed=NOW, sources=['https://www.whitehouse.gov/releases/test/'])
+        with patch('finance_ai.trial_ui.read_deals', return_value=[item]):
+            app = self.app()
+        self.assertTrue(any('Delay 27.0 hours' in text.value for text in app.caption))
+        self.calls.assert_not_called()
+
     def test_watchlist_headline_reads_local_archive(self):
         from finance_ai.tagged_news import collect
         from unittest.mock import Mock
