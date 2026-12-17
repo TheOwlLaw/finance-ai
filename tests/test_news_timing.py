@@ -76,5 +76,9 @@ class NewsTimingTests(TestCase):
             row = b.fetch()[0]
             self.assertEqual(row.source_metadata['primary_error'],'NewsCooldown')
             self.assertEqual(row.source_metadata['query'],b.targeted)
-            self.assertIn('endorses',fetch.call_args.args[0])
+            from urllib.parse import parse_qs, urlsplit
+            actual = parse_qs(urlsplit(fetch.call_args.args[0]).query)['q'][0]
+            self.assertEqual(actual,b.targeted.replace(' sourcelang:english','')+' when:6h')
+            self.assertEqual(row.source_metadata['rss_query'],actual)
+            self.assertNotIn('when%3A',fetch.call_args_list[1].args[0])
             self.assertEqual(fetch.call_count,3)

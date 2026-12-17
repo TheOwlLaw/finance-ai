@@ -111,12 +111,16 @@ class GdeltNewsAdapter:
         return list({record.external_id: record for record in records}.values())
 
     def _fetch_rss_fallback(self, primary_error: Exception) -> list[SourceRecord]:
+        query = self.query.replace(" sourcelang:english", "")
+        # Keep the bounded RSS result set focused on the forward study's intake window.
+        if self.query == StatementNewsAdapter.targeted:
+            query += " when:6h"
         url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({
-            "q": self.query.replace(" sourcelang:english", ""), "hl": "en-US", "gl": "US", "ceid": "US:en",
+            "q": query, "hl": "en-US", "gl": "US", "ceid": "US:en",
         })
         payload = self._download(url, timeout=12, attempts=2,
                               accept="application/rss+xml, application/xml")
-        records = parse_xml_feed(payload, self.name, utc_now(), event_category, self.metadata)
+        records = parse_xml_feed(payload, self.name, utc_now(), event_category, {**self.metadata, "rss_query": query})
         return [replace(record, authority=SourceAuthority.SECONDARY_NEWS,
                         source_metadata={**record.source_metadata, "transport": "google_news_rss_fallback",
                                          "primary_error": type(primary_error).__name__})
