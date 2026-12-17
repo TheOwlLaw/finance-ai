@@ -1030,3 +1030,15 @@ Run `python -m finance_ai.unanimous_leader` on the dollar study's adjusted price
 | From 2024 | 53.14% | 55.71% | 50.24% | 11/21 | 17.66% |
 
 Across 2017 through 2023 alone the model beat SPY only 4 times in 21 schedules. The full-period median drawdown matched SPY. In the recent period the model's cumulative net returns ranged from -3.71% to +83.78%, while SPY ranged from +46.27% to +53.48%. The schedules overlap and changing the initial date changes subsequent rebalances. The December 16 research selection was SPY. The large timing dependence and full-period shortfall argue against promotion.
+
+### Spreading entries across 21 sessions
+
+Run `python -m finance_ai.leadership_ramp`. Divide initial capital equally across 21 schedules, starting one each trading day. Each schedule trades every 21 sessions using the previous close and next open. Uninvested cash earns zero. SPY follows the same purchase schedule. Both pay 10 basis points per side including final liquidation. Exact fractional shares are assumed.
+
+| Period | Median model net | Median SPY net | Median paired gap | Gap without costs | Median drawdown, model / SPY |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 214.47% | 251.91% | -37.51 pp | -8.10 pp | 30.35% / 33.79% |
+| 2017 through 2023 | 110.92% | 132.65% | -21.75 pp | -8.84 pp | 30.35% / 33.79% |
+| 2024 through Dec 16, 2026 | 44.87% | 46.78% | -1.98 pp | +2.21 pp | 13.46% / 18.75% |
+
+The 21 overlapping launch dates produced recent net returns of 42.75% to 47.89%. The narrower range comes with highly similar portfolios. The strategy lost to matched SPY after costs on every launch date across all periods. Removing costs reversed every recent comparison but none of the full-period comparisons. For the earliest launch in each period both final returns matched the arithmetic means of the separate 21 schedules in the preceding study.
