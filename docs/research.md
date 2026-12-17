@@ -733,3 +733,20 @@ Medians across 21 overlapping starts per period. Each cell shows cumulative retu
 | 2023–2026 | 30 bp | 68.28% / -12.75% | 98.07% / -27.12% | 98.91% / -18.75% | 4 | 0 |
 
 Replace one continuously held fund's returns with SPY over the same intervals, keeping other weights and proportional cost drag fixed. The median largest positive contribution in log wealth times 100 fell from 28.58 to 13.95 over the full period. Holding cash when fewer than three qualify can also reduce risk. The basket failed the SPY return comparison in every period. No change to paper orders.
+
+### Credit confirmation for equity declines
+
+Run `python -m finance_ai.credit_confirmation`. Stay in SPY unless both SPY and HYG/LQD fell over the preceding 21 sessions, then use the 126-session momentum choice. The same fallback applies to each single-signal control. HYG/LQD also reflects differences in interest-rate exposure. Use the following open, 21-session rebalancing, terminal liquidation and 21 staggered starts. Each period restarts independently. The screen requires 14 wins against each of SPY and the equity-only signal plus median drawdown no worse than SPY in every period. All windows use previously explored data.
+
+Median cumulative returns through October 30, 2026 where applicable. Win counts compare the combined rule with each control on paired starts.
+
+| Period | Cost per side | Both | Equity only | Credit only | SPY | Wins vs SPY | Wins vs equity | Median drawdown both / SPY |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2017–2026 | 10 bp | 199.89% | 234.44% | 138.46% | 285.86% | 2 | 8 | -33.72% / -33.79% |
+| 2017–2022 | 10 bp | 43.50% | 55.35% | 12.19% | 86.24% | 0 | 4 | -33.72% / -33.79% |
+| 2023–2026 | 10 bp | 113.83% | 98.90% | 100.98% | 99.71% | 14 | 16 | -16.65% / -18.75% |
+| 2017–2026 | 30 bp | 161.22% | 172.72% | 83.86% | 284.32% | 0 | 12 | -34.52% / -33.79% |
+| 2017–2022 | 30 bp | 31.94% | 37.23% | -3.62% | 85.49% | 0 | 6 | -34.52% / -33.79% |
+| 2023–2026 | 30 bp | 107.80% | 82.88% | 81.53% | 98.91% | 14 | 17 | -16.98% / -18.75% |
+
+Rejected. Only the later period passed. The December 16 archive shows SPY down 5.92% and HYG/LQD down 1.56% over 21 sessions with DBC leading. A post hoc check starting in 2017 took the first matching DBC signal and skipped overlapping holding periods. Between the next open and the 21st close, DBC beat SPY four times in eight comparisons. At 10 bp per side on both funds the median gap was +0.81 percentage points, ranging from -18.05 to +10.37. Four observations came from 2022. No change to paper orders.
