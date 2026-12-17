@@ -1095,3 +1095,16 @@ Run `python -m finance_ai.retention_proxies` after preparing the dollar study ca
 | All seven substitutions | -40.17 | -18.19 | -88.11 |
 
 QQQ and VUG had a daily return correlation of 0.9802 on the full input panel. Both rose or both failed to rise on 92.45% of days. Substituting VUG still reversed all 21 full-period comparisons. Fund differences can change relative rankings, subsequent holdings and realized returns. These funds have distinct exposures and share the same historical period. This sensitivity test limits confidence in generalizing the original result.
+
+### Separate the growth signal from the fund held
+
+Run `python -m finance_ai.growth_cross` after the ETF substitution study. One fund supplies growth prices for all rankings and retention decisions. A second fund supplies execution prices and valuations whenever the growth allocation is selected. Other funds, schedules and costs stay fixed. Both original pairings reproduced the prior results for all 63 period and launch combinations.
+
+| Signal / holding | 2017 to 2023 | 2024 to Dec 16, 2026 | Full period |
+| --- | ---: | ---: | ---: |
+| QQQ / QQQ | +54.82 | -8.15 | +59.66 |
+| QQQ / VUG | +27.48 | -4.87 | +34.03 |
+| VUG / QQQ | -19.71 | -20.39 | -67.97 |
+| VUG / VUG | -31.49 | -17.90 | -75.87 |
+
+Cells are mean cumulative net percentage points versus matched SPY across 21 overlapping starts. Switching the signal changed 21.58% of full-period allocation decisions, counting both growth funds as one category. Averaging the two substitution orders attributes -118.76 points to the signal and -16.76 to the holding. This accounting splits their interaction equally. Every recent pairing lagged SPY on average, so the result does not justify changing the trial.
