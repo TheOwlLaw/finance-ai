@@ -1015,3 +1015,7 @@ The separate historical SIP check uses a 15-second maximum age, five-second maxi
 Run `python -m finance_ai.headline_quotes 2026-12-17` for an assigned session after 10:46 ET. The dashboard shows the last 20 archived sessions. Each symbol and SPY must have fresh historical SIP quotes within five seconds of one another at 09:35, 09:35:05 and 10:30 ET. Both legs use the recheck ask and exit bid without extra fees. Failed checks leave returns blank. A pass cannot guarantee real-time IEX availability or execution.
 
 On December 17 the four comparison stocks passed. The DOE pilot failed all three spread checks. No qualifying pilot return was established. The manual replay is separate from the scheduled close-based evaluation.
+
+Run one local instance of `python -m finance_ai.headline_quote_watch` from the checkout root for automated replay. It checks assigned sessions every 15 minutes while running, starting at 10:46 ET for normal sessions. The replay also checks the broker calendar and actual opening time. Each cycle catches up at most two successful archives, newest first. Only previously recorded assignments are eligible. Missing stories and missed orders cannot be recovered this way.
+
+The process prints waiting, verified, pending and conflicting session dates. Verification compares the archive digest, day, assignments and ticker set. Conflicts need inspection and remain untouched. Network failures are retried on later cycles. This local process does not wake the computer or restart after reboot.

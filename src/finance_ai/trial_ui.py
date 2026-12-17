@@ -370,7 +370,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
 
     with st.expander('Headline liquidity replay'):
         from .headline_quotes import table
-        st.caption('Manual SIP replay of up to 20 archived sessions. Both quotes must pass at 09:35, 09:35:05 and 10:30 ET. Excess uses the recheck ask and exit bid for each leg. No fees or fills. Blank returns indicate failed checks.')
+        st.caption('Delayed SIP replay of up to 20 archived sessions. Both quotes must pass at 09:35, 09:35:05 and 10:30 ET. Excess uses the recheck ask and exit bid for each leg. No fees or fills. Blank returns indicate failed checks.')
         try:
             checks = table(Path(project_root))
         except (OSError, ValueError, KeyError, TypeError):

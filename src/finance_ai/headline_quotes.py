@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+from uuid import uuid4
 
 from .config import Settings
 from .headline_study import active_policies
@@ -83,7 +84,7 @@ def main(day):
         if previous != dict(payload=payload,sha=digest(payload)):
             raise ValueError('Archive differs from replay')
         return
-    temp = path.with_suffix('.tmp')
+    temp = path.with_suffix('.'+uuid4().hex+'.tmp')
     with temp.open('x') as stream:
         json.dump(dict(payload=payload,sha=digest(payload)),stream,allow_nan=False)
     temp.rename(path)
