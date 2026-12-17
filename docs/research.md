@@ -644,3 +644,15 @@ Run `python -m finance_ai.momentum_timing_control`. For each of the 21 starts ab
 | 20271216 | 499 to 500 | -39.36 pp | 32.6% |
 
 Each run used 2,000 initial swap proposals then sampled every 100 proposals for 500 paths per start. The paths are dependent and local swaps may not reach every feasible schedule. The spread between seeds illustrates uncertainty in the size of the gap. The controls use retrospective exposure counts and cannot be traded prospectively. The improvement over the original rule gives little evidence of useful timing once allocation differences are removed.
+
+## Equal-weight leadership
+
+Run `python -m finance_ai.leadership_rotation`. Every 21 sessions, choose RSP when the RSP/SPY adjusted close ratio has risen over 63 sessions and QQQ otherwise. Switch at the following open, retain unchanged positions and sell at the final close. The fixed mix starts half in each and drifts. Each period restarts independently. Results are median cumulative returns across 21 overlapping start offsets with 10 bp per side on every portfolio.
+
+| Period | Rotation | SPY | RSP | QQQ | Fixed mix | Rotation beats SPY |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2017 through 2022 | 113.13% | 86.24% | 78.33% | 126.42% | 102.39% | 21/21 |
+| 2023 through Dec 16, 2026 | 44.67% | 83.97% | 50.23% | 134.20% | 91.77% | 0/21 |
+| Full period | 216.23% | 255.45% | 180.75% | 454.97% | 317.88% | 5/21 |
+
+**Rejected.** At 30 bp the full-period rotation beat SPY in zero schedules. On December 16, RSP had declined 1.67% over 63 sessions despite a 7.45% rise in the RSP/SPY ratio. Relative leadership can arise while both funds lose money. QQQ is an imperfect proxy for large-company leadership because its exposures also differ by industry. Data digest for 2,755 aligned adjusted SIP sessions including warmup is `7a0725505471cdc589dbdbeb12cc3af4b0052bbd67cab15f510cd06223e811e7`.
