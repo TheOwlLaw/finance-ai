@@ -41,6 +41,24 @@ def measure(day, market):
     return dict(row,status='measured',entry=entry,exit=exit_quotes,returns=returns)
 
 
+def verify(row, day):
+    from .afternoon_report import check_quotes
+    if row['day'] != day or day >= '2026-12-17':
+        raise ValueError('Unexpected archive date')
+    if row['status'] in ('missing minute', 'unavailable'):
+        return
+    if row['status'] != 'measured':
+        raise ValueError('Unexpected archive status')
+    prediction = predict(row['first'], row['last'])
+    if any(row[k] != v for k, v in prediction.items()):
+        raise ValueError('Incorrect breadth call')
+    check_quotes(row['entry'], at(day, '13:00'))
+    check_quotes(row['exit'], at(day, '15:50'))
+    expected = {s: row['exit'][s]['bid']/row['entry'][s]['ask']-1 for s in FUNDS}
+    if expected != row['returns']:
+        raise ValueError('Incorrect historical quote return')
+
+
 def summarize(rows):
     valid = [r for r in rows if r['status']=='measured']
     result = {}
@@ -51,14 +69,14 @@ def summarize(rows):
     return result
 
 
-def main():
+def main(sessions=20):
     ROOT.mkdir(parents=True,exist_ok=True)
     settings = Settings.from_env()
     auth = settings.alpaca_api_key,settings.alpaca_secret_key
     market = AlpacaMarketData(*auth,feed='sip')
-    calendar = AlpacaPaperBroker(*auth).calendar('2026-11-01','2026-12-16')
-    days = [r['date'] for r in calendar if r['close'][:5]=='16:00' and r['open'][:5]=='09:30'][-20:]
-    if len(days)!=20 or days!=sorted(set(days)) or days[-1]!='2026-12-16':
+    calendar = AlpacaPaperBroker(*auth).calendar('2026-06-01','2026-12-16')
+    days = [r['date'] for r in calendar if r['close'][:5]=='16:00' and r['open'][:5]=='09:30'][-sessions:]
+    if len(days)!=sessions or days!=sorted(set(days)) or days[-1]!='2026-12-16':
         raise ValueError('Unexpected session calendar')
     rows = []
     for day in days:
@@ -67,12 +85,14 @@ def main():
             store(path,measure(day,market))
             sleep(1)
         row = load(path)
-        if row['day']!=day:
-            raise ValueError('Unexpected archive date')
+        verify(row, day)
         rows.append(row)
         print(day,row['status'],row.get('target'),row.get('reason',''),flush=True)
     print(Counter(r['status'] for r in rows),summarize(rows))
 
 
 if __name__=='__main__':
-    main()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--sessions', type=int, choices=(20, 63), default=20)
+    main(parser.parse_args().sessions)

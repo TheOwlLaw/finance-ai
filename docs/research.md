@@ -1185,3 +1185,15 @@ Run `python -m finance_ai.headline_close 2026-12-17` after the headline liquidit
 | WMT comparison | -0.675 | -0.501 |
 
 Daily returns use the stock open and close with 10 basis points per side against gross SPY. The manual quote replay crosses displayed SIP spreads for both legs at 09:35:05 and 15:59:55 ET with no additional fees. Timing and cost assumptions both differ. These are retrospective estimates without broker fills.
+
+### Afternoon breadth replay over 63 full sessions
+
+Run `python -m finance_ai.afternoon_history --sessions 63` with Alpaca historical access, then `python -m finance_ai.afternoon_timing`. These sessions end before the first prospective call. The rule uses 09:35 to noon sector returns and buys RSP if at least six sectors beat SPY, otherwise QQQ. Each fund enters at the 13:00 Eastern ask and exits at the 15:50 bid. These quotes approximate fills. SPY covers the same hours only.
+
+| 2026 dates | Sessions | Mean return (bp) | Mean excess over SPY (bp) | Wins vs SPY |
+|---|---:|---:|---:|---:|
+| Sep 17 to Nov 16 | 43 | 2.653 | 5.027 | 22 |
+| Nov 17 to Dec 16 | 20 | -12.748 | -4.738 | 9 |
+| Combined | 63 | -2.236 | 1.927 | 31 |
+
+All sessions had usable quotes. Adding an illustrative two basis points of round-trip friction reduces the rule's mean to -4.236 bp. Across 63 circular shifts of the choices, including the original, 17 matched or beat the observed mean. This descriptive check preserves 27 QQQ and 36 RSP choices and does not establish statistical significance. The recent reversal and negative absolute return leave this rule in observation only.
