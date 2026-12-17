@@ -39,6 +39,20 @@ def render(database: Path):
                              column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
             else:
                 st.caption("No matching headlines in the local archive.")
+    with st.expander("Energy Department financing"):
+        from .doe_financing import collect, recent
+        st.caption("Manual newsroom scan of up to five linked financing releases. Flags describe the first matching paragraph. Verify terms before interpreting amounts. Research only.")
+        if st.button("Scan DOE newsroom"):
+            try:
+                added = collect(root)
+                st.caption(f"{added} new release versions saved.")
+            except (OSError, ValueError, sqlite3.Error):
+                st.warning("Scan incomplete. Showing saved releases.")
+        for item in recent(root):
+            st.link_button(item['title'],item['url'])
+            st.write(item['flags'],item['amounts'])
+            st.caption(f"Published {item['published']} | First recorded {item['observed']}")
+            st.text(item['evidence'])
     st.caption("Flags identify patterns for human review. They do not establish insider trading, wrongdoing, or knowledge of nonpublic information.")
     monitor = TradeMonitor(root / "public_official_trades.sqlite3")
     demo = st.toggle("Explore a fictional example", value=False)
