@@ -71,6 +71,10 @@ class ObserverService:
             self.database.seed_asset_intelligence(self.asset_intelligence, utc_now())
 
     def run_once(self, force: bool = True) -> dict[str, int]:
+        with self.database.ingestion_session():
+            return self._ingest(force)
+
+    def _ingest(self, force: bool) -> dict[str, int]:
         totals = {"seen": 0, "created": 0, "versions": 0, "scheduled": 0, "theses": 0,
                   "reactions": 0, "stock_impacts": 0}
         for source in self.sources:

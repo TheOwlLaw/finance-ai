@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+from threading import local
 
 from .analytics import (calibration_table, normalized_reason, reaction_features,
                         rejection_stage, signal_type_for)
@@ -665,9 +666,30 @@ CREATE INDEX IF NOT EXISTS idx_shadow_status ON shadow_signals(evaluation_status
 class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._ingestion = local()
+
+    @contextmanager
+    def ingestion_session(self):
+        """Reuse one idle handle on this thread, never a transaction."""
+        with self.connect() as connection:
+            self._ingestion.idle = connection
+            try:
+                yield
+            finally:
+                self._ingestion.idle = None
 
     @contextmanager
     def connect(self):
+        idle = getattr(self._ingestion, 'idle', None)
+        if idle is not None:
+            # Nested calls must still see only committed writes.
+            self._ingestion.idle = None
+            try:
+                with idle:
+                    yield idle
+            finally:
+                self._ingestion.idle = idle
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
