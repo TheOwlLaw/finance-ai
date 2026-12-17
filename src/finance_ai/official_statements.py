@@ -165,9 +165,8 @@ def coverage_groups(rows):
     return result[::-1]
 
 
-def coverage_audit(database, rows):
+def _study_calls(database, policy):
     from .tagged_news import archive_path
-    groups = coverage_groups(rows)
     path = archive_path(database)
     calls = {}
     if path.exists():
@@ -175,7 +174,13 @@ def coverage_audit(database, rows):
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_calls'").fetchone():
                 calls = {article:(title,symbol,session,excess) for article,title,symbol,session,excess in db.execute(
                     """SELECT h.article,s.title,h.symbol,h.session,h.excess FROM headline_calls h
-                       JOIN stories s USING(article,version) WHERE h.policy=?""",(statement_policy(),))}
+                       JOIN stories s USING(article,version) WHERE h.policy=?""",(policy,))}
+    return calls
+
+
+def coverage_audit(database, rows):
+    groups = coverage_groups(rows)
+    calls = _study_calls(database,statement_policy())
     output = []
     for group in groups:
         row = group['first']
@@ -192,3 +197,42 @@ def coverage_audit(database, rows):
                 state = 'Awaiting session'
         output.append(dict(**row,reports=group['reports'],state=state,score=score))
     return output
+
+
+def reported_ceiling(title):
+    """Read only the explicit upper bound associated with the matched ticker."""
+    headline = ' '.join(title.split()).rsplit(' - ',1)[0]
+    if not PURCHASES[0].fullmatch(headline):
+        return None
+    amount = re.search(r', Buying Up To \$([1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*) Of [A-Z]{1,5}$',headline)
+    if amount:
+        digits = amount[1].replace(',','')
+        if len(digits)<=15:
+            return int(digits)
+
+
+def purchase_audit(database, rows):
+    calls = _study_calls(database,PURCHASE_POLICY)
+    groups = {label:[] for label in ('At least $100,000','Below $100,000','Unavailable')}
+    details = []
+    for row in rows:
+        ceiling = reported_ceiling(row['headline'])
+        label = ('Unavailable' if ceiling is None else
+                 'At least $100,000' if ceiling>=100000 else 'Below $100,000')
+        call = calls.get('purchase-'+digest(row['url']))
+        state, score = 'Outside study', None
+        if call and call[:2]==(row['headline'],row['symbol']):
+            session = call[2]
+            if session=='duplicate':
+                state = 'Session duplicate'
+            else:
+                score = call[3] if session else None
+                state = 'Scored' if score is not None else 'Pending'
+                groups[label].append(score)
+        details.append(dict(**row,ceiling=ceiling,state=state,score=score))
+    summary = []
+    for label, values in groups.items():
+        scored = [x for x in values if x is not None]
+        summary.append(dict(group=label,registered=len(values),scored=len(scored),
+                            mean=sum(scored)/len(scored) if scored else None))
+    return details,summary

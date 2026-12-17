@@ -1,7 +1,7 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
 import sqlite3
-from .official_statements import reports, coverage_audit, purchase
+from .official_statements import reports, coverage_audit, purchase, purchase_audit
 from pathlib import Path
 import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
@@ -16,13 +16,19 @@ def render(database: Path):
         st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")
         try:
-            candidates = reports(database,purchase)
+            candidates, bands = purchase_audit(database,reports(database,purchase))
         except (OSError, ValueError, sqlite3.Error):
             st.warning("News archive unavailable.")
         else:
+            st.caption("Exploratory comparison by reported upper bound. A $100,000 ceiling can include much smaller purchases. Means use scored reports only and may share trading dates.")
+            st.dataframe([{'Reported ceiling':b['group'],'Registered':b['registered'],'Scored':b['scored'],
+                           'Mean excess vs SPY':f"{b['mean']*100:+.2f} pp" if b['mean'] is not None else 'No scores'}
+                          for b in bands],hide_index=True)
             if candidates:
                 st.dataframe([{'Observed (UTC)':r['observed'],'Official as reported':r['speaker'],
-                               'Ticker':r['symbol'],'Headline':r['headline'],'Source':r['url']}
+                               'Ticker':r['symbol'],'Reported ceiling':f"${r['ceiling']:,}" if r['ceiling'] else 'Unavailable',
+                               'Study':r['state'],'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A',
+                               'Headline':r['headline'],'Source':r['url']}
                               for r in candidates[:50]],hide_index=True,
                              column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
             else:

@@ -155,3 +155,31 @@ class PurchaseTests(TestCase):
                     db.commit()
                     self.assertEqual(run(day),expected)
                 self.assertEqual(study.execute('SELECT count(*) FROM headline_calls').fetchone()[0],2)
+
+    def test_reported_ceiling_is_not_an_amount_estimate(self):
+        from finance_ai.official_statements import reported_ceiling
+        for value, expected in [('100,000',100000),('5000',5000),('1,000,000',1000000),
+                                ('10,00',None),('0',None),(',',None)]:
+            headline = f'Rep. Doe Buys Apple Stock, Buying Up To ${value} Of AAPL - Example'
+            self.assertEqual(reported_ceiling(headline),expected)
+        self.assertIsNone(reported_ceiling('Trump Buys Shares of Apple (NASDAQ:AAPL) - $500,000'))
+
+    def test_purchase_groups_use_registered_first_headline_only(self):
+        from finance_ai.official_statements import purchase_audit, digest
+        from unittest.mock import patch
+        rows,calls=[],{}
+        for i,(amount,day,score) in enumerate([('100,000','2026-12-18',0.0),
+                ('15,000','2026-12-18',-.05),('50,000',None,None),
+                ('100,000','duplicate',.25),('500,000','2026-12-18',.5),
+                (None,'2026-12-18',.01)]):
+            title=(f'Rep. Doe Buys Apple Stock, Buying Up To ${amount} Of AAPL' if amount else
+                   'Rep. Doe Buys Shares of Apple (NASDAQ:AAPL)')
+            url=f'https://example.org/{i}'
+            rows.append(dict(url=url,headline=title,symbol='AAPL'))
+            calls['purchase-'+digest(url)]=(title if i!=4 else 'Earlier title','AAPL',day,score)
+        with patch('finance_ai.official_statements._study_calls',return_value=calls):
+            details,summary=purchase_audit(None,rows)
+        self.assertEqual([(r['registered'],r['scored'],r['mean']) for r in summary],
+                         [(1,1,0.),(2,1,-.05),(1,1,.01)])
+        self.assertEqual(details[4]['state'],'Outside study')
+        self.assertIsNone(details[3]['score'])
