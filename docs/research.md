@@ -866,3 +866,9 @@ Separately, excluding GLD from the eligible universe and reranking at every deci
 The fallback now favors items aged zero to 15 minutes at receipt, then items up to six hours old, then remaining records including missing or future timestamps. Publisher ordering is preserved within tiers. Responses of 75 or fewer stay unchanged. This uses the same requests and per-response limit.
 
 Replay of 70 world-news and 74 statement RSS payloads in the local raw archive from December 17, 2026, 02:00 to 06:07:33 UTC counted distinct external IDs within each feed. Within 15 minutes of publication the world-news count rose from 7 to 12 and statements remained at 14. Within six hours the counts rose from 42 to 62 and 121 to 131 respectively. No previously selected IDs in either window were lost in this sample. Older items can be displaced. The replay measures coverage in saved responses, with no historical insertion into forward studies and no inference about profitability.
+
+### Auditing forward news timing
+
+Run `python -m finance_ai.headline_timing_audit` after session assignment. It reads the local study database and requests the Alpaca calendar. It checks publication, observation and registration order, the earliest open with at least 15 minutes of lead time, scheduled close, duplicate exclusion and any stored score against its recorded bars and 16-minute delay. An unassigned call fails the audit until scheduling finishes. The check cannot independently verify the publisher timestamp or archived prices.
+
+Before the December 17 open, WMT, V, AMZN and CVX were comparison observations. FRVO was the separate conditional financing pilot. All five were unscored and the second CVX article was excluded. These research observations do not place orders.
