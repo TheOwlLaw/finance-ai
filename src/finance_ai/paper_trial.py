@@ -261,15 +261,23 @@ class ProspectivePaperTrial:
             raise TrialGateError(f'{symbol} trial quote spread exceeds limit')
         return (bid+ask)/2,stamp
 
+    def _require_fresh(self, stamps, reference):
+        for stamp in stamps:
+            age = (reference-ensure_utc(stamp)).total_seconds()
+            if not 0 <= age <= self.plan['max_quote_age_seconds']:
+                raise TrialGateError('trial quote expired during checks')
+
     def _mark(self,current,session):
         books=self.books()
         quotes={symbol:self._quote(symbol,current) for book in books.values() for symbol in book['positions']}
+        observed = self._clock_time(current)
+        self._require_fresh((stamp for _,stamp in quotes.values()), observed)
         if quotes and (max(stamp for _,stamp in quotes.values())-min(stamp for _,stamp in quotes.values())).total_seconds()>self.plan['max_mark_skew_seconds']:
             raise TrialGateError('trial mark timestamps are not aligned closely enough')
         marks={leg:book['cash']+sum(qty*quotes[symbol][0] for symbol,qty in book['positions'].items()) for leg,book in books.items()}
         with self.database.connect() as c:
             c.execute('''INSERT INTO paper_trial_marks(trial_id,observed_at,execution_session,strategy_equity,control_equity,payload_json)
-                VALUES (?,?,?,?,?,?)''',(self.trial_id,isoformat(current),session,marks['strategy'],marks['control'],
+                VALUES (?,?,?,?,?,?)''',(self.trial_id,isoformat(observed),session,marks['strategy'],marks['control'],
                     json.dumps({'books':books,'quotes':{s:{'mid':v,'observed_at':isoformat(t)} for s,(v,t) in quotes.items()}},sort_keys=True)))
         return marks
 
@@ -288,7 +296,7 @@ class ProspectivePaperTrial:
                 (key,self.trial_id,leg,session,symbol,side,notional,quantity,isoformat(current),isoformat(current)))
             return dict(c.execute('SELECT * FROM paper_trial_orders WHERE client_order_id=?',(key,)).fetchone())
 
-    def _claim_submission(self, row, current):
+    def _claim_submission(self, row, current, stamps):
         """Claim only a never-submitted intent after the last network checks."""
         with self.database.connect() as c:
             c.execute('BEGIN IMMEDIATE')
@@ -315,6 +323,7 @@ class ProspectivePaperTrial:
                         or evidence['target']!=decision['target'] or expected!=row['symbol']):
                     raise ValueError('trial order differs from signal evidence')
             reference = self._clock_time(current)
+            self._require_fresh(stamps, reference)
             if not lease or lease['owner']!=self._lease_owner or parse_timestamp(lease['expires_at'])<=reference:
                 raise TrialGateError('trial lease lost during checks')
             if state[0]!='stopping':
@@ -371,15 +380,16 @@ class ProspectivePaperTrial:
         asset=self.broker.asset(row['symbol'])
         if not asset.get('tradable') or not asset.get('fractionable'):
             raise TrialGateError('trial requires a tradable fractional asset')
-        if row['side'] == 'buy' and trial_state['first_session'] is None:
-            self._check_initial_pair(row, current)
-        self._quote(row['symbol'],current)
         self._reserve([row['symbol']],current)
+        stamps = []
+        if row['side'] == 'buy' and trial_state['first_session'] is None:
+            stamps.extend(self._check_initial_pair(row, current))
+        stamps.append(self._quote(row['symbol'],current)[1])
         if row['side']=='sell':
             available=self.books()[row['leg']]['positions'].get(row['symbol'],0)
             if float(row['quantity'])>available+1e-8:
                 raise ValueError('trial exit exceeds owned leg quantity')
-        self._claim_submission(row, current)
+        self._claim_submission(row, current, stamps)
         try:
             if row['side']=='buy':
                 order=self.broker.submit_market_notional(row['symbol'],'buy',row['notional'],row['client_order_id'])
@@ -396,7 +406,7 @@ class ProspectivePaperTrial:
         # A first entry should not begin with a known-invalid counterpart.
         # The second submission still runs the usual checks independently.
         if any(book['positions'] for book in self.books().values()):
-            return
+            return []
         with self.database.connect() as connection:
             decision = connection.execute(
                 '''SELECT target FROM paper_trial_decisions WHERE trial_id=? AND execution_session=?''',
@@ -405,11 +415,13 @@ class ProspectivePaperTrial:
         if decision is None:
             raise ValueError('First-entry order has no stored trial decision')
         counterparts = {decision['target'], self.plan['benchmark']} - {None, order['symbol']}
+        stamps = []
         for symbol in sorted(counterparts):
             asset = self.broker.asset(symbol)
             if not asset.get('tradable') or not asset.get('fractionable'):
                 raise TrialGateError(f'{symbol} trial counterpart is not tradable and fractional')
-            self._quote(symbol, current)
+            stamps.append(self._quote(symbol, current)[1])
+        return stamps
 
     def run_once(self, now: datetime | None=None):
         current=ensure_utc(now or utc_now())

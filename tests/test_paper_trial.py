@@ -331,6 +331,34 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'completed')
         self.assertEqual(self.trial.report()['stop_reason'],'evaluation_horizon_reached')
 
+    def test_counterpart_expires_during_strategy_quote(self):
+        self.arm()
+        clock = [NOW]
+        def delayed(symbol):
+            if symbol == 'DBC':
+                clock[0] = NOW + timedelta(seconds=16)
+            return 99.99, 100.01, clock[0]
+        with patch.object(self.trial, '_clock_time', side_effect=lambda _: clock[0]), patch.object(
+                self.market, 'latest_quote', side_effect=delayed):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('expired', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+
+    def test_mark_uses_completion_time_and_rejects_expired_first_leg(self):
+        self.arm()
+        self.cycle()
+        with patch.object(self.trial, '_clock_time', return_value=NOW+timedelta(seconds=4)):
+            self.trial._mark(NOW, '2026-12-14')
+        with self.db.connect() as db:
+            latest = db.execute('SELECT observed_at FROM paper_trial_marks ORDER BY id DESC').fetchone()
+        self.assertEqual(latest[0], (NOW+timedelta(seconds=4)).isoformat(timespec='microseconds'))
+        from finance_ai.paper_trial import TrialGateError
+        with patch.object(self.trial, '_clock_time', side_effect=[NOW,NOW,NOW+timedelta(seconds=16)]):
+            with self.assertRaisesRegex(TrialGateError,'expired'):
+                self.trial._mark(NOW,'2026-12-14')
+
     def test_explicit_clock_is_stable_when_broker_response_latencies_differ(self):
         original=self.broker.clock
         calls=[]
