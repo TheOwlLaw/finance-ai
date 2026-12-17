@@ -284,6 +284,54 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.trial.books()['control']['positions'],first_control)
         self.assertEqual(self.executor.reconcile()['status'],'ok')
 
+    def block_control_after_first_fill(self):
+        self.arm()
+        original = self.market.latest_quote
+        def quote(symbol):
+            if symbol=='SPY' and self.broker.rows:
+                return 99.99,100.01,self.broker.now-timedelta(minutes=1)
+            return original(symbol)
+        with patch.object(self.market,'latest_quote',side_effect=quote):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,1)
+        self.assertIsNone(self.trial.report()['excess_return'])
+
+    def test_stop_retires_only_unclaimed_control_and_sells_strategy(self):
+        self.block_control_after_first_fill()
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.positions(),[])
+        self.assertEqual(self.broker.submit_calls,2)
+        self.assertEqual([o['status'] for o in self.trial.orders() if o['leg']=='control'],['local_expired'])
+
+    def test_loss_stop_precedes_retry_of_control(self):
+        self.block_control_after_first_fill()
+        self.broker.price=70
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.trial.report()['stop_reason'],'loss_stop')
+        self.assertFalse(any(o['symbol']=='SPY' for o in self.broker.rows.values()))
+
+    def test_stop_does_not_discard_unknown_control(self):
+        self.block_control_after_first_fill()
+        with self.db.connect() as c:
+            c.execute("UPDATE paper_trial_orders SET status='unknown' WHERE leg='control'")
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'unresolved_order_waiting')
+        self.assertEqual(self.broker.submit_calls,1)
+
+    def test_delayed_control_fill_shows_skew_without_rebuying_strategy(self):
+        self.block_control_after_first_fill()
+        self.broker.now=NOW.replace(minute=46)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.broker.now=NOW+timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'submitted')
+        self.assertIsNone(self.trial.report()['excess_return'])
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.assertEqual(self.trial.report()['first_fill_skew_seconds'],86400)
+        self.assertEqual(self.broker.submit_calls,2)
+
     def test_stop_liquidates_both_legs_and_does_not_restart(self):
         self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
         self.assertEqual(self.cycle()['status'],'liquidating')

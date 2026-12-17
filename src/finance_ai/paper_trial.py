@@ -514,6 +514,34 @@ class ProspectivePaperTrial:
         minute=(current-opened).total_seconds()/60
         in_window=self.plan['entry_window_start_minutes_after_open']<=minute<=self.plan['entry_window_end_minutes_after_open']
         pending=[row for row in self.orders() if row['status'] not in TERMINAL]
+        # A locally planned second leg must not delay a stop on a filled leg.
+        # Reconcile submitted orders separately, even when their broker ID is missing.
+        local_buys = [r for r in pending if r['side']=='buy' and r['status']=='planned'
+                      and r['broker_order_id'] is None]
+        if local_buys and state['status']=='armed' and len(local_buys)==len(pending):
+            if self.books()['strategy']['positions']:
+                equity = self._mark(current,session)['strategy']
+                if equity <= self.plan['initial_cash_each_leg']-self.plan['strategy_loss_stop_dollars']:
+                    self.request_stop('loss_stop')
+                    state = self.state()
+        if local_buys and state['status']=='stopping':
+            with self.database.connect() as c:
+                c.execute('BEGIN IMMEDIATE')
+                for buy in local_buys:
+                    expired = c.execute("""UPDATE paper_trial_orders SET status='local_expired',updated_at=?
+                        WHERE trial_id=? AND client_order_id=? AND status='planned' AND side='buy'
+                        AND broker_order_id IS NULL AND filled_qty=0
+                        AND NOT EXISTS (SELECT 1 FROM paper_trial_quotes WHERE client_order_id=?)
+                        AND EXISTS (SELECT 1 FROM paper_trials WHERE trial_id=? AND status='stopping')
+                        AND EXISTS (SELECT 1 FROM paper_trial_leases WHERE trial_id=? AND owner=? AND expires_at>?)""",
+                        (isoformat(current),self.trial_id,buy['client_order_id'],buy['client_order_id'],
+                         self.trial_id,self.trial_id,self._lease_owner,isoformat(self._clock_time(current))))
+                    if expired.rowcount != 1:
+                        raise TrialGateError('cannot retire a changed or claimed trial buy')
+                    c.execute("""UPDATE paper_trial_decisions SET status='stopped'
+                        WHERE trial_id=? AND execution_session=? AND status='planned'""",
+                        (self.trial_id,buy['execution_session']))
+            pending = [r for r in pending if r not in local_buys]
         for row in pending:
             if state['status']=='stopping' and row['broker_order_id'] and row['side']=='buy':
                 self.broker.cancel_order(row['broker_order_id'])
