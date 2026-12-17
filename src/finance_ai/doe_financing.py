@@ -62,3 +62,45 @@ def recent(root):
     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
         db.row_factory = sqlite3.Row
         return [dict(r) for r in db.execute('SELECT * FROM releases ORDER BY observed DESC LIMIT 20')]
+
+# Manually reviewed release versions only. The hash covers the URL, publication
+# time, title, terms and evidence. New issuers require independent verification.
+REVIEWED = {
+    '6ed81e0db6f2e3372a21642de8862f04c8cb8c621ef1f342124e5620dbf552bb':
+        ('FRVO', 'DOE conditional loan / FRVO pilot'),  # SEC CIK 1853868
+}
+POLICY = 'doe-reviewed-next-open-v1'
+
+
+def capture_financing(db, database, clock):
+    from datetime import timedelta
+    from .strategy_experiment import digest
+    path = Path(database).parent/'doe_financing.sqlite3'
+    if not path.is_file():
+        return 0
+    with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as source:
+        source.row_factory = sqlite3.Row
+        rows = source.execute('''SELECT * FROM releases WHERE rowid IN
+            (SELECT min(rowid) FROM releases GROUP BY url)''').fetchall()
+    count = 0
+    for release in rows:
+        row = dict(release)
+        stamp = row.pop('observed')
+        version = digest(row)
+        if version not in REVIEWED:
+            continue
+        observed, published = parse_timestamp(stamp), parse_timestamp(row['published'])
+        now = clock()
+        if not (published and observed and published <= observed <= now <= published+timedelta(hours=24)):
+            continue
+        symbol, cohort = REVIEWED[version]
+        article = 'doe-'+digest(row['url'])
+        db.execute('''INSERT OR IGNORE INTO stories
+            (article,version,observed,created,source,symbols,title,url,timely,updated)
+            VALUES (?,?,?,?,?,?,?,?,?,NULL)''',
+            (article,version,stamp,row['published'],'Department of Energy',symbol,
+             row['title'],row['url'],int(observed-published<=timedelta(minutes=15))))
+        count += db.execute('''INSERT OR IGNORE INTO headline_calls
+            (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
+            (POLICY,article,version,symbol,stamp,now.isoformat(),cohort)).rowcount
+    return count
