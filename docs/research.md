@@ -1119,3 +1119,11 @@ Run `python -m finance_ai.noon_checks` after 12:16 ET to reproduce stored cross-
 | Dec 17, 2026 | DBC +0.311% | IEF -0.142% | SPY +1.314% |
 
 These partial-session SIP ask-to-bid returns omit fees and additional slippage. The stocks and funds were never purchased by this replay. No changes to longer-horizon scores or paper orders follow from these observations.
+
+### Afternoon sector breadth comparison
+
+The December 17, 2026 call selected QQQ at 12:19:47 ET. Two of eleven sectors outpaced SPY. Registration SHA-256 is `882d199de6ad865edbbbc8bb8b2518b77fcada39891e26002ee7dca7567555f0`.
+
+Run `python -m finance_ai.afternoon_breadth --watch` from the checkout root. Every five minutes the local process checks for an eligible session and unscored registrations. It can recover delayed evaluations after sleep. Forecasts require the PC awake between 12:17 and 12:45 ET on a full session. No historical registrations are created.
+
+Compare adjusted SIP minute opens at 09:35 and 12:00 ET. If six or more of XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV and XLY strictly beat SPY, select RSP. Otherwise select QQQ. Keep both fixed alternatives and SPY for comparison. Score from 13:00 asks to 15:50 bids after 16:06 ET. Quotes require age at most 15 seconds, spread at most 15 basis points and timestamp skew at most five seconds. A failed quote check leaves the session unscored. This hypothetical study excludes fees and further slippage. It cannot place orders. The rule was designed after seeing the first morning's market performance.
