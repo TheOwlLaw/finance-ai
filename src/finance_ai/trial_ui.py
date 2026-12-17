@@ -42,7 +42,10 @@ def window_text(next_open: str, plan: dict) -> str:
     if opened is None: return 'The next entry window is not recorded yet.'
     start=(opened+timedelta(minutes=plan['entry_window_start_minutes_after_open'])).astimezone(LOCAL)
     end=(opened+timedelta(minutes=plan['entry_window_end_minutes_after_open'])).astimezone(LOCAL)
-    return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')}"
+    exchange = ZoneInfo('America/New_York')
+    eastern = f"{start.astimezone(exchange):%H:%M} to {end.astimezone(exchange):%H:%M} ET"
+    utc = f"{start.astimezone(ZoneInfo('UTC')):%H:%M} to {end.astimezone(ZoneInfo('UTC')):%H:%M} UTC"
+    return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')} | {eastern} | {utc}"
 
 
 def entry_dates(snapshot):
