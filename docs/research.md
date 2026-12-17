@@ -852,3 +852,11 @@ Run `python -m finance_ai.session_components` after building the dollar filter p
 | 2024 through Dec 16, 2026 | 79.76% | 4.19% | 55.71% | 50.24% | 21/21 | 0/21 |
 
 Returns are median cumulative simulations over overlapping schedules. On December 16 the overnight ranking selected SPY and the regular ranking selected DBC. DBC gained 4.994% during regular sessions and lost 1.663% overnight, compounding to 3.248%. The sharp historical reversal and repeated use of these periods make the recent result insufficient to replace the paper strategy.
+
+#### Dependence on gold
+
+Run `python -m finance_ai.overnight_stress` on the same adjusted panel. Across the 21 schedules starting in 2024, GLD supplied the largest single continuous holding gain relative to SPY every time. Consecutive identical picks count as one position. The prior position earns the move through the next rebalance open. The last position exits at the final close.
+
+Replacing the best positive holding with SPY reduced wins from 21 to 12 schedules. Replacing the best two reduced wins to eight. This hindsight diagnostic ranks by gross log return relative to SPY and recalculates 10 bp costs after merging adjacent identical positions. The original log wealth ratios reconcile with the simulator on every schedule.
+
+Separately, excluding GLD from the eligible universe and reranking at every decision yielded zero wins against SPY across all 21 starts in 2024 and all 21 starts in 2017 through December 16, 2026. This sensitivity test was chosen after seeing the attribution. The overlapping schedules share market history. The recent result depends heavily on gold exposure and provides weak support for using the overnight ranking alone.
