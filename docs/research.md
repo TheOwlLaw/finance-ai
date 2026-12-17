@@ -1197,3 +1197,9 @@ Run `python -m finance_ai.afternoon_history --sessions 63` with Alpaca historica
 | Combined | 63 | -2.236 | 1.927 | 31 |
 
 All sessions had usable quotes. Adding an illustrative two basis points of round-trip friction reduces the rule's mean to -4.236 bp. Across 63 circular shifts of the choices, including the original, 17 matched or beat the observed mean. This descriptive check preserves 27 QQQ and 36 RSP choices and does not establish statistical significance. The recent reversal and negative absolute return leave this rule in observation only.
+
+### Losses during a fading momentum trade
+
+After running `python -m finance_ai.fading_leader`, pass its report path to `python -m finance_ai.fading_paths`. The diagnostic verifies the price panel and endpoints, then estimates the lowest net return from the next open through the 21st close using daily closes and 10 bp per side. It misses intraday lows and does not simulate the actual paper entry window.
+
+In the archived study ending December 15, 2026, 17 nonoverlapping fading winners had a median low of −1.70% versus −2.32% for SPY. Nine finished profitable after a negative mark. Only three windows matched the December 17 setup where DBC alone had positive 126-session momentum while falling over 21 and 63 sessions. Their median low was −1.35% and worst low was −8.99%. These small samples cannot establish a loss bound or support changing the trial.
