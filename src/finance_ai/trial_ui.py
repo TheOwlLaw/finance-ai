@@ -428,6 +428,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         else:
             st.caption('No verified monthly import price reading in the local archive.')
 
+    with st.expander('Schedule 13D | Source of funds'):
+        from .ownership_review import table as ownership_table
+        st.caption('Item 3 text from initial filings. Review time may follow the original headline. No purchase is inferred from ownership alone. The original filing study remains unchanged.')
+        try:
+            ownership_rows = ownership_table(Path(project_root))
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning('Could not verify the ownership review.')
+        else:
+            if ownership_rows:
+                st.dataframe(ownership_rows, hide_index=True, column_config={
+                    'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
+            else:
+                st.caption('No reviewed 13D sources yet.')
+
     with st.expander('Headline issuer and liquidity checks'):
         from .headline_review import latest
         try:

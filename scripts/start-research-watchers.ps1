@@ -6,6 +6,7 @@ $jobs = [ordered]@{
     official = 'official_watch'
     attention = 'official_attention'
     replay = 'noon_checks'
+    ownership = 'ownership_review'
     afternoon = 'afternoon_breadth'
     'headline-quote' = 'headline_quote_watch'
 }
@@ -26,7 +27,7 @@ try {
         if ($existing) { Write-Output "$module already present"; continue }
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
-        if ($key -in @('attention','afternoon','replay')) { $arguments += '--watch' }
+        if ($key -in @('attention','afternoon','replay','ownership')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {
