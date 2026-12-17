@@ -979,3 +979,16 @@ Run `python -m finance_ai.first_hour` with the original dollar registration. Thi
 | 09:35 | +0.532% | -0.183% | +0.714 pp |
 
 These overlapping windows describe one morning. Minute opens may occur at different seconds and do not prove executable prices. The hypothetical comparison cannot replace broker fills or the registered 21-session outcome.
+
+### Can delayed import reports inform the next session?
+
+The local BLS feed first recorded the November reading of +0.8% at 11:26 ET on December 17, after the first-hour comparison. Run `python -m finance_ai.import_delay` against the archived direction study to evaluate a next-session open entry. Hold through the first or fifth session close. DBC pays 10 basis points per side against a frictionless SPY benchmark. Values are average excess returns in percentage points.
+
+| Release dates | Monthly change | Reports | One session | Five sessions |
+| --- | --- | ---: | ---: | ---: |
+| 2016 to 2022 | Higher | 51 | -0.160 | -0.233 |
+| 2016 to 2022 | Lower | 26 | -0.439 | -0.520 |
+| 2023 to October 2026 | Higher | 26 | +0.094 | +0.200 |
+| 2023 to October 2026 | Lower | 12 | +0.236 | +0.177 |
+
+In the recent sample, higher readings trailed lower readings over one session and led by only 0.023 points over five. Both groups lost to SPY in the earlier period. These are historical release dates with possible archive corrections and no proof of local receipt at the time. The direction alone does not justify a new paper rule.
