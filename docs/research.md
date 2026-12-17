@@ -28,6 +28,20 @@ Entry is the first SPY trading-session open strictly after filing day; exit is t
 
 **Rejected.** The original gate also penalizes missing-price events as full losses. Events overlap; these means are neither portfolio returns nor independent significance tests. Purchase code P is not independent verification of an exchange purchase. Delayed disclosures do not reveal contemporaneous private trading intent.
 
+### Multiple buyers at the same issuer
+
+Run `python -m finance_ai.insider_clusters` from the project root with the 15 local Form 345 archives under `data/sec_insider` and Alpaca data access. The read-only study writes to `research_runs/cluster-v1`. It reuses the original disclosure filters with sampling disabled and a $100,000 minimum per filing. Two different owner CIKs must disclose qualifying purchases for the same issuer CIK and ticker within seven calendar days. The second filing starts a 30-calendar-day issuer cooldown. Placeholder symbols are excluded.
+
+The 2023 Q1 through 2026 Q3 archives yielded 4,748 candidate filings and 588 clusters across 467 symbols after placeholder exclusions. The first qualifying filing was March 20, 2023. Measure from the next SPY session open through the twentieth session close. Returns below are event averages relative to gross SPY. Windows overlap and issuer identifiers are not verified against historical listings. The single-issuer sensitivity check uses the full archive to flag ticker ambiguity only after scoring. This is exploratory research on previously studied dates.
+
+| Filing period | Priced / signals | Mean excess at 10 bps per side | Median excess | Mean excess at 30 bps per side |
+| --- | ---: | ---: | ---: | ---: |
+| 2023 | 108 / 110 | +2.58 pp | +2.38 pp | +2.16 pp |
+| 2024 through September 2026 | 469 / 478 | -0.37 pp | -1.01 pp | -0.77 pp |
+
+**Rejected for paper trading.** Only 218 of 469 later observations beat SPY at 10 bps per side. Mean excess fell to -0.74 percentage points without the best five events, -0.42 with equal issuer weights and -0.41 excluding ambiguous symbols. Treating missing prices as total losses gave -2.25 points. The 166 priced 2026 events averaged +0.12 points at 10 bps per side, too small to survive the higher cost assumption.
+
+
 ## Prospective paper experiment
 
 `config/paper_trial_v1.json` preserves the rejected historical result and explicitly starts a new exploratory observation period. It uses the unchanged 126-session rule against real SPY paper fills, with two $100 virtual allocations, 10 bps additional modeled costs per fill, a $25 strategy loss stop, and a 63-session evaluation horizon. Broker executions and quote gates can differ from the historical simulation.
