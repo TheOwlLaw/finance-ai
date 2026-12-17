@@ -1,0 +1,12 @@
+{
+  "id":"sector-volume-forward-v1",
+  "signal":"2026-12-17",
+  "first":"2026-12-18",
+  "last":"2026-12-24",
+  "sessions":5,
+  "feed":"sip",
+  "orders":false,
+  "bps":10,
+  "inputs":"c88cc9f16af3359cb76e01adf5ca96aa3234d57c8a57dcfa7e13cb1f5413c969",
+  "rule":"Second consecutive broad up day beneath SPY 50-day average. At least five tracked sectors rise on above-median volume today. Predict positive SPY net from next open through fifth close. Report differences against DBC and IEF separately. Exploratory repeat signal selected after inspecting the current setup."
+}

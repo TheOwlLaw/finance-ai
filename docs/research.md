@@ -1215,3 +1215,11 @@ Run `python -m finance_ai.direct_leadership`. Choose RSP if its adjusted close r
 | Full period | 278.11 | 332.66 | 315.99 | 267.19 | 479.68 |
 
 Reject for paper execution. The recent period lost to both splits and SPY in every schedule. At 30 bp per side full-period rotation returned 238.23% versus 265.72% for SPY. The RSP/QQQ ratio gain narrowed from 10.21% to 8.54% on December 17, leaving the experimental pick unchanged. The 2,756-session historical SIP input digest is `c39e67f99de483bcb6846b5cbe719f3ab04b1089660126648c38395773227b50`.
+
+## Volume on broad rallies below trend
+
+Run `python -m finance_ai.sector_volume`. Require SPY to rise below its 50-session mean and at least five of nine sector ETFs to rise. Confirmation requires five rising sectors above their respective prior 20-session median volumes. Take the first qualifying rally regardless of volume, then skip four signal dates. Measure next open to fifth close with 10 bp per side.
+
+Across 2016–December 17, 2026 the confirmed group had 34 positive SPY outcomes in 54 windows, median +1.033%, versus 33 of 62 and +0.240% otherwise. December 16 qualified first, excluding December 17 from that schedule. A separate exploratory screen requires the prior day to be a broad rally too, with its own spacing. The 19 confirmed repeats had 10 positive SPY results, median +0.515%, and only eight wins against DBC. The groups overlap and volume alone cannot establish buying intent.
+
+The local registration `ef137470156600d326d5d69225b6906dbdfeb91a7f776853e90821f6374f0a82` predicts positive net SPY from December 18 open through December 24 close. Run `python -m finance_ai.sector_volume_forward` on the registering host to check settled sessions. The repeat screen followed inspection of December 17. This is exploratory and cannot authorize trades.
