@@ -15,6 +15,18 @@ WATCHERS = {'official':'official_watch', 'attention':'official_attention',
             'afternoon':'afternoon_breadth', 'headline-quote':'headline_quote_watch'}
 
 
+def child_environment(role, env):
+    if role not in WATCHERS:
+        return dict(env)
+    allowed = {'HOME', 'LANG', 'LC_ALL', 'PATH', 'TZ', 'PYTHONUNBUFFERED',
+               'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
+    if role in {'attention', 'afternoon', 'headline-quote'}:
+        allowed.update({'ALPACA_API_KEY', 'ALPACA_SECRET_KEY', 'ALPACA_DATA_FEED'})
+    child = {key: env[key] for key in allowed if key in env}
+    child.update(FINANCE_AI_PAPER_ARMED='false', FINANCE_AI_AUTO_PAPER_ENABLED='false')
+    return child
+
+
 def command(role: str) -> list[str]:
     if role in WATCHERS:
         flags = ['--watch'] if role in ('attention','afternoon') else []
@@ -46,7 +58,8 @@ def main() -> int:
         err_path = logs / f'{role}-{run_id}.err.log'
         with out_path.open('a') as stdout, err_path.open('a') as stderr:
             started = datetime.now(timezone.utc).isoformat()
-            child = subprocess.Popen(args, cwd=root, stdout=stdout, stderr=stderr)
+            child = subprocess.Popen(args, cwd=root, stdout=stdout, stderr=stderr,
+                                     env=child_environment(role, os.environ))
             def stop(_signum, _frame):
                 if child.poll() is None:
                     child.terminate()

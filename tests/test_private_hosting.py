@@ -37,6 +37,18 @@ class PrivateHostingTests(unittest.TestCase):
             command = module.command(role)
             self.assertEqual(command[1:3], ['-m','finance_ai.'+target])
             self.assertEqual('--watch' in command, role in ('attention','afternoon'))
+        host = dict(ALPACA_API_KEY='key', ALPACA_SECRET_KEY='secret', OTHER_TOKEN='private',
+                    FINANCE_AI_PAPER_ARMED='true', FINANCE_AI_AUTO_PAPER_ENABLED='true')
+        for role in module.WATCHERS:
+            env = module.child_environment(role, host)
+            self.assertNotIn('OTHER_TOKEN', env)
+            for key in ('ALPACA_API_KEY', 'ALPACA_SECRET_KEY'):
+                self.assertEqual(key in env, role != 'official')
+            self.assertEqual(env['FINANCE_AI_PAPER_ARMED'], 'false')
+            self.assertEqual(env['FINANCE_AI_AUTO_PAPER_ENABLED'], 'false')
+        self.assertEqual(module.child_environment('worker', host), host)
+        override = ROOT / 'deploy/private/finance-ai@official.service.d/10-public.conf'
+        self.assertIn('EnvironmentFile=', override.read_text().splitlines())
         dashboard = module.command('dashboard')
         self.assertEqual(dashboard[dashboard.index('--server.address') + 1], '127.0.0.1')
         with self.assertRaises(ValueError):

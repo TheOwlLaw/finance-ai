@@ -92,7 +92,15 @@ python deploy/private/watcher_snapshot.py backups/forward-review
 
 Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
 
-The systemd template accepts four optional collector roles. Each uses a fixed log filename read by the dashboard. The same host environment is shared, so review credential access and measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+The systemd template accepts four optional collector roles. Each uses a fixed log filename read by the dashboard. Before starting the public RSS collector, install its override from the repository root and reload systemd.
+
+```sh
+sudo install -D -m 0644 deploy/private/finance-ai@official.service.d/10-public.conf /etc/systemd/system/finance-ai@official.service.d/10-public.conf
+sudo systemctl daemon-reload
+sudo systemctl cat finance-ai@official.service
+```
+
+Confirm the override clears EnvironmentFile. All four collector children explicitly disable automatic paper trading. Only the three market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
 
 | Role | Purpose |
 | --- | --- |
