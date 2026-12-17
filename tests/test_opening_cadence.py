@@ -44,3 +44,24 @@ class CadenceTests(TestCase):
             with patch('finance_ai.runtime.utc_now',side_effect=times), patch('finance_ai.runtime.time.sleep') as sleep:
                 wait_for_poll(12)
             self.assertEqual([c.args[0] for c in sleep.call_args_list],expected)
+
+    @patch('finance_ai.runtime.supervise')
+    @patch('finance_ai.runtime.report_stage')
+    def test_opening_defers_history_only(self, stage, supervise):
+        observer = Mock()
+        observer.database.refresh_decision_analytics.side_effect = lambda now: {}
+        trial = Mock(plan={'entry_window_end_minutes_after_open':15}, _session_open=self.opening)
+        trial.run_once.side_effect = [
+            dict(status='waiting_market_open',next_open=self.opening.isoformat()),
+            dict(status='waiting_entry'),dict(status='entry_window_elapsed')]
+        runtime = ContinuousRuntime(observer, paper_trial=trial)
+        for seconds in [-300, 300, 901]:
+            with patch('finance_ai.runtime.utc_now',return_value=self.opening+timedelta(seconds=seconds)):
+                result = runtime.run_once()
+            if seconds < 901:
+                self.assertEqual(result['intelligence']['status'],'deferred_opening')
+                observer.enrich_existing.assert_not_called()
+        observer.enrich_existing.assert_called_once_with(limit=100)
+        self.assertEqual(observer.run_once.call_count,3)
+        self.assertEqual(supervise.call_count,3)
+        self.assertEqual(trial.run_once.call_count,3)

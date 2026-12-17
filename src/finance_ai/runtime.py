@@ -16,9 +16,25 @@ def report_stage(stage: str) -> None:
     print(json.dumps({'runtime_stage': stage, 'observed_at': utc_now().isoformat()}), file=sys.stderr, flush=True)
 
 
+def near_opening(now, opening, end_minutes):
+    return opening is not None and -300 <= (now-opening).total_seconds() <= end_minutes*60
+
+
+def defer_history(trial, step, now):
+    plan = getattr(trial, 'plan', None)
+    if not isinstance(plan, dict) or 'entry_window_end_minutes_after_open' not in plan:
+        return False
+    if step.get('status') == 'waiting_market_open':
+        stamp = step.get('next_open')
+        opening = parse_timestamp(stamp) if isinstance(stamp, str) else None
+    else:
+        opening = getattr(trial, '_session_open', None)
+    return near_opening(now, opening, plan['entry_window_end_minutes_after_open'])
+
+
 def opening_delay(poll_seconds, elapsed, now, opening, end_minutes):
     """Only shorten the idle wait. No decision or market-hours authority."""
-    if opening is None or not -300 <= (now-opening).total_seconds() <= end_minutes*60:
+    if not near_opening(now, opening, end_minutes):
         return poll_seconds
     return min(poll_seconds, max(15, poll_seconds-elapsed))
 
@@ -113,7 +129,10 @@ class ContinuousRuntime:
         # until the time-sensitive execution and measurement work has finished.
         report_stage('company_enrichment')
         try:
-            result["intelligence"] = self.observer.enrich_existing(limit=HISTORICAL_ENRICHMENT_BATCH)
+            if defer_history(self.paper_trial, result.get('prospective_trial') or {}, utc_now()):
+                result['intelligence'] = {'status': 'deferred_opening'}
+            else:
+                result["intelligence"] = self.observer.enrich_existing(limit=HISTORICAL_ENRICHMENT_BATCH)
         except Exception as exc:
             result["intelligence"] = {"status": "error", "error": type(exc).__name__}
             self.observer.database.record_operational_alert(
