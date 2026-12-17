@@ -496,6 +496,24 @@ class ProspectivePaperTrial:
             stamps.append(self._quote(symbol, current)[1])
         return stamps
 
+    def _expire_local(self, row, current):
+        with self.database.connect() as c:
+            # A suspended cycle can resume after its lease was taken over.
+            # Never expire an order already claimed for broker submission.
+            c.execute('BEGIN IMMEDIATE')
+            reference = isoformat(self._clock_time(current))
+            expired = c.execute("""UPDATE paper_trial_orders SET status='local_expired',updated_at=?
+                WHERE trial_id=? AND client_order_id=? AND execution_session=?
+                AND status='planned' AND broker_order_id IS NULL AND filled_qty=0
+                AND NOT EXISTS (SELECT 1 FROM paper_trial_quotes WHERE client_order_id=?)
+                AND EXISTS (SELECT 1 FROM paper_trial_leases
+                            WHERE trial_id=? AND owner=? AND expires_at>?)""",
+                (reference,self.trial_id,row['client_order_id'],row['execution_session'],
+                 row['client_order_id'],self.trial_id,self._lease_owner,reference))
+            if expired.rowcount != 1:
+                raise TrialGateError('cannot expire a changed order or an expired trial lease')
+            c.execute("UPDATE paper_trial_decisions SET status='missed_window' WHERE trial_id=? AND execution_session=? AND status='planned'",(self.trial_id,row['execution_session']))
+
     def run_once(self, now: datetime | None=None):
         current=ensure_utc(now or utc_now())
         self._fixed_clock=now is not None
@@ -605,9 +623,7 @@ class ProspectivePaperTrial:
                 stop_exit = state['status']=='stopping' and row['side']=='sell'
                 if row['execution_session']!=session or (
                         not stop_exit and minute>self.plan['entry_window_end_minutes_after_open']):
-                    with self.database.connect() as c:
-                        c.execute("UPDATE paper_trial_orders SET status='local_expired',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
-                        c.execute("UPDATE paper_trial_decisions SET status='missed_window' WHERE trial_id=? AND execution_session=? AND status='planned'",(self.trial_id,row['execution_session']))
+                    self._expire_local(row, current)
                     return {'status':'missed_window','client_order_id':row['client_order_id']}
                 if in_window or stop_exit:
                     self._dispatch(row,current)

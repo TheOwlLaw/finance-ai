@@ -496,6 +496,34 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'another_cycle_running')
         self.assertEqual(self.broker.submit_calls,0)
 
+    def _simulate_stale_expiry(self, mutation, expected):
+        self.arm()
+        self.market.stale = True
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.market.stale = False
+        self.broker.now = NOW.replace(hour=15,minute=0)
+        expire = self.trial._expire_local
+
+        def race(row, current):
+            with self.db.connect() as c:
+                self.assertEqual(c.execute(mutation).rowcount, 1)
+            expire(row, current)
+
+        with patch.object(self.trial,'_expire_local',side_effect=race):
+            result = self.cycle()
+        self.assertEqual(result['status'],'risk_gate_blocked')
+        self.assertIn('cannot expire',result['reason'])
+        self.assertEqual(self.trial.orders()[0]['status'],expected)
+        self.assertEqual(self.broker.submit_calls,0)
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT status FROM paper_trial_decisions').fetchone()[0],'planned')
+
+    def test_expiry_preserves_claimed_order(self):
+        self._simulate_stale_expiry("UPDATE paper_trial_orders SET status='submitting'",'submitting')
+
+    def test_expiry_lost_lease(self):
+        self._simulate_stale_expiry("UPDATE paper_trial_leases SET owner='replacement'",'planned')
+
     def test_known_unsubmitted_order_expires_after_window_instead_of_hanging(self):
         self.arm(); self.market.stale=True
         self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
