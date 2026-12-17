@@ -565,6 +565,12 @@ class ProspectivePaperTrial:
         keep={self.plan['benchmark']}
         keep.update(symbol for book in books.values() for symbol in book['positions'])
         with self.database.connect() as c:
+            # A timeout can leave an earlier plan without a local second order.
+            # Only the latest decision can complete after all orders reconcile.
+            c.execute("""UPDATE paper_trial_decisions SET status='superseded'
+                WHERE trial_id=? AND status='planned' AND execution_session<
+                (SELECT max(execution_session) FROM paper_trial_decisions WHERE trial_id=?)""",
+                (self.trial_id,self.trial_id))
             keep.update(row[0] for row in c.execute("SELECT target FROM paper_trial_decisions WHERE trial_id=? AND status='planned' AND target IS NOT NULL",(self.trial_id,)))
             for reservation in c.execute('SELECT symbol FROM paper_trial_reservations WHERE trial_id=?',(self.trial_id,)).fetchall():
                 if reservation['symbol'] not in keep:

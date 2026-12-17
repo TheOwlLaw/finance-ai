@@ -321,6 +321,24 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'unresolved_order_waiting')
         self.assertEqual(self.broker.submit_calls,1)
 
+    def test_timeout_before_control_does_not_rewind_completed_session(self):
+        self.arm()
+        self.broker.timeout_after_submit=True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        self.broker.now=NOW+timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'submitted')
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.broker.now+=timedelta(minutes=1)
+        self.assertEqual(self.cycle()['status'],'monitoring')
+        report=self.trial.report()
+        self.assertEqual(report['last_rebalance_session'],'2026-12-15')
+        self.assertEqual(report['comparison_status'],'measured')
+        self.assertEqual(self.broker.submit_calls,2)
+        with self.db.connect() as c:
+            rows=c.execute('SELECT status FROM paper_trial_decisions ORDER BY execution_session')
+            self.assertEqual([r[0] for r in rows],['superseded','completed'])
+
     def test_delayed_control_fill_shows_skew_without_rebuying_strategy(self):
         self.block_control_after_first_fill()
         self.broker.now=NOW.replace(minute=46)

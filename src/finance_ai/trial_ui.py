@@ -44,6 +44,21 @@ def window_text(next_open: str, plan: dict) -> str:
     return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')}"
 
 
+def entry_dates(snapshot):
+    """Include earlier exposure even if the initial strategy target changed."""
+    entry = snapshot['report'].get('entry_comparison')
+    if not entry:
+        return []
+    baseline = parse_timestamp(entry['observed_at'])
+    dates = {baseline.astimezone(LOCAL).date()}
+    for order in snapshot['orders']:
+        if order['side']=='buy' and order['filled_qty']>0:
+            stamp = parse_timestamp(order['filled_at'])
+            if stamp and stamp<=baseline:
+                dates.add(stamp.astimezone(LOCAL).date())
+    return sorted(dates)
+
+
 @st.fragment(run_every=15)
 def trial_panel(database_path: str, project_root: str, trial_id: str):
     try:
@@ -114,6 +129,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             change=f"{report['returns_after_modeled_costs'][leg]:+.2%}" if measured else None
             st.metric(label,value,delta=change,border=True)
         st.metric('Return difference',f"{report['excess_return']*100:+.2f} pp" if measured else awaiting[comparison_status],border=True)
+    dates = entry_dates(snapshot) if measured else []
+    if len(dates)>1:
+        st.warning(f'Entry spanned {dates[0]} through {dates[-1]}. The account return difference includes price changes before both allocations were valued together.')
+        entry = report['entry_comparison']
+        with st.container(horizontal=True):
+            st.metric('Difference at first shared valuation', f"{entry['initial_gap']*100:+.2f} pp",border=True)
+            later = entry['subsequent_excess']
+            st.metric('Difference over shared period',f'{later*100:+.2f} pp' if later is not None else 'Awaiting next valuation',border=True)
+        st.caption('The shared period starts at '+local_time(entry['observed_at'])+'. Each allocation uses its own value at that time as its starting point.')
     if measured:
         st.caption('Last valuation: '+local_time(report['latest_mark_at'])+'. Price returns include modeled costs; dividends are excluded.')
     else:

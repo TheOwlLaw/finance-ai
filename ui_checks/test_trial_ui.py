@@ -259,6 +259,31 @@ class TrialUiTests(unittest.TestCase):
         self.assertIsNone(cached_estimate(self.db.path, snapshot))
         self.calls.assert_not_called()
 
+    def test_cross_session_move_separated_from_shared_period(self):
+        from datetime import timedelta
+        self.broker.timeout_after_submit=True
+        with self.assertRaises(TimeoutError):
+            self.trial.run_once(NOW)
+        self.broker.now=NOW+timedelta(days=1)
+        self.broker.price=110
+        self.trial.run_once(self.broker.now)
+        self.trial.run_once(self.broker.now)
+        app=self.app()
+        self.assertTrue(any('Entry spanned' in w.value for w in app.warning))
+        values={m.label:m.value for m in app.metric}
+        self.assertEqual(values['Difference over shared period'],'Awaiting next valuation')
+        self.assertEqual(values['Difference at first shared valuation'],'+9.99 pp')
+        self.broker.now+=timedelta(minutes=1)
+        self.trial.run_once(self.broker.now)
+        from finance_ai.trial_ui import load_trial
+        load_trial.clear()
+        app.run()
+        self.assertFalse(app.exception)
+        values={m.label:m.value for m in app.metric}
+        self.assertEqual(values['Return difference'],'+9.99 pp')
+        self.assertEqual(values['Difference over shared period'],'+0.00 pp')
+        self.calls.assert_not_called()
+
     def test_valued_positions_render_orders_returns_and_chart(self):
         self.trial.run_once(NOW); self.trial.run_once(NOW)
         app=self.app()
@@ -267,6 +292,7 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(list(frame['vs midpoint (bp)']),[0.,0.])
         self.assertEqual(values['Momentum value'],'$99.90')
         self.assertEqual(values['Return difference'],'+0.00 pp')
+        self.assertNotIn('Difference over shared period',values)
         self.assertEqual(values['Time between entry fills'],'0.0 s')
         self.assertEqual(values['Difference since first valuation'],'Awaiting next valuation')
         self.assertGreaterEqual(len(app.dataframe),2)
