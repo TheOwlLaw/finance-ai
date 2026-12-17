@@ -157,6 +157,8 @@ Current collection does not automatically acquire additional matched benchmark o
 
 ## Public official trade monitor
 
+The **Reported support for companies and executives** panel reads the two local secondary news feeds. It flags selected support phrases attributed to Trump or named legislators in headlines. Each source URL appears at most once, using the earliest matching version. Other URLs can repeat a story. The recorded time is the collector timestamp, which can precede download completion for older archives. These are unverified headlines for review. They do not establish a transaction or trigger any trade.
+
 Select **Public official trades** in the dashboard's Research workspace sidebar.
 The new workspace imports normalized public disclosures, ranks explainable review
 signals, displays documented connections, exports evidence packets, and preserves

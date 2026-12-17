@@ -55,7 +55,7 @@ if section == 'Paper trial':
     st.stop()
 if section == "Public official trades":
     from finance_ai.official_trades_ui import render
-    render(Settings.from_env(ROOT).database_path.parent)
+    render(Settings.from_env(ROOT).database_path)
     st.stop()
 if section == 'Corporate filings':
     from finance_ai.filing_research_ui import render

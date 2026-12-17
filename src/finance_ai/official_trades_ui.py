@@ -1,14 +1,31 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
+import sqlite3
+from .official_statements import reports
 from pathlib import Path
 import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
 
 
-def render(root: Path):
+def render(database: Path):
+    root = database.parent
     st.title("Public official trade monitor")
     st.caption("Public disclosures • Documented connections • Evidence-led review")
-    st.info("Import-based monitoring · Live collection is not connected. Coverage is limited to the records you supply.")
+    st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
+    with st.expander("Reported support for companies and executives"):
+        st.caption("Headline matches only. Verify the speaker, context and original source. Backing an executive does not imply buying shares. Coverage is limited to selected names and phrases. No orders are generated.")
+        try:
+            statements = reports(database)
+        except (OSError, ValueError, sqlite3.Error):
+            st.warning("News archive unavailable.")
+        else:
+            if statements:
+                st.dataframe([{'Speaker as reported':r['speaker'],'Symbol':r['symbol'],'Subject':r['subject'],
+                               'Headline':r['headline'],'Recorded (UTC)':r['observed'],'Source':r['url']}
+                              for r in statements[:50]],hide_index=True,
+                             column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+            else:
+                st.caption("No matching headlines in the local archive.")
     st.caption("Flags identify patterns for human review. They do not establish insider trading, wrongdoing, or knowledge of nonpublic information.")
     monitor = TradeMonitor(root / "public_official_trades.sqlite3")
     demo = st.toggle("Explore a fictional example", value=False)
