@@ -5,14 +5,19 @@ from .momentum_context import sensitivity
 from .strategy_experiment import choose_target
 
 
-def replay(days, prices, strategy, offset, bps):
-    books = {k:[1.,None] for k in ('original','filtered','spy')}
-    rate = bps/10000
-    fragile = total = 0
+def decisions(days, prices, strategy, offset):
     for i in range(126+offset,len(days)-1,21):
         history = {s:[prices[s][d]['c'] for d in days[i-126:i+1]] for s in strategy['symbols']}
         pick = choose_target(history,strategy)
         switch = pick not in (None,'SPY') and bool(sensitivity(history,strategy))
+        yield days[i+1],pick,switch
+
+
+def replay(days, prices, strategy, offset, bps):
+    books = {k:[1.,None] for k in ('original','filtered','spy')}
+    rate = bps/10000
+    fragile = total = 0
+    for entry,pick,switch in decisions(days, prices, strategy, offset):
         fragile += switch
         total += 1
         for name,target in [('original',pick),('filtered','SPY' if switch else pick),('spy','SPY')]:
@@ -20,9 +25,9 @@ def replay(days, prices, strategy, offset, bps):
             if held == target:
                 continue
             if held:
-                units *= prices[held][days[i+1]]['o']*(1-rate)
+                units *= prices[held][entry]['o']*(1-rate)
             if target:
-                units /= prices[target][days[i+1]]['o']*(1+rate)
+                units /= prices[target][entry]['o']*(1+rate)
             books[name] = [units,target]
     returns = {k:(units*prices[s][days[-1]]['c']*(1-rate) if s else units)-1
                for k,(units,s) in books.items()}

@@ -42,3 +42,19 @@ class MomentumContextTests(TestCase):
         self.assertAlmostEqual(result['original'],.999/1.001-1)
         self.assertAlmostEqual(result['filtered'],1.1*.999/1.001-1)
         self.assertEqual(result['spy'],result['filtered'])
+
+    def test_timing_controls_preserve_holdings_and_trades(self):
+        from collections import Counter
+        from finance_ai.momentum_timing_control import matched, turnover
+        rows = [(i,'A' if i<8 else 'B',i%3==0) for i in range(18)]
+        rows[8] = (8,None,False)
+        rows[9] = (9,'SPY',False)
+        actual,*controls = matched(rows,42,50)
+        self.assertEqual(len(controls),50)
+        self.assertGreater(len(set(map(tuple,controls))),1)
+        for path in controls:
+            self.assertEqual(path[-1],actual[-1])
+            self.assertEqual(path[8:10],[None,'SPY'])
+            self.assertEqual(turnover(path),turnover(actual))
+            self.assertEqual(Counter(path[:8]),Counter(actual[:8]))
+            self.assertEqual(Counter(path[10:]),Counter(actual[10:]))

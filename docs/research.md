@@ -633,3 +633,14 @@ Run `python -m finance_ai.momentum_sensitivity` with the breadth study panel. At
 | 30 bp | 139.76% | 195.66% | 306.74% | 18/21 | 0/21 |
 
 The schedules overlap and the panel has been explored previously. Higher SPY exposure alone may explain the improvement over momentum. Keep the filter out of the paper strategy.
+
+### Did the sensitivity filter time its SPY switches well?
+
+Run `python -m finance_ai.momentum_timing_control`. For each of the 21 starts above, swap the SPY substitution between two 21-session intervals with the same original asset. Preserve the number of transitions and keep cash, original SPY choices and the last interval fixed. This holds exposure counts and trading frequency constant. At 10 bp per side, the original timing beat the median matched schedule in only 4 of 21 starts.
+
+| Seed plus start offset | Distinct controls per start | Median cumulative gap to matched median | Median fraction beaten |
+| --- | ---: | ---: | ---: |
+| 20261216 | 496 to 500 | -25.28 pp | 41.0% |
+| 20271216 | 499 to 500 | -39.36 pp | 32.6% |
+
+Each run used 2,000 initial swap proposals then sampled every 100 proposals for 500 paths per start. The paths are dependent and local swaps may not reach every feasible schedule. The spread between seeds illustrates uncertainty in the size of the gap. The controls use retrospective exposure counts and cannot be traded prospectively. The improvement over the original rule gives little evidence of useful timing once allocation differences are removed.
