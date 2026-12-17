@@ -899,6 +899,17 @@ class Database:
                 written += cursor.rowcount
         return written
 
+    def next_news_provider(self, names, now):
+        """Share one scheduled news slot, including across worker restarts."""
+        with self.connect() as c:
+            stamps = {r[0]:parse_timestamp(r[1]) for r in c.execute(
+                "SELECT provider,last_polled_at FROM provider_state") if r[0] in names}
+        if any(t and (now-t).total_seconds()<60 for t in stamps.values()):
+            return None
+        # Never-polled providers go first. Otherwise rotate by last attempt,
+        # including failures so one outage cannot starve the other feed.
+        return min(names,key=lambda n:(stamps.get(n) is not None, stamps.get(n), n))
+
     def provider_due(self, provider: str, now: datetime) -> bool:
         with self.connect() as connection:
             row = connection.execute("SELECT next_poll_at FROM provider_state WHERE provider=?", (provider,)).fetchone()

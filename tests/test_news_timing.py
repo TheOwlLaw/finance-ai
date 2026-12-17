@@ -129,3 +129,30 @@ class NewsTimingTests(TestCase):
             tick.return_value = 800
             self.assertEqual(source.fetch()[0].source_metadata['query'],source.query)
             self.assertEqual(fetch.call_count,5)
+
+    def test_scheduled_feeds_rotate_across_restarts_without_faking_success(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.storage import Database
+        from finance_ai.service import ObserverService
+        with TemporaryDirectory() as directory, patch('finance_ai.service.utc_now',return_value=NOW) as tick:
+            db = Database(Path(directory)/'test.db')
+            db.initialize()
+            a,b = news_sources('test')
+            def cycle():
+                ObserverService(db,[a,b],None).run_once(force=False)
+            with patch.object(a,'fetch',side_effect=[TimeoutError(),[]]) as first, patch.object(b,'fetch',return_value=[]) as second:
+                cycle()
+                self.assertFalse(db.providers_healthy())
+                tick.return_value=NOW+timedelta(seconds=59)
+                cycle()
+                second.assert_not_called()
+                tick.return_value=NOW+timedelta(seconds=60)
+                cycle()
+                self.assertFalse(db.providers_healthy())
+                self.assertEqual(second.call_count,1)
+                tick.return_value=NOW+timedelta(seconds=120)
+                cycle()
+                self.assertTrue(db.providers_healthy())
+                self.assertEqual(first.call_count,2)
+                self.assertEqual(second.call_count,1)

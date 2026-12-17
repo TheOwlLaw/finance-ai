@@ -77,11 +77,16 @@ class ObserverService:
     def _ingest(self, force: bool) -> dict[str, int]:
         totals = {"seen": 0, "created": 0, "versions": 0, "scheduled": 0, "theses": 0,
                   "reactions": 0, "stock_impacts": 0}
+        scheduled_news = {s.name for s in self.sources
+                          if not force and getattr(s,'source_type',None)=='news_aggregator'}
+        selected = self.database.next_news_provider(scheduled_news,utc_now()) if scheduled_news else None
         for source in self.sources:
             started = utc_now()
             polling_seconds = int(getattr(source, "polling_seconds", 60))
             metadata = dict(getattr(source, "metadata", {}))
             self.database.register_provider(source.name, type(source).__name__, polling_seconds, metadata)
+            if source.name in scheduled_news and source.name != selected:
+                continue
             if not force and not self.database.provider_due(source.name, started):
                 continue
             run_id = self.database.start_ingestion(source.name, started)
