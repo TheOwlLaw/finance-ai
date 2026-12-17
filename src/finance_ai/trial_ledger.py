@@ -50,6 +50,10 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         if digest(plan)!=state['plan_hash'] or (expected_plan_hash and state['plan_hash']!=expected_plan_hash):
             raise ValueError('armed trial plan changed; a new trial identity is required')
         orders=[dict(r) for r in c.execute('SELECT * FROM paper_trial_orders WHERE trial_id=? ORDER BY created_at,client_order_id',(trial_id,))]
+        blocks = []
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_trial_blocks'").fetchone():
+            blocks = [dict(r) for r in c.execute('''SELECT * FROM paper_trial_blocks
+                WHERE trial_id=? ORDER BY last_seen DESC LIMIT 30''',(trial_id,))]
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_trial_quotes'").fetchone():
             quotes = {r['client_order_id']:r for r in c.execute("""SELECT q.* FROM paper_trial_quotes q
                 JOIN paper_trial_orders o USING(client_order_id) WHERE o.trial_id=?""",(trial_id,))}
@@ -138,7 +142,7 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
             'first_fill_skew_seconds':skew,'entry_comparison':entry,'economic_total_return_verified':False,
             'return_definition':'Paper price returns from broker fills and quote marks after modeled costs; dividends are not simulated or allocated.',
             'intraday_sampled_drawdown':drawdowns,'conclusion':'Prospective exploratory data only; no claim of an established edge.'}
-    return {'report':report,'plan':plan,'orders':orders,'marks':marks,'comparison_marks':comparison_marks,
+    return {'report':report,'blocks':blocks,'plan':plan,'orders':orders,'marks':marks,'comparison_marks':comparison_marks,
             'signal':dict(signal) if signal else None,
             'decision':dict(decision) if decision else None,'execution_control':dict(control) if control else None}
 

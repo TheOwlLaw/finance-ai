@@ -295,6 +295,16 @@ CREATE TABLE IF NOT EXISTS paper_trial_orders (
     updated_at TEXT NOT NULL,
     raw_json TEXT
 );
+CREATE TABLE IF NOT EXISTS paper_trial_blocks (
+    trial_id TEXT NOT NULL REFERENCES paper_trials(trial_id),
+    session TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    cycles INTEGER NOT NULL,
+    PRIMARY KEY(trial_id,session,status,reason)
+);
 CREATE TABLE IF NOT EXISTS paper_trial_quotes (
     client_order_id TEXT PRIMARY KEY REFERENCES paper_trial_orders(client_order_id),
     bid REAL NOT NULL CHECK(bid>0),

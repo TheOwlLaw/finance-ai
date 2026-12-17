@@ -81,10 +81,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.info('This trial has ended. It will not restart automatically.')
     elif step.get('status')=='waiting_market_open' and step.get('next_open'):
         st.info('Waiting for market open. Next entry window: '+window_text(step['next_open'],plan),icon=':material/schedule:')
+    elif step.get('status') == 'entry_window_elapsed':
+        st.warning('The entry window has closed with a rebalance still due. The worker will check again next session.')
     elif step.get('status') in ('risk_gate_blocked','global_execution_blocked','error','unresolved_order_waiting'):
         st.warning('Worker action: '+step['status'].replace('_',' ')+'. '+str(step.get('reason') or step.get('error') or 'Review the order journal.'))
     elif step.get('status'):
         st.caption('Latest worker step: '+step['status'].replace('_',' ')+'.')
+    if snapshot.get('blocks'):
+        with st.expander('Recent paper trial restrictions'):
+            st.caption('Up to 30 reasons grouped by observation date and status. Counts are worker checks. A later check may have succeeded. Offline periods leave no observations.')
+            st.dataframe([{'First check':local_time(r['first_seen']),'Last check':local_time(r['last_seen']),
+                           'Reason':r['reason'],'Checks':r['cycles']} for r in snapshot['blocks']],hide_index=True)
     with st.container(horizontal=True):
         st.metric('Selected asset',selected,border=True)
         st.metric('Rule','126-session momentum',border=True)

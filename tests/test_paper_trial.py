@@ -155,6 +155,25 @@ class PaperTrialTests(unittest.TestCase):
         with self.db.connect() as connection:
             self.assertEqual(connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0], before)
 
+    def test_elapsed_window_and_grouped_quote_restrictions(self):
+        from finance_ai.trial_ledger import read_trial_snapshot
+        self.arm()
+        self.market.stale=True
+        for _ in range(2):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+            self.broker.now += timedelta(seconds=30)
+        self.broker.now=NOW.replace(minute=46)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.broker.now+=timedelta(seconds=30)
+        self.assertEqual(self.cycle()['status'],'entry_window_elapsed')
+        rows=read_trial_snapshot(self.db,self.trial.trial_id)['blocks']
+        self.assertEqual([r['status'] for r in rows],
+                         ['entry_window_elapsed','missed_window','risk_gate_blocked'])
+        self.assertIn('stale',rows[-1]['reason'])
+        self.assertEqual(rows[-1]['cycles'],2)
+        self.assertLess(rows[-1]['first_seen'],rows[-1]['last_seen'])
+        self.assertEqual(self.broker.submit_calls,0)
+
     def test_entry_window_and_stale_quote_do_not_create_broker_orders(self):
         self.arm(); self.broker.now=NOW.replace(minute=31)
         self.assertEqual(self.cycle()['status'],'waiting_entry_window')

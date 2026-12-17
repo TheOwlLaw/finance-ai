@@ -36,6 +36,19 @@ class TrialUiTests(unittest.TestCase):
         return app
     def stop_button(self,app): return next(button for button in app.button if button.label=='Request trial stop')
 
+    def test_elapsed_window_reason_survives_worker_cycle(self):
+        self.broker.now=NOW.replace(minute=46)
+        result=self.trial.run_once(self.broker.now)
+        self.assertEqual(result['status'],'entry_window_elapsed')
+        with patch('finance_ai.trial_ui.runtime_snapshot',return_value=dict(
+                status='running',cycle=dict(prospective_trial=result))):
+            app=self.app()
+            self.assertTrue(any('window has closed' in w.value for w in app.warning))
+            frame=next(t.value for t in app.dataframe if 'Checks' in t.value.columns)
+            self.assertEqual(frame.iloc[0]['Checks'],1)
+            self.assertIn('Rebalance due',frame.iloc[0]['Reason'])
+        self.calls.assert_not_called()
+
     def test_source_timing_reads_local_ledger_without_broker_calls(self):
         app=self.app()
         app.radio[0].set_value('Source timing').run()

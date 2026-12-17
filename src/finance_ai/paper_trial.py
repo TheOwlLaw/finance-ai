@@ -264,8 +264,12 @@ class ProspectivePaperTrial:
         bid,ask,stamp=self.market.latest_quote(symbol)
         reference=self._clock_time(current)
         age=(reference-ensure_utc(stamp)).total_seconds()
-        if not all(math.isfinite(v) and v>0 for v in (bid,ask)) or ask<bid or not 0<=age<=self.plan['max_quote_age_seconds']:
-            raise TrialGateError(f'{symbol} trial quote is invalid, future dated, or stale')
+        if not all(math.isfinite(v) and v>0 for v in (bid,ask)) or ask<bid:
+            raise TrialGateError(f'{symbol} trial quote has invalid bid or ask')
+        if age<0:
+            raise TrialGateError(f'{symbol} trial quote is future dated')
+        if not 0<=age<=self.plan['max_quote_age_seconds']:
+            raise TrialGateError(f'{symbol} trial quote is stale')
         if (ask-bid)/((ask+bid)/2)*10000>self.plan['max_spread_bps']:
             raise TrialGateError(f'{symbol} trial quote spread exceeds limit')
         return bid,ask,stamp
@@ -459,9 +463,29 @@ class ProspectivePaperTrial:
             if not cursor.rowcount: return {'status':'another_cycle_running'}
         try:
             try:
-                return self._run(current,state)
+                result = self._run(current,state)
             except TrialGateError as exc:
-                return {'status':'risk_gate_blocked','reason':str(exc)}
+                result = {'status':'risk_gate_blocked','reason':str(exc)}
+            reasons = {
+                'entry_window_elapsed':'Rebalance due when checked after the entry window',
+                'missed_window':'Unsubmitted local order expired',
+                'global_execution_blocked':'Shared execution disabled or frozen',
+                'risk_gate_blocked':'Trial safety check blocked'
+            }
+            status = result['status']
+            if status in reasons:
+                # The gate itself can report a clock jump. Log the cycle start
+                # without invoking the failed clock check a second time.
+                stamp = isoformat(current)
+                session = current.astimezone(NY).date().isoformat()
+                with self.database.connect() as c:
+                    c.execute('''INSERT INTO paper_trial_blocks
+                        (trial_id,session,status,reason,first_seen,last_seen,cycles)
+                        VALUES (?,?,?,?,?,?,1)
+                        ON CONFLICT(trial_id,session,status,reason) DO UPDATE SET
+                        last_seen=max(last_seen,excluded.last_seen),cycles=cycles+1''',
+                        (self.trial_id,session,status,result.get('reason') or reasons[status],stamp,stamp))
+            return result
         finally:
             with self.database.connect() as c:
                 c.execute('DELETE FROM paper_trial_leases WHERE trial_id=? AND owner=?',(self.trial_id,owner))
@@ -555,7 +579,9 @@ class ProspectivePaperTrial:
         since=sum(state['last_rebalance_session']<row['date']<=session for row in calendar) if state['last_rebalance_session'] else None
         if since is not None and since<self.plan['strategy']['rebalance_sessions']:
             return {'status':'monitoring','sessions_since_rebalance':since,'equity':marks}
-        if not in_window: return {'status':'waiting_entry_window','equity':marks}
+        if not in_window:
+            status = 'entry_window_elapsed' if minute>self.plan['entry_window_end_minutes_after_open'] else 'waiting_entry_window'
+            return {'status':status,'equity':marks}
         signal=self.preview(current)
         with self.database.connect() as c:
             c.execute("INSERT OR IGNORE INTO paper_trial_decisions(trial_id,execution_session,signal_session,target,created_at,status) VALUES (?,?,?,?,?,'planned')",
