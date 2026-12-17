@@ -21,10 +21,55 @@ def initialize_stories(db):
 
 
 def collect(market, symbols, database, plan=None):
-    query = urlencode(dict(symbols=','.join(sorted(symbols)),limit=50,sort='desc',include_content='false'))
-    page = market._get('/v1beta1/news?'+query)
-    observed = utc_now()
-    rows = page['news']
+    params = dict(symbols=','.join(sorted(symbols)),limit=50,sort='desc',include_content='false')
+    key = digest(params)
+    with closing(sqlite3.connect(archive_path(database))) as db, db:
+        initialize_stories(db)
+        db.execute('CREATE TABLE IF NOT EXISTS news_boundary(query_hash TEXT PRIMARY KEY, article TEXT, updated TEXT)')
+        boundary = db.execute('SELECT article,updated FROM news_boundary WHERE query_hash=?',(key,)).fetchone()
+    tokens = set()
+    totals = dict(seen=0,new=0,timely=0,revisions=0,skipped=0)
+    head = None
+    for index in range(3):
+        try:
+            page = market._get('/v1beta1/news?'+urlencode(params))
+            observed = utc_now()
+            rows = page['news']
+            counts = save_page(rows,observed,symbols,database,plan)
+        except Exception as exc:
+            if not index:
+                raise
+            return dict(**totals,status='partial',pages=index,coverage='fetch_failed',
+                        error=type(exc).__name__,more_available=True)
+        for name in totals:
+            totals[name] += counts[name]
+        ids = [(str(r['id']),r['updated_at']) for r in rows if r.get('id') and r.get('updated_at')]
+        if not index and ids:
+            head = ids[0]
+        token = page.get('next_page_token')
+        if not token:
+            reason = 'end'
+        elif boundary in ids:
+            reason = 'overlap'
+        elif ids and (parse_timestamp(ids[-1][1]) or observed) < observed-timedelta(hours=6):
+            reason = 'age_limit'
+        elif token in tokens:
+            reason = 'repeated_token'
+        elif index == 2:
+            reason = 'page_limit'
+        else:
+            params['page_token'] = token
+            tokens.add(token)
+            continue
+        complete = reason in ('end','overlap','age_limit')
+        if complete and head:
+            with closing(sqlite3.connect(archive_path(database))) as db, db:
+                db.execute('INSERT OR REPLACE INTO news_boundary VALUES (?,?,?)',(key,*head))
+        return dict(**totals,status='ok' if complete else 'partial',pages=index+1,coverage=reason,
+                    observed=observed.isoformat(),more_available=bool(token))
+
+
+def save_page(rows,observed,symbols,database,plan):
     new = fresh = skipped = revisions = 0
     with closing(sqlite3.connect(archive_path(database))) as db, db:
         initialize_stories(db)
@@ -53,8 +98,7 @@ def collect(market, symbols, database, plan=None):
                 new += int(not prior)
                 fresh += int(timely)
                 revisions += int(bool(prior))
-    return dict(status='ok',observed=observed.isoformat(),seen=len(rows),new=new,timely=fresh,
-                revisions=revisions,skipped=skipped,more_available=bool(page.get('next_page_token')))
+    return dict(seen=len(rows),new=new,timely=fresh,revisions=revisions,skipped=skipped)
 
 
 def latest(database):

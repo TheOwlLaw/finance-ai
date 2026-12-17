@@ -26,3 +26,34 @@ class NewsTests(TestCase):
             self.assertEqual(len(latest(db)),4)
             self.assertTrue(all(r['symbols']=='A' for r in latest(db)))
             self.assertIn('Amended text',[r['title'] for r in latest(db)])
+
+    def test_recovery_after_partial_page_keeps_original_boundary(self):
+        with TemporaryDirectory() as directory, patch('finance_ai.tagged_news.utc_now',
+                return_value=parse_timestamp('2026-12-16T01:00:00Z')):
+            db = Path(directory)/'test.sqlite3'
+            market = Mock()
+            def page(i,token=None):
+                row = dict(id=i,headline='News',url='https://example.org/a',symbols=['A'],
+                           created_at='2026-12-16T00:44:00Z',updated_at='2026-12-16T00:58:00Z')
+                return dict(news=[row],next_page_token=token)
+            market._get.side_effect = [page(1),page(3,'a+b'),TimeoutError(),page(3,'b'),page(2,'c'),
+                                       page(1,'d'),page(3,'e')]
+            self.assertEqual(collect(market,{'A'},db)['coverage'],'end')
+            partial = collect(market,{'A'},db)
+            self.assertEqual((partial['coverage'],partial['new']),('fetch_failed',1))
+            self.assertIn('page_token=a%2Bb',market._get.call_args.args[0])
+            recovered = collect(market,{'A'},db)
+            self.assertEqual((recovered['coverage'],recovered['pages'],recovered['new']),('overlap',3,1))
+            self.assertEqual(collect(market,{'A'},db)['pages'],1)
+            self.assertEqual(len(latest(db)),3)
+            self.assertFalse(any(r['timely'] for r in latest(db)))
+
+    def test_bounded_pages(self):
+        with TemporaryDirectory() as directory:
+            db = Path(directory)/'test.sqlite3'
+            for tokens,reason in [(['a','b','c'],'page_limit'),(['a','a'],'repeated_token')]:
+                market = Mock()
+                market._get.side_effect = [dict(news=[],next_page_token=t) for t in tokens]
+                result = collect(market,{'A'},db)
+                self.assertEqual((result['coverage'],result['status']),(reason,'partial'))
+                self.assertEqual(market._get.call_count,len(tokens))

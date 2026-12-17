@@ -275,6 +275,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.warning('The local news archive could not be read.')
         if (cycle.get('tagged_news') or {}).get('status') == 'unavailable':
             st.warning('The latest news refresh failed. Earlier records may still be available.')
+        if (cycle.get('tagged_news') or {}).get('coverage') in ('page_limit','repeated_token','fetch_failed'):
+            st.warning('News coverage is incomplete. Some older stories may be missing.')
         if (cycle.get('tagged_news') or {}).get('local_errors'):
             st.warning('A local research source failed during the last cycle. Coverage may be incomplete.')
         try:

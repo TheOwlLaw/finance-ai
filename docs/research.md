@@ -579,3 +579,9 @@ The archived December 16 case favored SPY. Neighbor medians were +3.79% for SPY,
 **Rejected.** From March 19, 2019 through October 22, 2026, 91 round trips compounded to +158.84% at 10 basis points per side versus +181.21% for gross SPY over identical intervals. A follow-up carrying positions overnight and switching at the next open only on 38 target changes returned +146.42% versus +200.65% for uninterrupted gross SPY. At 30 basis points per side the two strategies returned +79.87% and +110.83%. No change to paper orders.
 
 Run `python -m finance_ai.sector_neighbors research_runs/cross-market-shadow-v1/2026-12-16.json` with the private archive and breadth panel. The local report is `neighbors-f0f71b696ad28c5d.json`.
+
+## Catching up on watchlist news
+
+The worker reads at most three pages of 50 stories from [Alpaca news](https://docs.alpaca.markets/us/reference/news-3), newest update first. It stops at the last completed poll's leading article and update timestamp, the six-hour cutoff or the end of the feed. Each page keeps its own receipt time. Original publication time still determines freshness.
+
+A failed additional request, repeated token or page limit leaves the previous boundary in place and shows a coverage warning. Saved pages survive retries. More than 150 recent records or changes in ordering during retrieval can leave gaps. An overlap is a stopping rule, not proof of complete coverage.
