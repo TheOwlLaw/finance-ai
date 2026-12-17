@@ -22,3 +22,15 @@ class OverlapTests(TestCase):
         self.assertEqual(result['majority']['median_pp'],-.5)
         self.assertEqual(result['pairs']['down_days/down_volume']['overlap'],.667)
         self.assertIsNone(association([], 'a','b')['overlap'])
+
+    def test_dollar_controls(self):
+        from finance_ai.dollar_vote import paired
+        plan = dict(kind='momentum', lookback=21, symbols=['DBC'])
+        history = {'DBC':[90,100,110,105]+[105]*18,'volume/DBC':[1,1,1,10]+[1]*18}
+        self.assertEqual(majority(history, plan, dollar=False), 'DBC')
+        self.assertEqual(majority(history, plan, dollar=True), 'SPY')
+        row = dict(start='a', end='b', spy={}, momentum={}, challenger=dict(net=.1))
+        self.assertEqual(paired([row], [dict(row, challenger=dict(net=.08))]),
+                         dict(wins=1, median_pp=2))
+        with self.assertRaises(ValueError):
+            paired([row], [dict(row, start='c')])

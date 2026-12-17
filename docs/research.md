@@ -936,3 +936,15 @@ The portfolio replay includes unchanged positions, next-open rotations every 21 
 | 2024 through Dec 16, 2026 | 64.29% | 55.71% | 50.24% | 13/21 |
 
 The recent median worst drawdown was 23.97% versus 18.75% for SPY. The schedules share most trading days and the rule was selected after inspecting the events. These are exploratory results. Keep the paper trial unchanged.
+
+### Does the dollar resolve split decisions?
+
+Run `python -m finance_ai.dollar_vote` to hold the two price and volume votes fixed and replace the UUP vote with a constant. Only disagreements between those two votes can change the trade. Each cell shows wins / ties / losses for using UUP and the median paired difference in cumulative net return, in percentage points.
+
+| Period | Against keeping the pick on splits | Against switching to SPY on splits |
+| --- | ---: | ---: |
+| 2017 through Dec 16, 2026 | 16 / 0 / 5 (+19.54) | 7 / 1 / 13 (-6.79) |
+| 2017 through 2023 | 11 / 1 / 9 (+4.36) | 5 / 6 / 10 (0.00) |
+| 2024 through Dec 16, 2026 | 17 / 1 / 3 (+8.31) | 8 / 3 / 10 (0.00) |
+
+Switching on every split beat buy-and-hold SPY on 14 recent schedules but zero full-period schedules. The dollar vote has no demonstrated advantage over this simpler fallback. This comparison only evaluates UUP as a tie breaker. It leaves the separately registered dollar experiment intact.

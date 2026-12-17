@@ -51,11 +51,13 @@ def review(rows):
                 majority=summarize([r for r in rows if sum(r[s] for s in SIGNALS)>=2]))
 
 
-def majority(history,strategy):
+def majority(history,strategy,*,dollar=None):
     pick = choose_target(history,strategy)
     if pick not in EXPOSED:
         return pick
-    votes = (history['UUP'][-1]>history['UUP'][-22],balance(history,pick,False)<0,
+    if dollar is None:
+        dollar = history['UUP'][-1]>history['UUP'][-22]
+    votes = (dollar,balance(history,pick,False)<0,
              balance(history,pick,True)<0)
     return 'SPY' if sum(votes)>=2 else pick
 
