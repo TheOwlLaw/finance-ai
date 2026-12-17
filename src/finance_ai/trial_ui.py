@@ -147,6 +147,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.metric('Momentum accrual', f"${supplemental['strategy']:.4f}")
                     st.metric('SPY accrual', f"${supplemental['control']:.4f}")
                     st.metric('Estimated difference with distributions', f"{supplemental['spread']*100:+.2f} pp")
+                if supplemental['evidence']:
+                    st.dataframe([{'Asset':e['action']['symbol'], 'Book':e['leg'],
+                                   'Ex-date':e['action']['ex_date'], 'Eligible shares':e['shares'],
+                                   'USD per share':str(e['action']['rate']), 'Gross USD':e['amount']}
+                                  for e in supplemental['evidence']],hide_index=True)
+                else:
+                    st.caption('No eligible cash distributions appeared in the latest provider response.')
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 

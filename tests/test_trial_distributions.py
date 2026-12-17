@@ -36,3 +36,33 @@ class Distributions(unittest.TestCase):
         market.corporate_actions.assert_not_called()
         market.corporate_actions.return_value = [('forward_splits',dict(symbol='DBC',id='split'))]
         self.assertNotIn('estimated_excess',estimate(example(),market))
+
+    def test_cached_actions_are_replayed_against_matching_fills(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import json
+        from finance_ai.trial_distributions import refresh, cache_path, cached_estimate
+        snapshot = example()
+        snapshot['report'].update(trial_id='test',plan_hash='abc',armed_at='2025-12-17')
+        with TemporaryDirectory() as tmp, patch('finance_ai.trial_distributions.read_trial_snapshot',return_value=snapshot):
+            trial = Mock()
+            trial.database.path = Path(tmp)/'test.db'
+            trial.history.corporate_actions.return_value = [
+                ('cash_dividends',dict(id='a',symbol='DBC',ex_date='2025-12-22',rate=.5,special=False)),
+                ('cash_dividends',dict(id='b',symbol='SPY',ex_date='2025-12-19',rate=2,special=False))]
+            self.assertEqual(refresh(trial),'provisional')
+            snapshot['report']['excess_return'] = -.02
+            result = cached_estimate(trial.database.path,snapshot)
+            self.assertAlmostEqual(result['spread'],-.012)
+            self.assertEqual(len(result['evidence']),2)
+            self.assertEqual(refresh(trial),'provisional')
+            trial.history.corporate_actions.assert_called_once()
+            snapshot['orders'][0]['filled_qty'] = 3
+            self.assertIsNone(cached_estimate(trial.database.path,snapshot))
+            snapshot['orders'][0]['filled_qty'] = 2
+            path = cache_path(trial.database.path)
+            payload = json.loads(path.read_text())
+            payload['actions'][0][1]['rate'] = 200
+            path.write_text(json.dumps(payload))
+            self.assertIsNone(cached_estimate(trial.database.path,snapshot))

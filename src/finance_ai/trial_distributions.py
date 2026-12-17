@@ -1,6 +1,6 @@
 """Read-only supplemental distribution estimate. Never credits paper buying power."""
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import json
 import math
 from tempfile import NamedTemporaryFile
@@ -16,6 +16,10 @@ from .trial_ledger import read_trial_snapshot
 
 
 def estimate(snapshot, market):
+    return calculate(snapshot, lambda *args: market.corporate_actions(*args))
+
+
+def calculate(snapshot, corporate_actions):
     report = snapshot['report']
     if report.get('comparison_status') != 'measured':
         return {'status': report.get('comparison_status', 'not_measured')}
@@ -35,7 +39,7 @@ def estimate(snapshot, market):
     totals = dict(strategy=Decimal(0), control=Decimal(0))
     evidence, seen = [], set()
     # Include late processing while excluding future ex-dates from the valuation.
-    actions = market.corporate_actions(symbols, (start-timedelta(days=90)).isoformat(),
+    actions = corporate_actions(symbols, (start-timedelta(days=90)).isoformat(),
                                        (end+timedelta(days=90)).isoformat())
     for kind, action in actions:
         if action['symbol'] not in symbols or action['id'] in seen:
@@ -90,14 +94,19 @@ def cached_estimate(database_path, snapshot):
             return None
         if data['status'] != 'provisional':
             return {'status':'review_required'}
-        amounts = data['gross_accruals']
+        if data['checksum'] != digest([data['basis'],data['checked'],data['actions']]):
+            return None
+        # Recompute entitlement from the matched ledger, including ex-day sales.
+        replay = calculate(snapshot, lambda *_: data['actions'])
+        if replay['status'] != 'provisional':
+            return {'status':'review_required'}
+        amounts = replay['gross_accruals']
         strategy, control = (float(amounts[key]) for key in ('strategy','control'))
         if not all(math.isfinite(v) and v >= 0 for v in (strategy, control)):
             return None
-        excess = snapshot['report']['excess_return']
         return dict(status='provisional', checked=data['checked'], strategy=strategy, control=control,
-                    spread=excess + (strategy-control)/snapshot['plan']['initial_cash_each_leg'])
-    except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError):
+                    spread=replay['estimated_excess'], evidence=replay['evidence'])
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, OverflowError, InvalidOperation):
         return None
 
 
@@ -109,10 +118,17 @@ def refresh(trial):
     cached = cached_estimate(trial.database.path, snapshot)
     if cached:
         return cached['status']
-    result = estimate(snapshot, trial.history)
+    actions = []
+
+    def capture(*args):
+        actions.extend(trial.history.corporate_actions(*args))
+        return actions
+
+    result = calculate(snapshot, capture)
     path = cache_path(trial.database.path)
     payload = dict(basis=basis(snapshot), checked=utc_now().isoformat(), status=result['status'],
-                   gross_accruals=result.get('gross_accruals'))
+                   actions=actions)
+    payload['checksum'] = digest([payload['basis'],payload['checked'],actions])
     with NamedTemporaryFile(mode='w', dir=path.parent, delete=False, encoding='utf8') as temp:
         json.dump(payload, temp, allow_nan=False)
     Path(temp.name).replace(path)
