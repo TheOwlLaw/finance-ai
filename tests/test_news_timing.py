@@ -82,3 +82,37 @@ class NewsTimingTests(TestCase):
             self.assertEqual(row.source_metadata['rss_query'],actual)
             self.assertNotIn('when%3A',fetch.call_args_list[1].args[0])
             self.assertEqual(fetch.call_count,3)
+
+    def test_network_timeout_shared_only_until_retry(self):
+        from urllib.error import URLError
+        a,b = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic',return_value=10) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes',side_effect=[URLError(TimeoutError()),RSS,RSS,DOC]) as fetch:
+            self.assertEqual(a.fetch()[0].source_metadata['primary_error'],'URLError')
+            tick.return_value = 129
+            b.next_targeted = 0
+            row = b.fetch()[0]
+            self.assertEqual(row.source_metadata['primary_error'],'NewsCooldown')
+            self.assertEqual(row.source_metadata['query'],b.targeted)
+            tick.return_value = 130
+            self.assertEqual(a.fetch()[0].canonical_url,'https://example.org/b')
+            self.assertEqual(fetch.call_count,4)
+
+    def test_no_network_delay_when_backup_empty_or_down(self):
+        for backup in [TimeoutError(), b'<rss><channel></channel></rss>']:
+            a,b = news_sources('test')
+            with patch('finance_ai.providers.news.fetch_bytes',side_effect=[TimeoutError(),backup,DOC]):
+                if isinstance(backup,Exception):
+                    with self.assertRaises(TimeoutError):
+                        a.fetch()
+                else:
+                    self.assertEqual(a.fetch(),[])
+                self.assertEqual(b.fetch()[0].canonical_url,'https://example.org/b')
+
+    def test_http_errors_do_not_replace_server_delay(self):
+        a,b = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic',return_value=100) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes',side_effect=[limited('15'),RSS,DOC]):
+            a.fetch()
+            tick.return_value = 115
+            self.assertEqual(b.fetch()[0].canonical_url,'https://example.org/b')

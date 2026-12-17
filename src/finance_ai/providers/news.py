@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import urllib.parse
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from email.utils import parsedate_to_datetime
 from time import monotonic
 from datetime import datetime, timezone
@@ -16,7 +16,7 @@ from .official import event_category
 
 
 class NewsCooldown(RuntimeError):
-    """The provider requested a delay. Do not count a skipped request as healthy."""
+    """A host retry delay is active. A skipped download is not a healthy response."""
 
 
 def retry_seconds(header):
@@ -84,7 +84,14 @@ class GdeltNewsAdapter:
             if not isinstance(data, dict) or not isinstance(data.get('articles'), list):
                 raise ValueError('Missing news article list')
         except Exception as primary_error:
-            return self._fetch_rss_fallback(primary_error)
+            fallback = self._fetch_rss_fallback(primary_error)
+            # Both searches share a primary host. Avoid paying the same network
+            # timeout twice while the backup is delivering usable records.
+            if (fallback and isinstance(primary_error, (URLError, TimeoutError, ConnectionError))
+                    and not isinstance(primary_error, HTTPError)):
+                host = urllib.parse.urlsplit(self.source_url).hostname
+                self.cooldowns[host] = max(self.cooldowns.get(host, 0), monotonic()+120)
+            return fallback
         records = []
         for article in data.get("articles", []):
             title = str(article.get("title") or "").strip()
