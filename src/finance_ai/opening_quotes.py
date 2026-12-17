@@ -88,13 +88,18 @@ def delayed_buys(legs, lag=5, budget_bps=10):
     return dict(valid=stats['both_twice'],budget_bps=budget_bps,cost_bps=costs)
 
 
+def require_elapsed(end, now):
+    if now < end + timedelta(minutes=16):
+        raise ValueError('Wait for the completed opening window and data delay')
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--through',type=datetime.fromisoformat,default='2026-12-15')
     last = parser.parse_args().through.date()
-    if last>=utc_now().astimezone(NY).date():
-        raise ValueError('Use a previous session')
+    if last>utc_now().astimezone(NY).date():
+        raise ValueError('Future session')
 
     plan = json.loads(Path('config/paper_trial_v1.json').read_text())
     settings = Settings.from_env()
@@ -108,6 +113,7 @@ def main():
         opening = datetime.fromisoformat(row['date']+'T'+row['open']).replace(tzinfo=NY)
         first = opening+timedelta(minutes=plan['entry_window_start_minutes_after_open'])
         end = opening+timedelta(minutes=plan['entry_window_end_minutes_after_open'])
+        require_elapsed(end, utc_now())
         times = [first+timedelta(seconds=i) for i in range(int((end-first).total_seconds()))]
         start = first-timedelta(seconds=plan['max_quote_age_seconds'])
         legs = {s:sample(quotes(market,s,start,end),times,s,plan) for s in ('DBC','SPY')}

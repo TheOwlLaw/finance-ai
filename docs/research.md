@@ -956,3 +956,15 @@ Run `python -m finance_ai.official_review` manually to save a timestamped 30-day
 Review the linked sources before drawing conclusions. Company mentions come from a small fixed vocabulary and may refer to sales, comparisons or unrelated context. Multiple stories can cover one disclosure. Publication dates and observation times do not establish transaction dates. This separate tool cannot submit orders or backfill the prospective study.
 
 For ongoing monitoring, run one instance of `python -m finance_ai.official_watch` from the checkout root. It imports matching hash-verified snapshots and polls every 15 minutes while the process runs. The local dashboard shows the latest successful poll and up to 100 original headlines under **Public official trade monitor → Trump trading coverage**. Repeated URLs retain their earliest observed text and time. Different URLs may describe one event. The collector has no automatic startup after reboot and runs independently of the paper worker.
+
+### Missed entry windows, December 15 to 17, 2026
+
+Run `python -m finance_ai.entry_coverage 2026-12-15 2026-12-16 2026-12-17` against the local collector and `python -m finance_ai.opening_quotes --through 2026-12-17` for a separate five-session IEX replay. Same-day replays require 16 minutes after the entry window ends.
+
+| Date | Local poll starts | Both quotes valid / 600 | Valid again after 5 seconds | SPY above 10 bp | DBC above 10 bp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dec 15 | 0 | 600 | 595 | 4 | 0 |
+| Dec 16 | 0 | 592 | 587 | 8 | 0 |
+| Dec 17 | 0 | 600 | 595 | 14 | 0 |
+
+The replay checks quote age and spread at one-second intervals. Cost compares the ask five seconds later to the starting midpoint where both symbols passed at both times. Samples overlap. Historical availability cannot establish real-time delivery, order eligibility, fills or investment returns. No orders or scores were backfilled.

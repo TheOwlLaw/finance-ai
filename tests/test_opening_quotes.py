@@ -43,3 +43,13 @@ class OpeningTests(TestCase):
         self.assertEqual(delayed_buys(legs,1)['cost_bps']['DBC']['over'],1)
         legs['DBC']['status'][0]='missing'
         self.assertIsNone(delayed_buys(legs,1)['cost_bps']['SPY']['p95'])
+
+
+class ReplayTimingTests(TestCase):
+    def test_wait_until_data_delay_elapsed(self):
+        from finance_ai.opening_quotes import require_elapsed
+        end = parse_timestamp('2026-12-17T09:45:00-05:00')
+        ready = parse_timestamp('2026-12-17T15:01:00Z')
+        with self.assertRaises(ValueError):
+            require_elapsed(end, ready - timedelta(seconds=1))
+        require_elapsed(end, ready)
