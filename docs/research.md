@@ -1054,3 +1054,19 @@ Run `python -m finance_ai.leader_retention`. Each of the 21 schedules keeps its 
 | 2024 through Dec 16, 2026 | 38.62% | 46.78% | 27.27% | 18.75% | 394 |
 
 Carrying the portfolios launched in 2017 through the year boundary also produced a recent shortfall. From the last close of 2023 through Dec 16, 2026, median returns were 43.02% versus 51.11% for SPY. Median worst drawdown reached 27.46% versus 18.75%. All 21 recent comparisons lost under both treatments. These overlapping launches share much of their price history. This exploratory result does not support adopting the rule for the current trial.
+
+### Where the retained portfolio gained and lost
+
+Run `python -m finance_ai.retention_attribution`. Each holding interval measures the change in how many SPY shares the position could buy. Convert that change to terminal wealth using the final SPY price after liquidation. Account for intermediate switching costs separately. The components reconcile to each simulated portfolio's net gap against matched SPY across all 63 launch and period combinations.
+
+| Mean contribution in percentage points | 2017 to 2023 | 2024 to Dec 16, 2026 | Full period |
+| --- | ---: | ---: | ---: |
+| QQQ | +54.39 | -5.98 | +67.06 |
+| DBC | +30.39 | -4.25 | +33.00 |
+| GLD | -11.82 | +4.76 | -4.98 |
+| EEM | +0.76 | -0.31 | +0.11 |
+| TLT | -12.71 | 0.00 | -19.23 |
+| Switch costs | -6.19 | -2.37 | -16.31 |
+| Total before rounding components | +54.82 | -8.15 | +59.66 |
+
+These are means across overlapping starts. Each period starts with fresh cash, so columns do not add across time. In the recent period the initial DBC intervals contributed -5.59 points and subsequent holds added 1.34. QQQ lost on both initial intervals (-2.45) and subsequent holds (-3.52). GLD added 8.18 on entry intervals and lost 3.42 on subsequent holds. Removing a fund would change later allocations, so these figures cannot predict the outcome of dropping a fund.
