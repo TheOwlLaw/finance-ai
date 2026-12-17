@@ -423,6 +423,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('No headline quote replays archived yet.')
 
+    with st.expander('Headline returns through the close'):
+        from .headline_close import table as close_table
+        st.caption('Excess versus SPY in percentage points. Daily bars use the open and close with 10 bp per stock fill. Historical SIP quotes use both asks 5 minutes and 5 seconds after open and both bids 5 seconds before close. No additional fees. Blank quote returns failed a check. Neither column represents broker fills.')
+        try:
+            closing_rows = close_table(root,database_path)
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, ZeroDivisionError):
+            st.warning('Could not verify the near-close quote archive.')
+        else:
+            if closing_rows:
+                st.dataframe(closing_rows,hide_index=True)
+            else:
+                st.caption('No completed near-close replays yet.')
+
     with st.expander('Watchlist news'):
         try:
             stories = latest_news(database_path)

@@ -1171,3 +1171,17 @@ Run `python -m finance_ai.weekly_breadth`. The December 17 close showed SPY up 2
 Using the 2016 through October 2026 breadth panel, first select the earliest weak close and skip the following 20 sessions after each selection. Only two of the 18 starts had positive five-session SPY returns, March 27, 2020 and November 1, 2023. Both DBC and IEF lagged SPY in both episodes.
 
 As a sensitivity check, require both conditions before spacing the windows. That leaves five nonoverlapping periods from 21 qualifying closes. DBC beat SPY twice with a median gap of -0.901 percentage points. IEF never beat SPY and its median gap was -6.261 points. All returns use the next open through the 21st close with 10 basis points per side. The two samples overlap and neither reaches the existing 20-episode threshold. No change to the trial.
+
+### Near-close headline replay
+
+Run `python -m finance_ai.headline_close 2026-12-17` after the headline liquidity archive exists and at least 16 minutes after market close. The dashboard pairs each local daily-bar result with the same registered article, symbol and session. The replay requires both opening checks and a new quote five seconds before the scheduled close. A failed 10:30 exit alone does not invalidate this different horizon.
+
+| December 17 symbol | Daily excess (pp) | Quote excess (pp) |
+| --- | ---: | ---: |
+| FRVO pilot | +3.439 | Entry spread rejected |
+| AMZN comparison | -0.405 | +0.297 |
+| CVX comparison | -1.539 | -1.043 |
+| V comparison | -0.794 | -0.554 |
+| WMT comparison | -0.675 | -0.501 |
+
+Daily returns use the stock open and close with 10 basis points per side against gross SPY. The manual quote replay crosses displayed SIP spreads for both legs at 09:35:05 and 15:59:55 ET with no additional fees. Timing and cost assumptions both differ. These are retrospective estimates without broker fills.
