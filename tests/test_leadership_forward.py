@@ -30,3 +30,35 @@ class ForwardTests(TestCase):
             plan['bps']=0
             with self.assertRaises(ValueError):
                 run('21:18:00')
+
+    def test_worker_catchup_and_calendar_guard(self):
+        import json
+        from unittest.mock import patch
+        from finance_ai.leadership_forward import refresh, digest
+        plan = dict(first='2026-12-17',last='2026-12-18',sessions=2,bps=10,orders=False,feed='sip')
+        calendar = [dict(date=d,open='09:30',close='16:00') for d in (plan['first'],plan['last'])]
+        market = Mock(feed='sip')
+        broker = Mock()
+        market.daily_bars_batch.return_value = {s:[dict(t=d['date']+'T05:00:00Z',o=100,c=101)
+                                                  for d in calendar] for s in FUNDS}
+        with TemporaryDirectory() as tmp,patch('finance_ai.leadership_forward.utc_now') as clock:
+            root = Path(tmp)
+            (root/'config').mkdir()
+            (root/'config/leadership_mix_forward_v1.json').write_text(json.dumps(plan))
+            directory = root/'research_runs/leadership-mix-forward-v1'
+            clock.return_value = parse_timestamp('2026-12-17T12:00:00Z')
+            result = evaluate(plan,calendar,directory,market,clock.return_value)
+            with patch('finance_ai.leadership_forward.REGISTRATION',result['registration']):
+                self.assertEqual(refresh(root,broker,market)['completed'],0)
+                self.assertEqual(broker.mock_calls,[])
+                clock.return_value = parse_timestamp('2026-12-18T21:17:00Z')
+                broker.calendar.return_value = calendar[:1]
+                with self.assertRaisesRegex(ValueError,'calendar changed'):
+                    refresh(root,broker,market)
+                market.daily_bars_batch.assert_not_called()
+                broker.calendar.return_value = calendar
+                broker.clock.return_value = dict(timestamp=clock.return_value.isoformat())
+                final = refresh(root,broker,market)
+                self.assertEqual((final['completed'],final['status']),(2,'complete'))
+                self.assertEqual(refresh(root,broker,market),final)
+                market.daily_bars_batch.assert_called_once()

@@ -58,6 +58,37 @@ def evaluate(plan, calendar, directory, market, now):
     return result
 
 
+REGISTRATION = 'aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2'
+
+
+def refresh(root,broker,market):
+    plan = json.loads((root/'config/leadership_mix_forward_v1.json').read_bytes())
+    directory = root/'research_runs'/'leadership-mix-forward-v1'
+    path = directory/'registration.json'
+    if not path.exists():
+        return None
+    record = json.loads(path.read_bytes())
+    if digest(record['payload'])!=REGISTRATION or record['sha']!=REGISTRATION or record['payload']['plan']!=plan:
+        raise ValueError('unexpected leadership registration')
+    calendar = record['payload']['calendar']
+    now = utc_now()
+    done = [d for d in calendar if stamp(d,'close')+timedelta(minutes=16)<=now]
+    if done and not (directory/(done[-1]['date']+'.json')).exists():
+        if broker.calendar(plan['first'],plan['last']) != calendar:
+            raise ValueError('broker calendar changed')
+        checked = parse_timestamp(broker.clock()['timestamp'])
+        if abs((utc_now()-checked).total_seconds())>30:
+            raise ValueError('broker clock mismatch')
+        now = min(now,checked)
+    report = evaluate(plan,calendar,directory,market,now)
+    n = report['completed']
+    report.update(status='complete' if n==len(calendar) else 'tracking',
+                  through=calendar[n-1]['date'] if n else None,
+                  next_check=(stamp(calendar[n],'close')+timedelta(minutes=16)).isoformat()
+                  if n<len(calendar) else None)
+    return report
+
+
 def main():
     plan = json.loads(Path('config/leadership_mix_forward_v1.json').read_bytes())
     settings = Settings.from_env()

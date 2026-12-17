@@ -145,6 +145,16 @@ class TrialUiTests(unittest.TestCase):
         self.assertEqual(values['Difference from median'],'+4.173')
         self.calls.assert_not_called()
 
+    def test_leadership_read_only_comparison(self):
+        returns = dict(control=.03,SPY=.01,QQQ=.05,RSP=.02,mix=.035)
+        row = dict(status='tracking',completed=1,total=63,through='2026-12-17',returns=returns,
+                   drawdown=dict.fromkeys(returns,0))
+        with patch('finance_ai.trial_ui.runtime_snapshot',return_value=dict(status='running',cycle=dict(leadership=row))):
+            app = self.app()
+            self.assertEqual(next(m.value for m in app.metric if m.label=='SPY and QQQ vs SPY'),'+2.00 pp')
+            self.assertTrue(any('Maximum drawdown' in t.value.columns for t in app.dataframe))
+        self.calls.assert_not_called()
+
     def test_pending_shadow_separate_from_fills(self):
         shadow = dict(status='recorded',day='2026-12-15',target='IEF',original='DBC',above50=0,
                       evaluation=dict(status='pending',day='2026-12-15',completed=0))

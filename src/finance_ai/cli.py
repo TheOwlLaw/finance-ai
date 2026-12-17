@@ -22,6 +22,7 @@ from .timeutils import utc_now
 from .inventory import InventoryRefresh
 from .inventory_study import evaluate as evaluate_inventory
 from .runtime import ContinuousRuntime
+from .leadership_forward import refresh as refresh_leadership
 from .headline_study import refresh as refresh_headlines
 from .cross_market_worker import ShadowRefresh
 from .trial_distributions import refresh as refresh_distributions
@@ -225,6 +226,8 @@ def main(argv: list[str] | None = None) -> int:
                                         PaperPerformanceTracker(service.database, broker, market, args.benchmark),
                                         ForecastOutcomeCollector(service.database, market, args.benchmark,
                                                                  args.cost_bps, args.materiality_bps),trial, distribution_refresh=refresh_distributions,
+                                        leadership_refresh=(lambda: refresh_leadership(root,broker,history))
+                                        if args.command=='serve' else None,
                                         news_refresh=(lambda: refresh_headlines(root, settings.database_path, broker, news, history))
                                         if args.command=='serve' and settings.gdelt_enabled else None,
                                         inventory_refresh=InventoryRefresh(root,settings.user_agent,

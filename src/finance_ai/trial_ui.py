@@ -157,6 +157,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
+    leadership = cycle.get('leadership')
+    if leadership:
+        with st.expander('Fixed allocations vs SPY'):
+            if leadership['status']=='unavailable':
+                st.warning('The fixed allocation comparison could not be verified this cycle.')
+            else:
+                n = leadership['completed']
+                st.progress(n/leadership['total'], text=f"{n} of {leadership['total']} sessions measured")
+                st.caption('Market data simulation only. Initial equal weights drift. Each fund pays 10 basis points at entry and modeled sale.')
+                if n:
+                    returns = leadership['returns']
+                    st.metric('SPY and QQQ vs SPY',f"{100*(returns['control']-returns['SPY']):+.2f} pp")
+                    st.caption('Through '+leadership['through'])
+                    labels = {'control':'SPY + QQQ','SPY':'SPY','mix':'RSP + QQQ','QQQ':'QQQ','RSP':'RSP'}
+                    st.dataframe([{'Allocation':label,'Return':f"{returns[key]:+.2%}",
+                                   'Maximum drawdown':f"{leadership['drawdown'][key]:.2%}"}
+                                  for key,label in labels.items()],hide_index=True)
+                if leadership.get('next_check'):
+                    st.caption('Next eligible update at '+local_time(leadership['next_check']))
     inventory = cycle.get('inventory') or {}
     if inventory.get('status') in ('observed','stale'):
         with st.container(border=True):
