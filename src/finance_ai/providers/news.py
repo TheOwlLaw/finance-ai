@@ -145,8 +145,8 @@ class StatementNewsAdapter(GdeltNewsAdapter):
                 '(praises OR backs OR endorses OR supports OR "urges investors" OR "had to back") '
                 'sourcelang:english')
 
-    purchases = ('("Rep." OR "Sen." OR "Senator" OR "Trump") '
-                 '("Buying Up To" OR "Stock Purchase Revealed" OR "Buys Shares") sourcelang:english')
+    purchases = ('("Rep." OR "Sen." OR "Senator" OR "Representative" OR "Trump") '
+                 '("Buying Up To" OR "Stock Purchase Revealed" OR "Buys Shares" OR "Purchases Shares") sourcelang:english')
 
     def __init__(self, name, query, user_agent, cooldowns=None):
         super().__init__(name,query,user_agent,cooldowns)

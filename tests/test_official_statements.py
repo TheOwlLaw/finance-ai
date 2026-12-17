@@ -133,6 +133,20 @@ class PurchaseTests(TestCase):
                          'Trump Team Buys Shares of Apple (NASDAQ:AAPL)']:
             self.assertIsNone(purchase(headline))
 
+    def test_purchase_attribution_and_ambiguity(self):
+        from finance_ai.official_statements import purchase
+        for verb in ('Purchases Shares of','purchases shares in','buys shares of'):
+            title = f'Representative Jane Doe {verb} Apple (NASDAQ:AAPL) - Example'
+            self.assertEqual(purchase(title)['symbol'],'AAPL')
+        base = 'Sen. Jane Doe Buys Shares of Apple (NASDAQ:AAPL)'
+        for title in [base+' and Tesla (NASDAQ:TSLA)',base+' - Tesla (NYSE:XYZ)',
+                      base+' - Denied',base+' - Fake',base+' - $TSLA',
+                      'Apple (NASDAQ:AAPL) Stock Purchase Revealed by Rep. Jane Doe Spouse',
+                      'Rep. Jane Doe Buys Apple Stock, Buying Up To $0 Of AAPL',
+                      'Rep. Jane Doe Buys Apple Stock, Buying Up To $1,00 Of AAPL']:
+            with self.subTest(title=title):
+                self.assertIsNone(purchase(title))
+
     def test_new_publication_then_seven_day_suppression(self):
         from contextlib import closing
         from finance_ai.headline_study import initialize,initialize_stories

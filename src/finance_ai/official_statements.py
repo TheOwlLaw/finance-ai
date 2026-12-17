@@ -68,11 +68,12 @@ PERSON = r"(?:(?:Rep[.]|Sen[.]|Senator|Representative) (?:[A-Z][A-Za-z'.-]* ){0,
 EXCHANGE = r"[(](?:NASDAQ|NYSE):(?P<symbol>[A-Z]{1,5})[)]"
 PURCHASES = [
     re.compile(rf"(?P<speaker>{PERSON}) (?:Buys .+? Stock|Adds To .+? Position(?: Again)?), Buying Up To [$][0-9,]+ Of (?P<symbol>[A-Z]{{1,5}})"),
-    re.compile(rf"(?P<speaker>{PERSON}) Buys Shares of .+? {EXCHANGE}"),
+    re.compile(rf"(?P<speaker>{PERSON}) (?i:Buys|Purchases) (?i:Shares of|Shares in) .+? {EXCHANGE}"),
     re.compile(rf".+? {EXCHANGE} Stock Purchase Revealed by (?P<speaker>{PERSON})"),
 ]
-EXCLUDE = re.compile(r"\b(?:option[s]?|calls?|puts?|bond[s]?|rumor|denies|sell[s]?|not|might|could|would|may|if)\b|[?]",re.I)
-PURCHASE_POLICY = digest(['reported-purchases-v1',[p.pattern for p in PURCHASES],EXCLUDE.pattern,360,15,7])
+EXCLUDE = re.compile(r"\b(?:option[s]?|calls?|puts?|bond[s]?|rumors?|denies|denied|fake|false|satire|hoax|correction|retracted|spouse|wife|husband|family|trustee|sold|selling|sell[s]?|not|might|could|would|may|if)\b|[?]",re.I)
+TICKER_MARKER = re.compile(r'\b(?:NASDAQ|NYSE|AMEX|OTC)\s*:|[$][A-Z]',re.I)
+PURCHASE_POLICY = digest(['reported-purchases-v2',TICKER_MARKER.pattern,[p.pattern for p in PURCHASES],EXCLUDE.pattern,360,15,7])
 
 
 def purchase(title):
@@ -83,6 +84,12 @@ def purchase(title):
     for pattern in PURCHASES:
         match = pattern.fullmatch(headline)
         if match and match['symbol'] != 'SPY':
+            ceiling_format = pattern is PURCHASES[0]
+            # Count the whole title, including any text after the publisher separator.
+            if len(TICKER_MARKER.findall(title)) != (0 if ceiling_format else 1):
+                return None
+            if ceiling_format and reported_ceiling(title) is None:
+                return None
             return dict(**match.groupdict(),subject='Stock purchase')
 
 
