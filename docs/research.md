@@ -896,3 +896,15 @@ The study uses the first eligible opening at least 15 minutes after recording. C
 Run `python -m finance_ai.nasa_replay` with Alpaca access. The first run caches three pages from NASA's contract search. A new cache made later can include different releases. The December 17 snapshot included 300 distinct results going back to November 2021. Only two matched the forward wording, the previously reviewed Rocket Lab and Northrop Grumman cases. An exploratory variant for company names followed by city and state found four additional candidates. Three had latest modification timestamps more than six hours after publication. The remaining [Rocket Lab announcement](https://www.nasa.gov/news-release/nasa-awards-launch-service-task-order-for-asperas-galaxy-mission/) had a simulated May 15, 2025 open-to-close gap of +5.86 percentage points versus gross SPY after 10 bp per side on the stock.
 
 The replay assumes immediate access to the latest revision at its modification time and waits at least 15 minutes before an eligible open. Historical receipt times are unknown. The wording was chosen after inspecting these releases. There is just one additional eligible case and no change to the registered rule or paper orders.
+
+### NASA results in the context of ordinary stock moves
+
+After the coverage replay, run `python -m finance_ai.nasa_controls`. The comparison uses the prior 252 sessions for each stock. It also selects the 20 closest prior sessions by absolute difference in the stock's opening gap relative to SPY. Both gaps use the preceding adjusted close. The ranking ignores closing outcomes. The opening price is available only at the open, so this is a retrospective comparison.
+
+| Stock and session | Open-to-close excess after stock costs | Prior days at least as high | Similar openings at least as high |
+| --- | ---: | ---: | ---: |
+| RKLB May 15, 2025 | +5.86 pp | 28/252 | 3/20 |
+| NOC Nov 24, 2026 | +0.21 pp | 90/252 | 7/20 |
+| RKLB Dec 9, 2026 | +0.35 pp | 111/252 | 9/20 |
+
+All three returns reconciled with the original replay. The largest result came from the exploratory wording variant. Other news could have contributed. A separate RKLB ticker query from May 14, 2025 at 00:00 UTC through May 15 at 20:00 UTC returned zero stories, leaving competing catalysts unresolved. These counts are descriptive and do not establish causality or forecast accuracy.
