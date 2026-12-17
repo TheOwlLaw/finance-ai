@@ -236,3 +236,17 @@ def purchase_audit(database, rows):
         summary.append(dict(group=label,registered=len(values),scored=len(scored),
                             mean=sum(scored)/len(scored) if scored else None))
     return details,summary
+
+
+def search_history(database):
+    with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        if 'search_kind' not in {r[1] for r in db.execute('PRAGMA table_info(ingestion_runs)')}:
+            return []
+        db.row_factory = sqlite3.Row
+        return [dict(r) for r in db.execute('''SELECT search_kind,completed_at,status,records_seen,
+            (SELECT max(prev.completed_at) FROM ingestion_runs prev
+             WHERE prev.provider=r.provider AND prev.search_kind=r.search_kind AND prev.status='ok') last_ok
+            FROM ingestion_runs r WHERE id IN (
+                SELECT max(id) FROM ingestion_runs WHERE provider='Market-Moving Statements'
+                AND search_kind IS NOT NULL GROUP BY search_kind)
+            ORDER BY search_kind''')]

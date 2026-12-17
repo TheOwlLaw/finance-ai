@@ -90,6 +90,7 @@ class ObserverService:
             if not force and not self.database.provider_due(source.name, started):
                 continue
             run_id = self.database.start_ingestion(source.name, started)
+            search_kind = None
             seen = created = versions = 0
             try:
                 schedule_error = None
@@ -103,7 +104,10 @@ class ObserverService:
                             self._schedule_refresh_at[source.name] = time.monotonic() + 900
                     except Exception as exc:
                         schedule_error = f"schedule: {type(exc).__name__}: {exc}"
-                records = source.fetch()
+                try:
+                    records = source.fetch()
+                finally:
+                    search_kind = getattr(source,'search_kind',None)
                 for record in records:
                     seen += 1
                     matched = self.database.match_scheduled_release(
@@ -140,11 +144,11 @@ class ObserverService:
                     created += int(is_created)
                     versions += int(is_version)
                 status = "degraded" if schedule_error else "ok"
-                self.database.finish_ingestion(run_id, status, seen, created, schedule_error)
+                self.database.finish_ingestion(run_id, status, seen, created, schedule_error, search_kind=search_kind)
                 cursor = source.cursor(records) if hasattr(source, "cursor") else None
                 self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, True, cursor)
             except Exception as exc:
-                self.database.finish_ingestion(run_id, "error", seen, created, f"{type(exc).__name__}: {exc}")
+                self.database.finish_ingestion(run_id, "error", seen, created, f"{type(exc).__name__}: {exc}", search_kind=search_kind)
                 self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, False)
             totals["seen"] += seen
             totals["created"] += created

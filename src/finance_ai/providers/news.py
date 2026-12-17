@@ -152,6 +152,25 @@ class StatementNewsAdapter(GdeltNewsAdapter):
         super().__init__(name,query,user_agent,cooldowns)
         self.next_targeted = None
         self.next_purchase = None
+        self.special_count = 0
+        self.search_kind = None
+
+    def restore_schedule(self, database):
+        """Convert saved attempt times to process-local deadlines once on startup."""
+        with database.connect() as c:
+            rows = c.execute("""SELECT search_kind,completed_at FROM ingestion_runs
+                WHERE provider=? AND search_kind IS NOT NULL AND completed_at IS NOT NULL
+                ORDER BY id DESC LIMIT 12""",(self.name,)).fetchall()
+        if not rows:
+            return
+        wall, timer = utc_now(), monotonic()
+        def deadline(kind, interval):
+            stamp = next((stamp for label,stamp in rows if label==kind), rows[-1][1])
+            elapsed = max(0,(wall-parse_timestamp(stamp)).total_seconds())
+            return timer+interval-elapsed
+        self.next_targeted = deadline('endorsement',300)
+        self.next_purchase = deadline('purchase',600)
+        self.special_count = next((i for i,(kind,_) in enumerate(rows) if kind=='general'),len(rows))
 
     def fetch(self):
         now = monotonic()
@@ -159,14 +178,22 @@ class StatementNewsAdapter(GdeltNewsAdapter):
             self.next_targeted = now + 300
         if self.next_purchase is None:
             self.next_purchase = now + 600
-        if now >= self.next_purchase and now < self.next_targeted:
-            self.next_purchase = now + 600
-            return GdeltNewsAdapter(self.name,self.purchases,self.user_agent,self.cooldowns).fetch()
-        if now < self.next_targeted:
+        # Give the earliest overdue search priority. Reserve at least one
+        # general search in three even if cycles take longer than five minutes.
+        if self.special_count>=2 or now<min(self.next_purchase,self.next_targeted):
+            self.special_count = 0
+            self.search_kind = 'general'
             return super().fetch()
-        self.next_targeted = now + 300
-        focused = GdeltNewsAdapter(self.name,self.targeted,self.user_agent,self.cooldowns)
-        return focused.fetch()
+        self.special_count += 1
+        if self.next_purchase < self.next_targeted:
+            self.next_purchase = now + 600
+            self.search_kind = 'purchase'
+            query = self.purchases
+        else:
+            self.next_targeted = now + 300
+            self.search_kind = 'endorsement'
+            query = self.targeted
+        return GdeltNewsAdapter(self.name,query,self.user_agent,self.cooldowns).fetch()
 
 
 def news_sources(user_agent: str) -> list[GdeltNewsAdapter]:

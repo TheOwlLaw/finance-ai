@@ -50,7 +50,11 @@ def build_service(settings: Settings) -> ObserverService:
     intelligence = intelligence.with_sec_company_directory(project_root() / "data" / "sec_company_tickers.json")
     sources = official_sources(settings.user_agent)
     if settings.gdelt_enabled:
-        sources += news_sources(settings.user_agent)
+        news = news_sources(settings.user_agent)
+        for source in news:
+            if hasattr(source,'restore_schedule'):
+                source.restore_schedule(database)
+        sources += news
     market = None
     if settings.alpaca_api_key and settings.alpaca_secret_key:
         market = AlpacaMarketData(settings.alpaca_api_key, settings.alpaca_secret_key, settings.alpaca_data_feed)

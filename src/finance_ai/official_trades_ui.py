@@ -1,7 +1,7 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
 import sqlite3
-from .official_statements import reports, coverage_audit, purchase, purchase_audit
+from .official_statements import reports, coverage_audit, purchase, purchase_audit, search_history
 from pathlib import Path
 import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
@@ -12,6 +12,17 @@ def render(database: Path):
     st.title("Public official trade monitor")
     st.caption("Public disclosures • Documented connections • Evidence-led review")
     st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
+    with st.expander("News search activity"):
+        try:
+            history = search_history(database)
+        except (OSError,sqlite3.Error):
+            st.warning("Search history unavailable.")
+        else:
+            if history:
+                st.dataframe([{'Search':r['search_kind'].capitalize(),'Last attempt finished (UTC)':r['completed_at'],
+                               'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
+                              for r in history],hide_index=True)
+            st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
     with st.expander("Reported stock purchases"):
         st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")

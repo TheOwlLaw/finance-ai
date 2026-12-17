@@ -156,3 +156,44 @@ class NewsTimingTests(TestCase):
                 self.assertTrue(db.providers_healthy())
                 self.assertEqual(first.call_count,2)
                 self.assertEqual(second.call_count,1)
+
+    def test_slow_cycles_share_slots_and_record_empty_and_failed_searches(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.storage import Database
+        from finance_ai.service import ObserverService
+        from finance_ai.official_statements import search_history
+        with TemporaryDirectory() as directory, patch('finance_ai.providers.news.monotonic') as tick:
+            db=Database(Path(directory)/'test.db')
+            db.initialize()
+            _,source=news_sources('test')
+            service=ObserverService(db,[source],None)
+            with patch('finance_ai.providers.news.GdeltNewsAdapter.fetch',
+                       side_effect=[[],[],[],[],[],TimeoutError()]):
+                for i in range(6):
+                    tick.return_value=600*i
+                    service.run_once()
+            with db.connect() as c:
+                kinds=[r[0] for r in c.execute('SELECT search_kind FROM ingestion_runs ORDER BY id')]
+            self.assertEqual(kinds,['general','endorsement','purchase']*2)
+            rows={r['search_kind']:r for r in search_history(db.path)}
+            self.assertEqual(rows['purchase']['status'],'error')
+            self.assertTrue(rows['purchase']['last_ok'])
+            self.assertEqual(rows['endorsement']['records_seen'],0)
+
+    def test_restart_preserves_overdue_purchase(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.storage import Database
+        with TemporaryDirectory() as directory:
+            db=Database(Path(directory)/'test.db')
+            db.initialize()
+            _,source=news_sources('test')
+            for minutes,kind in [(12,'general'),(6,'general'),(2,'endorsement')]:
+                when=NOW-timedelta(minutes=minutes)
+                with patch('finance_ai.storage.utc_now',return_value=when):
+                    db.finish_ingestion(db.start_ingestion(source.name,when),'ok',0,0,search_kind=kind)
+            with patch('finance_ai.providers.news.utc_now',return_value=NOW), patch(
+                    'finance_ai.providers.news.fetch_bytes',return_value=DOC):
+                source.restore_schedule(db)
+                self.assertEqual(source.fetch()[0].source_metadata['query'],source.purchases)

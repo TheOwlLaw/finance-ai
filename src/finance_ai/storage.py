@@ -717,6 +717,7 @@ class Database:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            self._ensure_column(connection, "ingestion_runs", "search_kind", "TEXT")
             self._ensure_column(connection, "sources", "adapter_type", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(connection, "sources", "polling_seconds", "INTEGER NOT NULL DEFAULT 60")
             self._ensure_column(connection, "sources", "metadata_json", "TEXT NOT NULL DEFAULT '{}'")
@@ -1483,11 +1484,11 @@ class Database:
             )
             return int(cursor.lastrowid)
 
-    def finish_ingestion(self, run_id: int, status: str, seen: int, created: int, error: str | None = None) -> None:
+    def finish_ingestion(self, run_id: int, status: str, seen: int, created: int, error: str | None = None, *, search_kind: str | None = None) -> None:
         with self.connect() as connection:
             connection.execute(
-                "UPDATE ingestion_runs SET completed_at=?, status=?, records_seen=?, records_created=?, error=? WHERE id=?",
-                (isoformat(utc_now()), status, seen, created, error, run_id),
+                "UPDATE ingestion_runs SET completed_at=?, status=?, records_seen=?, records_created=?, error=?, search_kind=? WHERE id=?",
+                (isoformat(utc_now()), status, seen, created, error, search_kind, run_id),
             )
 
     def store_record(self, record: SourceRecord, event: Event, horizons: tuple[int, ...]) -> tuple[int, bool, bool]:
