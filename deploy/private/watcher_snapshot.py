@@ -7,14 +7,17 @@ from pathlib import Path
 import re
 import sqlite3
 
-from forward_snapshot import digest, readonly, safe, verify as verify_forward
+from forward_snapshot import REGISTERED, digest, readonly, safe, verify as verify_forward
 
 DB = 'research_runs/official-review/history.sqlite3'
 MANIFEST = 'watcher-manifest.json'
 DAY = r'\d{4}-\d{2}-\d{2}'
 RULES = {'afternoon-breadth-v1': DAY+r'(?:\.score)?',
          'official-attention-v1': r'(?:call|score)-[0-9a-f]{64}',
-         'headline-quotes':DAY, 'headline-close':DAY, 'noon-checks':DAY}
+         'headline-quotes':DAY, 'headline-close':DAY, 'noon-checks':DAY,
+         'closing-checks':DAY, 'ownership-review':r'[0-9]{18}',
+         'headline-review':DAY+r'-[0-9a-f]{16}',
+         'array-quote-review':r'(?:latest|entry|exit)'}
 
 
 def files(root):
@@ -69,9 +72,31 @@ def inspect(root):
         elif folder=='headline-quotes':
             if value['day']!=path.stem:
                 raise ValueError('Headline date mismatch')
-        elif folder=='noon-checks':
-            if value['result']['forecast']!=digest(payload(name.replace('noon-checks','cross-market-shadow-v1'))):
-                raise ValueError('Noon forecast mismatch')
+        elif folder in ('noon-checks','closing-checks'):
+            if value['result']['forecast']!=digest(payload(name.replace(folder,'cross-market-shadow-v1'))):
+                raise ValueError('Replay forecast mismatch')
+            at_noon = value['result']['end'][11:19]=='12:00:00'
+            if at_noon != (folder=='noon-checks'):
+                raise ValueError('Replay endpoint mismatch')
+        elif folder=='ownership-review':
+            link = re.fullmatch(r'https://www[.]sec[.]gov/Archives/edgar/data/[0-9]+/([0-9]{18})/([0-9]{10}-[0-9]{2}-[0-9]{6})-index[.]html?',value['url'])
+            if not link or link[1]!=path.stem or link[2].replace('-','')!=path.stem:
+                raise ValueError('Ownership accession mismatch')
+        elif folder=='headline-review':
+            if path.stem!=value['day']+'-'+digest(value['rows'])[:16]:
+                raise ValueError('Headline review mismatch')
+        elif folder=='array-quote-review':
+            pin = REGISTERED['research_runs/array-ownership-v1']
+            if path.stem=='latest':
+                if value['bars']['registration']!=pin:
+                    raise ValueError('Array forecast mismatch')
+                for key in ('entry','exit'):
+                    if key in value['quotes']:
+                        point = payload(name.replace('latest.json',key+'.json'))
+                        if value['quotes'][key]!=point['point']:
+                            raise ValueError('Array quote mismatch')
+            elif value['registration']!=pin:
+                raise ValueError('Array point mismatch')
     if not scores.issubset(calls):
         raise ValueError('Orphan attention score')
     return dict(counts=counts,hashes=hashes)

@@ -44,3 +44,31 @@ class SnapshotTests(TestCase):
         self.write('official-attention-v1/score-'+key+'.json',dict(registration=key))
         with self.assertRaisesRegex(ValueError,'Orphan'):
             snapshot.inspect(self.root)
+
+    @patch.object(snapshot,'verify_forward')
+    def test_array_link(self,verify):
+        pin = snapshot.REGISTERED['research_runs/array-ownership-v1']
+        self.write('array-quote-review/entry.json',dict(registration=pin,point={'passed':False}))
+        report = dict(bars=dict(registration=pin),quotes=dict(entry={'passed':False}))
+        self.write('array-quote-review/latest.json',report)
+        snapshot.inspect(self.root)
+        report['quotes']['entry']['passed'] = True
+        self.write('array-quote-review/latest.json',report)
+        with self.assertRaisesRegex(ValueError,'Array quote mismatch'):
+            snapshot.inspect(self.root)
+
+    @patch.object(snapshot,'verify_forward')
+    def test_ownership_accession(self,verify):
+        self.write('ownership-review/000110465926138496.json',
+                   dict(url='https://www.sec.gov/Archives/edgar/data/1340677/000110465926138496/0001104659-26-138497-index.htm'))
+        with self.assertRaisesRegex(ValueError,'Ownership accession mismatch'):
+            snapshot.inspect(self.root)
+
+    @patch.object(snapshot,'verify_forward')
+    def test_close_cannot_reuse_noon(self,verify):
+        (self.root/'research_runs/cross-market-shadow-v1').mkdir()
+        self.write('cross-market-shadow-v1/2026-12-17.json',{})
+        self.write('closing-checks/2026-12-17.json',
+                   dict(result=dict(forecast=snapshot.digest({}),end='2026-12-18T12:00:00-05:00')))
+        with self.assertRaisesRegex(ValueError,'Replay endpoint mismatch'):
+            snapshot.inspect(self.root)

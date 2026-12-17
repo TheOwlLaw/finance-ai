@@ -12,6 +12,8 @@ import uuid
 
 
 WATCHERS = {'official':'official_watch', 'attention':'official_attention',
+            'replay':'noon_checks', 'ownership':'ownership_review',
+            'ownership-quotes':'ownership_quotes',
             'afternoon':'afternoon_breadth', 'headline-quote':'headline_quote_watch'}
 
 
@@ -20,7 +22,7 @@ def child_environment(role, env):
         return dict(env)
     allowed = {'HOME', 'LANG', 'LC_ALL', 'PATH', 'TZ', 'PYTHONUNBUFFERED',
                'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
-    if role in {'attention', 'afternoon', 'headline-quote'}:
+    if role in {'attention', 'afternoon', 'headline-quote', 'replay', 'ownership-quotes'}:
         allowed.update({'ALPACA_API_KEY', 'ALPACA_SECRET_KEY', 'ALPACA_DATA_FEED'})
     child = {key: env[key] for key in allowed if key in env}
     child.update(FINANCE_AI_PAPER_ARMED='false', FINANCE_AI_AUTO_PAPER_ENABLED='false')
@@ -29,7 +31,7 @@ def child_environment(role, env):
 
 def command(role: str) -> list[str]:
     if role in WATCHERS:
-        flags = ['--watch'] if role in ('attention','afternoon') else []
+        flags = ['--watch'] if role in ('attention','afternoon','replay','ownership','ownership-quotes') else []
         return [sys.executable, '-m', 'finance_ai.'+WATCHERS[role], *flags]
     if role == 'worker':
         return [sys.executable, '-m', 'finance_ai.cli', 'serve']

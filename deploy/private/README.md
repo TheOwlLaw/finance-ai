@@ -53,7 +53,7 @@ Require a successful comparison and both effective flags false before proceeding
 ## State handoff after approval
 
 1. Keep cloud unarmed. Record the local trial ID, frozen plan hash, broker account fingerprint, cash, orders and fills. Reconcile with the paper broker. Never reset or re-arm a new trial to manufacture a fresh record.
-2. Disable the local watchdog and all local auto-start mechanisms. Stop the verified local worker and collector, then dashboard; verify they remain stopped. Local and cloud must never both execute. Disable local paper flags and retain a local handoff record before enabling the cloud worker.
+2. Disable the local watchdog and all local auto-start mechanisms. Stop the verified local worker, filing collector, all research watchers and dashboard. Verify they remain stopped. Local and cloud must never both execute. Disable local paper flags and retain a local handoff record before enabling the cloud worker.
 3. With writers stopped, make a consistent SQLite backup and run `PRAGMA integrity_check`. Transfer it and the complete evidence archives, frozen trial files, research_runs and configuration over SSH. Preserve a separate immutable local backup. Do not blindly transfer `.env`, venv, process session files or the entire working directory.
 4. Run `audit_migration.py --review-copy NEW_FILE` against the quiesced source snapshot to rebase Windows archive paths for Linux. It verifies each referenced file's SHA-256, rewrites only archive paths on the copy, and emits a before/after mapping manifest. The local rehearsal verified 21 archive references. Repeat the check on the final handoff snapshot and confirm the referenced files resolve after transfer.
 5. Verify database integrity, evidence hashes and the exact frozen trial hash on the host. Archive old session records outside active `logs/*-session.json`. Provision paper-only keys through the root-owned environment file after approval; check account identity and reconcile while execution flags remain false.
@@ -77,7 +77,7 @@ python deploy/private/forward_snapshot.py backups/forward-review
 
 The first command backs up the tagged news database through SQLite and copies dated cross-market forecasts, scores, indicative options, first-seen EIA releases, inventory scores and paired quote outcomes. Both EIA directories must exist. Quote outcomes can arrive before trade scores. When both exist they must reference the same release and identical signal. It checks database integrity, references to news versions, forecast hashes and links between observations. The second command compares the restored files with the resulting manifest. Keep a separate trusted copy of that manifest and compare it before verification on a destination host. Verify in staging before starting any writer.
 
-The snapshot also requires the original dollar and leadership comparison registrations. It checks both against their pinned hashes and copies dated price archives after checking registration links, calendar membership and raw data hashes. Zero price archives are expected before the first eligible close. Restore the original registration files even then, since a new registration cannot be created after the first open. Use the corresponding reviewed source revision for verification.
+The snapshot also requires the original dollar, leadership, sector volume and Array Digital registrations. It checks all four against their pinned hashes and copies dated price archives after checking registration links, calendar membership and raw data hashes. Zero price archives are expected before the first eligible close. Restore the original registration files even then, since a new registration cannot be created after the first open. Use the corresponding reviewed source revision for verification.
 
 This supplements the ledger and corporate archive checks. It excludes other research directories, credentials and runtime state. A rehearsal with active writers can capture different instants across stores. Repeat with all writers stopped at the approved handoff, retain the original backup and transfer each dataset only once.
 
@@ -92,15 +92,19 @@ python deploy/private/watcher_snapshot.py backups/forward-review
 
 Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
 
-The systemd template accepts four optional collector roles. Each uses a fixed log filename read by the dashboard. Before starting the public RSS collector, install its override from the repository root and reload systemd.
+The systemd template accepts seven optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
 
 ```sh
 sudo install -D -m 0644 deploy/private/finance-ai@official.service.d/10-public.conf /etc/systemd/system/finance-ai@official.service.d/10-public.conf
+for role in ownership ownership-quotes; do
+  file="finance-ai@${role}.service.d/10-research.conf"
+  sudo install -D -m 0644 "deploy/private/$file" "/etc/systemd/system/$file"
+done
 sudo systemctl daemon-reload
-sudo systemctl cat finance-ai@official.service
+sudo systemctl cat finance-ai@official.service finance-ai@ownership.service finance-ai@ownership-quotes.service
 ```
 
-Confirm the override clears EnvironmentFile. All four collector children explicitly disable automatic paper trading. Only the three market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+Confirm the override clears EnvironmentFile. All seven collector children explicitly disable automatic paper trading. Only the five market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
 
 | Role | Purpose |
 | --- | --- |
@@ -108,5 +112,8 @@ Confirm the override clears EnvironmentFile. All four collector children explici
 | attention | Single-company move study, requires the official database |
 | afternoon | Sector breadth registration and scoring |
 | headline-quote | Opening liquidity replay, requires worker headline assignments |
+| replay | Noon and near-close comparisons for premarket picks |
+| ownership | SEC Item 3 review using the worker news ledger and configured contact |
+| ownership-quotes | Array Digital daily and quote comparison using the pinned registration |
 
-Start official intake before attention. Keep only one writer per role. The manual noon and near-close replays remain manual. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.
+Start official intake before attention. Keep only one writer per role. Confirm the ownership override removes the Alpaca credentials and the ownership-quotes override restarts only on failure so the completed comparison stays stopped. The watcher snapshot includes prior headline reviews, closing checks, SEC reviews and Array quote evidence. The manual SEC XML audit cache stays on the source machine. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.
