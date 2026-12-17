@@ -7,6 +7,26 @@ from .strategy_experiment import choose_target, digest, normalize_bars
 from .timeutils import parse_timestamp
 
 
+def sensitivity(history, strategy):
+    """Neutralize the same close-to-close return across all candidates."""
+    symbols = strategy['symbols']
+    n = strategy['lookback']
+    if strategy['kind'] != 'momentum' or any(len(history[s]) < n+1 for s in symbols):
+        raise ValueError('Complete momentum window required')
+    original = choose_target(history, strategy)
+    changes = []
+    for i in range(-n, 0):
+        scores = {}
+        for symbol in symbols:
+            c = history[symbol]
+            scores[symbol] = (c[-1]/c[-n-1])/(c[i]/c[i-1])-1
+        leader = min(symbols,key=lambda s:(-scores[s],s))
+        alternative = leader if scores[leader]>0 else None
+        if alternative != original:
+            changes.append(dict(offset=i,alternative=alternative))
+    return changes
+
+
 def explain(history, strategy):
     symbols = strategy['symbols']
     if strategy['lookback'] != 126 or any(len(v) < 127 for v in history.values()):
@@ -21,7 +41,7 @@ def explain(history, strategy):
         scenario = {s: history[s]+[history[s][-1]]*i for s in symbols}
         flat.append(choose_target(scenario, strategy))
     change = next((i for i,s in enumerate(flat,1) if s != original), None)
-    return dict(original=original, rows=rows, flat=flat, first_change=change,
+    return dict(original=original, changes=sensitivity(history,strategy), rows=rows, flat=flat, first_change=change,
                 positive=sum(rows[s]['full']>0 for s in symbols), universe=len(symbols))
 
 
@@ -41,6 +61,8 @@ def load_context(root, day, expected_sha):
     result = explain({s:[bars[s][d]['c'] for d in days] for s in symbols},p['strategy'])
     if result['original'] != p['result']['original']:
         raise ValueError('Momentum choice did not reproduce')
+    for change in result['changes']:
+        change['day'] = days[change['offset']]
     return result
 
 

@@ -22,3 +22,23 @@ class MomentumContextTests(TestCase):
         self.assertIsNone(explain({'A':[100]*127},strategy)['first_change'])
         with self.assertRaises(ValueError):
             explain({'A':[100]*126},strategy)
+
+    def test_same_session_removed_from_every_fund(self):
+        from finance_ai.momentum_context import sensitivity
+        plan = dict(kind='momentum',symbols=['A','B'],lookback=2)
+        self.assertEqual(sensitivity({'A':[100,120,120],'B':[100,100,110]},plan),
+                         [dict(offset=-2,alternative='B')])
+        self.assertEqual(sensitivity({'A':[100,100,120],'B':[100,100,110]},plan),
+                         [dict(offset=-1,alternative=None)])
+
+    def test_filter_executes_next_open_and_carries_without_rebuying(self):
+        from finance_ai.momentum_sensitivity import replay
+        plan = dict(kind='momentum',symbols=['A','SPY'],lookback=126)
+        days = list(range(150))
+        prices = {'A':{i:dict(o=200,c=100 if i<126 else 200) for i in days},
+                  'SPY':{i:dict(o=100,c=100 if i<149 else 110) for i in days}}
+        result = replay(days,prices,plan,0,10)
+        self.assertEqual(result['fragile'],2)
+        self.assertAlmostEqual(result['original'],.999/1.001-1)
+        self.assertAlmostEqual(result['filtered'],1.1*.999/1.001-1)
+        self.assertEqual(result['spy'],result['filtered'])

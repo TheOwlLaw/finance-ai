@@ -227,6 +227,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                                        'Last 21':f"{r['month']:+.2%}"} for symbol,r in context['rows'].items()],
                                      hide_index=True)
                         st.caption('The two 63-session returns compound to the full return. The latest 21 sessions are included in the second half.')
+                        changes = context['changes']
+                        st.write(f"Removing one session's return across all funds changed the choice in {len(changes)} of 126 scenarios.")
+                        if changes:
+                            st.caption('Most recent switches when excluding a session')
+                            st.dataframe([{'Session omitted':item['day'],'Alternative':item['alternative'] or 'Cash'}
+                                          for item in changes[-5:][::-1]],hide_index=True)
+                        st.caption('This measures sensitivity to individual moves. The count is not a probability.')
                         change = context['first_change']
                         if change:
                             st.write(f"With unchanged closes, the first ranking change occurs after {change} sessions. The leader then becomes {context['flat'][change-1] or 'cash'}.")

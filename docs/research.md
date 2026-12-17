@@ -620,3 +620,16 @@ Run `python -m finance_ai.import_direction` to parse individual [archived BLS re
 DBC open-to-close returns pay 10 basis points per side against gross SPY. The later higher-price group's mean falls to +0.001 percentage points without its best day. The groups differ in both periods but the absolute trading result is fragile. This exploratory comparison does not alter the paper trial.
 
 The trial dashboard shows the latest reference month and its first locally seen monthly change from the BLS indicator feed. The local archive may begin after revisions and can lag publication. The display does not assume the reading was available at the scheduled time.
+
+## Sensitivity to a single session
+
+Replace one close-to-close return with zero across all eight candidates and repeat for each of the 126 sessions. The December 16 archive kept DBC in 125 scenarios. Removing August 10 changed the leader to IEF. This measures dependence on particular observations and has no probability interpretation.
+
+Run `python -m finance_ai.momentum_sensitivity` with the breadth study panel. At each 21-session decision, the experimental filter substitutes SPY for a noncash, non-SPY pick if any omission changes the ranking winner. Execute changes at the next open, carry unchanged positions and liquidate on October 30, 2026. The first of 21 staggered starts entered July 6, 2016. Median cumulative returns include costs on every side including SPY.
+
+| Cost per side | Original | Filter | SPY | Filter beats original | Filter beats SPY |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 bp | 185.46% | 266.94% | 308.37% | 19/21 | 6/21 |
+| 30 bp | 139.76% | 195.66% | 306.74% | 18/21 | 0/21 |
+
+The schedules overlap and the panel has been explored previously. Higher SPY exposure alone may explain the improvement over momentum. Keep the filter out of the paper strategy.
