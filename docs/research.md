@@ -860,3 +860,9 @@ Run `python -m finance_ai.overnight_stress` on the same adjusted panel. Across t
 Replacing the best positive holding with SPY reduced wins from 21 to 12 schedules. Replacing the best two reduced wins to eight. This hindsight diagnostic ranks by gross log return relative to SPY and recalculates 10 bp costs after merging adjacent identical positions. The original log wealth ratios reconcile with the simulator on every schedule.
 
 Separately, excluding GLD from the eligible universe and reranking at every decision yielded zero wins against SPY across all 21 starts in 2024 and all 21 starts in 2017 through December 16, 2026. This sensitivity test was chosen after seeing the attribution. The overlapping schedules share market history. The recent result depends heavily on gold exposure and provides weak support for using the overnight ranking alone.
+
+### RSS selection when a response exceeds 75 items
+
+The fallback now favors items aged zero to 15 minutes at receipt, then items up to six hours old, then remaining records including missing or future timestamps. Publisher ordering is preserved within tiers. Responses of 75 or fewer stay unchanged. This uses the same requests and per-response limit.
+
+Replay of 70 world-news and 74 statement RSS payloads in the local raw archive from December 17, 2026, 02:00 to 06:07:33 UTC counted distinct external IDs within each feed. Within 15 minutes of publication the world-news count rose from 7 to 12 and statements remained at 14. Within six hours the counts rose from 42 to 62 and 121 to 131 respectively. No previously selected IDs in either window were lost in this sample. Older items can be displaced. The replay measures coverage in saved responses, with no historical insertion into forward studies and no inference about profitability.

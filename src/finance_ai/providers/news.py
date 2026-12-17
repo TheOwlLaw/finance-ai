@@ -33,6 +33,23 @@ def retry_seconds(header):
     return 60
 
 
+def rss_selection(records):
+    """Prioritize usable recent headlines, preserving feed rank within each tier."""
+    if len(records)<=75:
+        return records
+
+    def tier(record):
+        if record.published_at is not None:
+            age = (record.retrieved_at-record.published_at).total_seconds()
+            if 0<=age<=900:
+                return 0
+            if 900<age<=21600:
+                return 1
+        return 2
+
+    return sorted(records,key=tier)[:75]
+
+
 class GdeltNewsAdapter:
     """A bounded GDELT DOC adapter; articles remain attributed to their original domains."""
 
@@ -133,7 +150,7 @@ class GdeltNewsAdapter:
         return [replace(record, authority=SourceAuthority.SECONDARY_NEWS,
                         source_metadata={**record.source_metadata, "transport": "google_news_rss_fallback",
                                          "primary_error": type(primary_error).__name__})
-                for record in records[:75]]
+                for record in rss_selection(records)]
 
     def cursor(self, records: list[SourceRecord]) -> str | None:
         return max((record.provider_time.isoformat() for record in records if record.provider_time), default=None)

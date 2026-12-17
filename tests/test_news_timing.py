@@ -247,3 +247,15 @@ class NewsTimingTests(TestCase):
                         self.assertFalse(db.providers_healthy())
                 self.assertEqual(fetch.call_count,6)
                 self.assertTrue(db.providers_healthy())
+
+    def test_rss_selection_prefers_fresh_over_stale_without_future_priority(self):
+        from types import SimpleNamespace
+        from finance_ai.providers.news import rss_selection
+        def item(seconds):
+            return SimpleNamespace(retrieved_at=NOW,published_at=NOW-timedelta(seconds=seconds))
+        stale = [item(21601+i) for i in range(75)]
+        fresh = [item(900),item(0)]
+        other = [item(21600),item(901)]
+        rows = stale+[item(-1),SimpleNamespace(retrieved_at=NOW,published_at=None)]+other+fresh
+        self.assertEqual(rss_selection(rows),fresh+other+stale[:71])
+        self.assertEqual(rss_selection(other+fresh),other+fresh)
