@@ -3,6 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import urllib.parse
+from urllib.error import HTTPError
+from email.utils import parsedate_to_datetime
+from time import monotonic
 from datetime import datetime, timezone
 from dataclasses import replace
 
@@ -10,6 +13,24 @@ from ..models import EventTiming, SourceAuthority, SourceRecord
 from ..timeutils import parse_timestamp, utc_now
 from .feeds import fetch_bytes, parse_xml_feed
 from .official import event_category
+
+
+class NewsCooldown(RuntimeError):
+    """The provider requested a delay. Do not count a skipped request as healthy."""
+
+
+def retry_seconds(header):
+    if header:
+        value = header.strip()
+        if value.isascii() and value.isdecimal() and len(value) <= 10:
+            return max(1, int(value))
+        try:
+            deadline = parsedate_to_datetime(value)
+            if deadline.tzinfo is not None:
+                return max(1, (deadline-utc_now()).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return 60
 
 
 class GdeltNewsAdapter:
@@ -20,10 +41,23 @@ class GdeltNewsAdapter:
     polling_seconds = 60
     base_url = "https://api.gdeltproject.org/api/v2/doc/doc"
 
-    def __init__(self, name: str, query: str, user_agent: str) -> None:
+    def __init__(self, name: str, query: str, user_agent: str, cooldowns=None) -> None:
         self.name = name
         self.query = query
         self.user_agent = user_agent
+        self.cooldowns = {} if cooldowns is None else cooldowns
+
+    def _download(self, url, **options):
+        host = urllib.parse.urlsplit(url).hostname
+        if monotonic() < self.cooldowns.get(host, 0):
+            raise NewsCooldown(f'{host} retry delay active')
+        try:
+            return fetch_bytes(url, self.user_agent, **options)
+        except HTTPError as exc:
+            if exc.code == 429:
+                delay = retry_seconds((exc.headers or {}).get('Retry-After'))
+                self.cooldowns[host] = monotonic() + delay
+            raise
 
     @property
     def source_url(self) -> str:
@@ -42,13 +76,15 @@ class GdeltNewsAdapter:
         return []
 
     def fetch(self) -> list[SourceRecord]:
-        retrieved = utc_now()
         try:
-            payload = fetch_bytes(self.source_url, self.user_agent, timeout=8, attempts=1,
+            payload = self._download(self.source_url, timeout=8, attempts=1,
                                   accept="application/json")
+            retrieved = utc_now()
             data = json.loads(payload.decode("utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get('articles'), list):
+                raise ValueError('Missing news article list')
         except Exception as primary_error:
-            return self._fetch_rss_fallback(retrieved, primary_error)
+            return self._fetch_rss_fallback(primary_error)
         records = []
         for article in data.get("articles", []):
             title = str(article.get("title") or "").strip()
@@ -74,13 +110,13 @@ class GdeltNewsAdapter:
             ))
         return list({record.external_id: record for record in records}.values())
 
-    def _fetch_rss_fallback(self, retrieved, primary_error: Exception) -> list[SourceRecord]:
+    def _fetch_rss_fallback(self, primary_error: Exception) -> list[SourceRecord]:
         url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({
             "q": self.query.replace(" sourcelang:english", ""), "hl": "en-US", "gl": "US", "ceid": "US:en",
         })
-        payload = fetch_bytes(url, self.user_agent, timeout=12, attempts=2,
+        payload = self._download(url, timeout=12, attempts=2,
                               accept="application/rss+xml, application/xml")
-        records = parse_xml_feed(payload, self.name, retrieved, event_category, self.metadata)
+        records = parse_xml_feed(payload, self.name, utc_now(), event_category, self.metadata)
         return [replace(record, authority=SourceAuthority.SECONDARY_NEWS,
                         source_metadata={**record.source_metadata, "transport": "google_news_rss_fallback",
                                          "primary_error": type(primary_error).__name__})
@@ -91,15 +127,16 @@ class GdeltNewsAdapter:
 
 
 def news_sources(user_agent: str) -> list[GdeltNewsAdapter]:
+    cooldowns = {}
     return [
         GdeltNewsAdapter(
             "Breaking World News",
             '(tariff OR sanctions OR invasion OR missile OR ceasefire OR coup OR "emergency policy" OR "export restriction") sourcelang:english',
-            user_agent,
+            user_agent, cooldowns,
         ),
         GdeltNewsAdapter(
             "Market-Moving Statements",
             '(CEO OR president OR minister OR governor OR chair OR billionaire) (announces OR says OR warns OR resigns OR cuts OR raises) sourcelang:english',
-            user_agent,
+            user_agent, cooldowns,
         ),
     ]
