@@ -428,6 +428,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         else:
             st.caption('No verified monthly import price reading in the local archive.')
 
+    with st.expander('Headline issuer and liquidity checks'):
+        from .headline_review import latest
+        try:
+            review = latest(Path(project_root))
+        except (OSError, KeyError, TypeError, ValueError):
+            st.warning('Could not verify the headline review.')
+        else:
+            if review:
+                day, checked, rows = review
+                st.caption(f'For {day}, captured {checked}. A name match alone cannot establish relevance. Quote passes require valid stock and SPY quotes at 09:35, 09:35:05 and 10:30 ET on each prior session. No orders.')
+                st.dataframe(rows, hide_index=True)
+            else:
+                st.caption('No archived premarket review.')
+
     with st.expander('Headline liquidity replay'):
         from .headline_quotes import table
         st.caption('Delayed SIP replay of up to 20 archived sessions. Both quotes must pass at 09:35, 09:35:05 and 10:30 ET. Excess uses the recheck ask and exit bid for each leg. No fees or fills. Blank returns indicate failed checks.')

@@ -1236,3 +1236,9 @@ Run `python -m finance_ai.volume_increment` on the December 17 sector panel. The
 Lower Brier scores indicate smaller probability errors. Removing one signal year at a time from the scored rows shifts the volume minus price difference between −0.00329 and +0.00619 for broad rallies and +0.00014 to +0.00425 for repeats. This checks sensitivity without refitting. These retrospective samples overlap.
 
 December 17 gained 3.30% close to close. Only eight broad episodes rose at least that much, seven with volume confirmation. None of the 62 prior repeat episodes did. Withhold the repeat probability outside this range. Keep the December 18–24 directional registration unchanged for an honest forward check. No paper order rule uses these estimates.
+
+## Premarket headline quality check
+
+Run `python -m finance_ai.headline_review YYYY-MM-DD` for the next session after the prior close plus 16 minutes. This manual snapshot uses assigned headlines in the local ledger, broker asset names and delayed SIP quotes. Each previous session requires passing stock and SPY quotes at all three study boundaries. A name match is a textual check only. The review neither removes assignments nor submits orders.
+
+The December 18 snapshot taken December 17 flagged PEP because the headline named Polenergia and lacked PepsiCo. PEP passed two of five prior sessions, V four, and PFE and DIS five each. These four were comparison observations. SVM matched the SEC subject name but failed the 15 bp opening spread limit in all five prior sessions. Actual event-day liquidity is measured separately.
