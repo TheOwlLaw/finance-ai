@@ -24,6 +24,21 @@ def render(database: Path):
                                'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
                               for r in history],hide_index=True)
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
+    with st.expander("Trump trading coverage"):
+        from .official_watch import recent
+        try:
+            latest, stories = recent()
+        except (OSError, ValueError, sqlite3.Error):
+            st.caption("Local review history unavailable.")
+        else:
+            st.caption(f"Last successful scan (UTC) {latest}. First 100 most recently discovered links. Mentions can include sales or comparisons. These reports never trigger orders.")
+            if stories:
+                st.dataframe([{'First seen (UTC)':r['observed'], 'Published':r['published'],
+                               'Context':r['category'], 'Companies mentioned':', '.join(r['mentions']),
+                               'Original headline':r['title'], 'Source':r['url']} for r in stories],
+                             hide_index=True, column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+            else:
+                st.caption("No matching headlines yet.")
     with st.expander("Reported stock purchases"):
         st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")

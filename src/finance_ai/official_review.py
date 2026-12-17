@@ -32,23 +32,30 @@ def review(title):
     return dict(category=label, mentions=mentions)
 
 
-def main():
+def fetch():
     params = urlencode(dict(q=QUERY, hl='en-US', gl='US', ceid='US:en'))
     with urlopen('https://news.google.com/rss/search?' + params, timeout=15) as response:
-        items = ElementTree.fromstring(response.read()).findall('./channel/item')
+        channel = ElementTree.fromstring(response.read()).find('channel')
+        if channel is None:
+            raise ValueError('Missing RSS channel')
+        items = channel.findall('item')
     observed = datetime.now(timezone.utc).isoformat()
     rows = {}
     for item in items:
         title, url = item.findtext('title'), item.findtext('link')
         if title and url and (result := review(title)):
             rows[url] = dict(result, title=title, published=item.findtext('pubDate'), url=url)
-    report = dict(query=QUERY, observed=observed, scanned=len(items), review=list(rows.values()))
+    return dict(query=QUERY, observed=observed, scanned=len(items), review=list(rows.values()))
+
+
+def main():
+    report = fetch()
     path = Path('research_runs/official-review') / (digest(report) + '.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('x', encoding='utf8') as stream:
         json.dump(report, stream, indent=2)
-    print(len(items), 'scanned,', len(rows), 'for review', path)
-    for row in rows.values():
+    print(report['scanned'], 'scanned,', len(report['review']), 'for review', path)
+    for row in report['review']:
         print(row['category'], row['mentions'], row['published'])
 
 
