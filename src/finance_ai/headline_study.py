@@ -241,6 +241,9 @@ def scorecard(root, database):
             GROUP BY policy, cohort, session)
             SELECT cohort, sum(calls) AS calls, sum(scored) AS scored, sum(retries) AS retries,
                 sum(wins) AS wins, count(day_mean) AS scored_days, avg(day_mean) AS daily_excess,
+                sum(scored=calls) AS complete_days,
+                sum(scored>0 AND scored<calls) AS partial_days,
+                avg(CASE WHEN scored=calls THEN day_mean END) AS complete_excess,
                 sum(total)/nullif(sum(scored),0) AS mean_excess
             FROM daily GROUP BY policy, cohort ORDER BY cohort""",active_policies(plan))
         results = [dict(r,sector_n=0,sector_mean=None) for r in rows]

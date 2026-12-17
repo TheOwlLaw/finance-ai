@@ -337,7 +337,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('Annual guidance is inferred from headlines. Repeated same-direction reports within seven days are suppressed. A report can describe an older event.')
             st.caption('Scored days count distinct sessions with prices. Daily mean weights each such day equally. Pending excludes failed price lookups awaiting retry.')
             st.caption('Sector gap compares the same stock return with a sector ETF. Only covered stocks with both prices enter the sector average.')
+            st.caption('Partial days have some prices missing. Complete-day mean includes only sessions with every stock in that group priced against SPY. Missing prices may bias either estimate.')
             def study_label(cohort):
+                if cohort.startswith('DOE '):
+                    return 'DOE financing pilot'
                 if cohort in ('SEC 13D', 'SEC 13G'):
                     return 'SEC ownership'
                 if cohort.startswith('support '):
@@ -351,6 +354,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
                            'Pending':r['calls']-r['scored']-r['retries'], 'Retry':r['retries'],
                            'Scored days':r['scored_days'], 'Beat SPY':r['wins'] if r['scored'] else None,
+                           'Partial days':r['partial_days'], 'Complete days':r['complete_days'],
+                           'Complete-day mean':f"{r['complete_excess']*100:+.2f} pp" if r['complete_days'] else 'Pending',
                            'Sector pairs':r['sector_n'],
                            'Sector gap':f"{r['sector_mean']*100:+.2f} pp" if r['sector_n'] else 'N/A',
                            'Daily mean':f"{r['daily_excess']*100:+.2f} pp" if r['scored'] else 'Pending',

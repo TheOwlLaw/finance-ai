@@ -198,3 +198,34 @@ class StudyTests(TestCase):
             self.assertAlmostEqual(result['sector_mean'],1.02*.999/1.001-1.03)
             self.assertEqual([c.args[0] for c in market.daily_bars.call_args_list],['XLK','XLK'])
             db.close()
+
+
+class CoverageScoreTests(TestCase):
+    def test_partial_day_does_not_enter_complete_mean_until_retry_succeeds(self):
+        from contextlib import closing
+        import sqlite3
+        from finance_ai.headline_study import initialize, scorecard, archive_path, DOE
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/'ledger'
+            with closing(sqlite3.connect(archive_path(path))) as db:
+                initialize(db)
+                db.executemany("""INSERT INTO headline_calls
+                    (policy,article,cohort,session,excess,attempts)
+                    VALUES (?,?,'test',?,?,?)""",[
+                    (DOE,'a','2026-12-15',-.02,0),
+                    (DOE,'b','2026-12-16',.10,0),
+                    (DOE,'c','2026-12-16',None,1),
+                    (DOE,'d','2026-12-17',None,0),
+                    (DOE,'e','duplicate',None,0)])
+                db.commit()
+                row, = scorecard(root,path)
+                self.assertEqual((row['calls'],row['retries'],row['partial_days'],row['complete_days']),(4,1,1,1))
+                self.assertAlmostEqual(row['daily_excess'],.04)
+                self.assertAlmostEqual(row['complete_excess'],-.02)
+                db.execute("UPDATE headline_calls SET excess=-.10 WHERE article='c'")
+                db.commit()
+                row, = scorecard(root,path)
+                self.assertEqual((row['partial_days'],row['complete_days'],row['retries']),(0,2,0))
+                self.assertAlmostEqual(row['complete_excess'],-.01)
+                self.assertAlmostEqual(row['daily_excess'],row['complete_excess'])
