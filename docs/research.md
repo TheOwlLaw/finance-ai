@@ -1139,3 +1139,11 @@ Run `python -m finance_ai.afternoon_history` followed by `python -m finance_ai.a
 | QQQ | 7 | 7 | 6 | -6.437 |
 
 Of 77,520 ways to assign seven QQQ days and thirteen RSP days, 51,988 matched or exceeded the model's arithmetic mean. Its timing cost 2.042 basis points per afternoon relative to the mean of those assignments. This descriptive comparison ignores serial dependence. It uses displayed spreads, excludes additional fees and slippage, and does not measure an overnight strategy. No historical result is included in the forward scorecard.
+
+### Afternoon spread and outlier audit
+
+Run `python -m finance_ai.afternoon_costs` on the separate historical archive. Predictions are recomputed from the two morning observations. The audit checks boundary quotes and reconstructs returns before summarizing the 20 full sessions.
+
+The mean gap against SPY was -4.552 basis points using quote midpoints and -4.738 crossing displayed spreads. The chosen fund lost 0.651 basis points to spreads on average and SPY lost 0.465. The difference explains about 4% of the observed deficit. Neither calculation includes extra fees, slippage or execution delays.
+
+Leaving out any one session produced mean gaps from -6.452 to -2.849 basis points after spreads. The worst day was December 16. It took removing the three worst days together to reach a nonnegative mean. That hindsight check is descriptive only. All observations remain in the results. The seven QQQ selections averaged -4.286 basis points versus SPY and the thirteen RSP selections averaged -4.980. These small samples do not establish future performance.
