@@ -840,3 +840,15 @@ Run `python -m finance_ai.dollar_relative` after the dollar filter replay. Compa
 The dollar rule beat random timing on 16 of 21 DBC schedules even after matching by year, fund, signs of both monthly returns and which fund led. Only six switches per schedule at the median had alternative dates in those groups. A favorable comparison with random dates does not establish superiority over the simple price rule. Schedules overlap.
 
 On December 16 both funds had declined, DBC led SPY and UUP rose. Among DBC selections since 2017, taking the first such signal and skipping the next 20 sessions left four completed matches. SPY minus DBC was -13.087, +11.855, -7.748 and +2.334 percentage points for signals on April 22, June 23 and September 13 of 2022 and November 6 of 2026 respectively. This small, clustered sample provides little basis to override the paper trial.
+
+### Where did the 126-session momentum come from?
+
+Run `python -m finance_ai.session_components` after building the dollar filter panel. Compound each adjusted open divided by the preceding close for overnight momentum, and each close divided by its open for regular-session momentum. Use only completed days. Each ranking selects its highest positive return or holds cash. Both portfolios hold the actual fund across full days between rebalances. Neither tries to capture only one part of a day. The replay uses the next open, 21-session rebalancing, 10 bp per side and final liquidation.
+
+| Period | Overnight rank | Regular rank | Original | SPY | Overnight wins vs SPY | Regular wins vs SPY |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 152.47% | 135.10% | 148.77% | 255.45% | 0/21 | 2/21 |
+| 2017 through 2023 | 48.36% | 129.02% | 61.67% | 134.99% | 0/21 | 9/21 |
+| 2024 through Dec 16, 2026 | 79.76% | 4.19% | 55.71% | 50.24% | 21/21 | 0/21 |
+
+Returns are median cumulative simulations over overlapping schedules. On December 16 the overnight ranking selected SPY and the regular ranking selected DBC. DBC gained 4.994% during regular sessions and lost 1.663% overnight, compounding to 3.248%. The sharp historical reversal and repeated use of these periods make the recent result insufficient to replace the paper strategy.
