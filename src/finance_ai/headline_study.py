@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 
+from .nasa_forward import capture as capture_nasa, POLICY as NASA
 from .insider_experiment import daily_prices
 from .ownership_study import POLICY as OWNERSHIP, capture_ownership
 from .doe_financing import POLICY as DOE, capture_financing
@@ -191,7 +192,7 @@ def price_sector(db, policies, market, now):
     """Use the original stock prices. Missing sector data never invalidates SPY."""
     placeholders = ','.join('?' for _ in SECTORS)
     row = db.execute(f"""SELECT h.* FROM headline_calls h LEFT JOIN headline_sector s USING(policy,article)
-        WHERE h.policy IN (?,?,?,?,?,?,?,?) AND h.symbol IN ({placeholders})
+        WHERE h.policy IN (?,?,?,?,?,?,?,?,?) AND h.symbol IN ({placeholders})
         AND h.excess IS NOT NULL AND h.session!='duplicate' AND s.gap IS NULL
         AND coalesce(s.attempts,0)<5 AND julianday(h.closing)<=julianday(?)
         ORDER BY coalesce(s.attempts,0),h.session,h.article LIMIT 1""",
@@ -219,7 +220,7 @@ def price_sector(db, policies, market, now):
 
 
 def active_policies(plan):
-    return (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP, DOE, PURCHASE_POLICY)
+    return (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP, DOE, PURCHASE_POLICY, NASA)
 
 
 def scorecard(root, database):
@@ -237,7 +238,7 @@ def scorecard(root, database):
                 sum(excess IS NULL AND attempts>0) AS retries,
                 sum(excess IS NOT NULL AND excess>0) AS wins, sum(excess) AS total,
                 avg(excess) AS day_mean
-            FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?) AND session!='duplicate'
+            FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate'
             GROUP BY policy, cohort, session)
             SELECT cohort, sum(calls) AS calls, sum(scored) AS scored, sum(retries) AS retries,
                 sum(wins) AS wins, count(day_mean) AS scored_days, avg(day_mean) AS daily_excess,
@@ -250,7 +251,7 @@ def scorecard(root, database):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_sector'").fetchone():
             gaps = {r['cohort']: r for r in db.execute("""SELECT cohort,count(gap) AS n,avg(gap) AS avg_gap
                 FROM headline_calls JOIN headline_sector USING(policy,article)
-                WHERE policy IN (?,?,?,?,?,?,?,?) AND session!='duplicate' AND excess IS NOT NULL
+                WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate' AND excess IS NOT NULL
                 GROUP BY cohort""",active_policies(plan))}
             for r in results:
                 if r['cohort'] in gaps:
@@ -270,7 +271,8 @@ def refresh(root, database, broker, news, market):
             initialize_stories(db)
             initialize(db)
             for key, source in [('ownership_calls', capture_ownership), ('statement_calls', capture),
-                                ('financing_calls', capture_financing), ('purchase_calls', capture_purchases)]:
+                                ('financing_calls', capture_financing), ('purchase_calls', capture_purchases),
+                                ('nasa_calls', capture_nasa)]:
                 try:
                     with db:
                         local[key] = source(db, database, utc_now)
@@ -290,14 +292,14 @@ def refresh(root, database, broker, news, market):
         db.row_factory = sqlite3.Row
         initialize(db)
         initialize_stories(db)
-        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?) AND session IS NULL',policies).fetchone()[0]
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
             calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
             with db:
                 for policy in policies:
                     assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?) AND session!='duplicate'
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate'
                             AND excess IS NULL AND julianday(closing)<=julianday(?)
                             ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
         if row:
@@ -316,5 +318,5 @@ def refresh(root, database, broker, news, market):
         result['sector_pricing'] = price_sector(db, policies, market, now)
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
-            FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
+            FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result

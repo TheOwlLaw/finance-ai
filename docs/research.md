@@ -884,3 +884,9 @@ Run `python -m finance_ai.gold_exposure` after building the dollar filter panel.
 | 2024 through Dec 16, 2026 | 39.84% | 59.49% | 79.76% | 85.73% | 19/21 |
 
 Returns are median cumulative simulations on overlapping schedules. The GLD timing diagnostic beat the matched control on 21 of 21 recent starts and only one of 21 earlier starts. Average gold exposure alone does not explain the recent results. The change across periods and retrospective choice of gold make the evidence insufficient to change the trial.
+
+### NASA named recipient study
+
+The first run sets a new baseline in the news ledger. Only first versions from the existing NASA contracts feed qualify. Require publication after baseline, a modification timestamp between publication and receipt, and recording within six hours of publication. The five-name mapping covers Northrop Grumman Systems Corporation, Rocket Lab, Lockheed Martin Corporation, The Boeing Company and Viasat. Match explicit contract or selection wording, including a narrow Rocket Lab joint vendor phrase. Reject multiple recognized matches. A match is an issuer proxy for review and does not establish contract size, sole ownership or guaranteed revenue.
+
+The study uses the first eligible opening at least 15 minutes after recording. Compare the stock through that close after 10 bp on each side with gross SPY. A duplicate issuer on the same session contributes once. No orders are generated. The six historical releases used to inspect wording are excluded. The NASA search covers ten recent releases matching contract, and the archive limits text to 6,000 characters. Missing releases and recipient aliases can reduce coverage.
