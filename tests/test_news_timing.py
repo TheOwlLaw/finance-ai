@@ -197,3 +197,53 @@ class NewsTimingTests(TestCase):
                     'finance_ai.providers.news.fetch_bytes',return_value=DOC):
                 source.restore_schedule(db)
                 self.assertEqual(source.fetch()[0].source_metadata['query'],source.purchases)
+
+    def test_isolated_failure_gets_one_recovery_slot_then_rotates(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.storage import Database
+        from finance_ai.service import ObserverService
+        with TemporaryDirectory() as directory, patch('finance_ai.service.utc_now',return_value=NOW) as tick:
+            db=Database(Path(directory)/'test.db')
+            db.initialize()
+            a,b=news_sources('test')
+            def cycle(seconds):
+                tick.return_value=NOW+timedelta(seconds=seconds)
+                ObserverService(db,[a,b],None).run_once(force=False)
+            with patch.object(a,'fetch',side_effect=[[],TimeoutError(),TimeoutError(),[]]) as first, patch.object(
+                    b,'fetch',return_value=[]) as second:
+                for t in (0,60,120,179):
+                    cycle(t)
+                self.assertFalse(db.providers_healthy())
+                self.assertEqual((first.call_count,second.call_count),(2,1))
+                cycle(180)
+                self.assertEqual((first.call_count,second.call_count),(3,1))
+                self.assertFalse(db.providers_healthy())
+                cycle(240)
+                self.assertEqual((first.call_count,second.call_count),(3,2))
+                self.assertFalse(db.providers_healthy())
+                cycle(300)
+                self.assertTrue(db.providers_healthy())
+
+    def test_rate_limit_remains_binding_on_recovery_slot(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.storage import Database
+        from finance_ai.service import ObserverService
+        with TemporaryDirectory() as directory, patch('finance_ai.service.utc_now') as tick, patch(
+                'finance_ai.providers.news.monotonic') as timer:
+            db=Database(Path(directory)/'test.db')
+            db.initialize()
+            a,b=news_sources('test')
+            service=ObserverService(db,[a,b],None)
+            with patch('finance_ai.providers.news.fetch_bytes',
+                       side_effect=[b'{"articles":[]}']*2+[limited('120'),limited('120')]+[b'{"articles":[]}']*2) as fetch:
+                for t in (0,60,120,180,240,300):
+                    tick.return_value=NOW+timedelta(seconds=t)
+                    timer.return_value=t
+                    service.run_once(force=False)
+                    if t==180:
+                        self.assertEqual(fetch.call_count,4)
+                        self.assertFalse(db.providers_healthy())
+                self.assertEqual(fetch.call_count,6)
+                self.assertTrue(db.providers_healthy())

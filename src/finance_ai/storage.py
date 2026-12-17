@@ -905,10 +905,19 @@ class Database:
         with self.connect() as c:
             stamps = {r[0]:parse_timestamp(r[1]) for r in c.execute(
                 "SELECT provider,last_polled_at FROM provider_state") if r[0] in names}
-        if any(t and (now-t).total_seconds()<60 for t in stamps.values()):
-            return None
-        # Never-polled providers go first. Otherwise rotate by last attempt,
-        # including failures so one outage cannot starve the other feed.
+            if any(t and (now-t).total_seconds()<60 for t in stamps.values()):
+                return None
+            if names and all(stamps.get(n) for n in names):
+                # One recovery turn for an isolated failure. An unpolled feed
+                # or two consecutive attempts by the same feed take precedence.
+                slots = ','.join('?' for _ in names)
+                recent = c.execute(f"""SELECT provider,status FROM ingestion_runs
+                    WHERE provider IN ({slots}) AND status!='running'
+                    ORDER BY id DESC LIMIT 2""",tuple(names)).fetchall()
+                if (len(recent)==2 and recent[0][1]=='error' and recent[1][1]=='ok'
+                        and recent[0][0]!=recent[1][0]):
+                    return recent[0][0]
+        # Never-polled feeds go first, then the oldest attempted feed.
         return min(names,key=lambda n:(stamps.get(n) is not None, stamps.get(n), n))
 
     def provider_due(self, provider: str, now: datetime) -> bool:
