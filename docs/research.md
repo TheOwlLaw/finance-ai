@@ -806,3 +806,7 @@ Run `python -m finance_ai.dollar_attribution` after the dollar filter replay. Fo
 | EEM | 5/6 | 3.32 | 8/14 | 0.39 |
 
 Separately, group every eligible DBC entry by its offset on a 21-session schedule. Among rising-UUP entries, SPY averaged more than DBC on 17 of 21 schedules. The median of those schedule means was +1.16 percentage points. Excluding 2026 entries reduced that to 9 of 21 and -0.33 points. SPY still did relatively better against DBC in rising than in other dollar periods on 16 of 21 schedules excluding 2026. Relative improvement alone does not justify switching. The schedules overlap, the samples are small and the comparison was motivated by the current pick. Retain the forward observation without changing paper orders.
+
+### Checking the forward comparisons against historical data
+
+Run `python -m finance_ai.forward_check` with Alpaca data access. This uses a temporary directory for simulated registration and archive replay. It exercises first-session and final-session scoring on completed history through December 16, 2026. It checks SPY and DBC over 21 sessions starting November 17 and SPY, RSP and QQQ over 63 sessions starting September 18. Both passed using adjusted SIP bars. The checker independently computes returns from single-symbol calls and checks the batch results, including SPY minus DBC and both equal-dollar allocations. Both endpoints use the same vendor. This cannot verify when daily bars first become available or whether the vendor subsequently revises them. These checks contribute no prospective observations.
