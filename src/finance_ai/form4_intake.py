@@ -9,6 +9,7 @@ import re
 import sqlite3
 import sys
 from time import sleep
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
@@ -77,7 +78,7 @@ def collect(limit=40):
             WHERE e.provider='SEC' AND v.authority='primary_official' AND v.version=1
             AND v.title LIKE '4 - % (Issuer)' AND v.published_at>=?
             ORDER BY v.retrieved_at DESC""",((utc_now()-timedelta(hours=24)).isoformat(),)).fetchall()
-    count = 0
+    count = failures = 0
     for title,url,pub,seen in rows:
         link = LINK.fullmatch(url)
         m = re.search(r'\(([0-9]{10})\) \(Issuer\)$',title)
@@ -93,6 +94,7 @@ def collect(limit=40):
         try:
             with urlopen(Request(url.split('-index.')[0]+'.txt',headers={'User-Agent':cfg.user_agent}),timeout=12) as f:
                 raw = f.read(LIMIT+1)
+            failures = 0
             result = parse(raw,m[1])
             value = screen(result,pub)
             item = dict(result=result,url=url,published=pub,seen=seen,checked=utc_now().isoformat(),value=str(value))
@@ -103,6 +105,11 @@ def collect(limit=40):
             temp.rename(path)
             if result['purchases']:
                 print(result['symbol'],value,link[2],flush=True)
+        except HTTPError as exc:
+            print(link[2], 'HTTP', exc.code, flush=True)
+            failures += 1
+            if exc.code in (403,429) or failures >= 3:
+                break
         except (ValueError,TypeError,ET.ParseError) as exc:
             print(link[2],type(exc).__name__,flush=True)
     print(utc_now().isoformat(),'attempted',count,flush=True)
