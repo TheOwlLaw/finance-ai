@@ -968,3 +968,14 @@ Run `python -m finance_ai.entry_coverage 2026-12-15 2026-12-16 2026-12-17` again
 | Dec 17 | 0 | 600 | 595 | 14 | 0 |
 
 The replay checks quote age and spread at one-second intervals. Cost compares the ask five seconds later to the starting midpoint where both symbols passed at both times. Samples overlap. Historical availability cannot establish real-time delivery, order eligibility, fills or investment returns. No orders or scores were backfilled.
+
+### First-hour timing sensitivity
+
+Run `python -m finance_ai.first_hour` with the original dollar registration. This exploratory check uses adjusted SIP minute opens on December 17. DBC lacked a 10:29 ET bar, so the shared exit uses the first trade in the 10:30 ET minute. Each leg pays 10 basis points per side.
+
+| Entry ET | SPY net | DBC net | SPY minus DBC |
+| --- | ---: | ---: | ---: |
+| 09:30 | +0.790% | -0.131% | +0.921 pp |
+| 09:35 | +0.532% | -0.183% | +0.714 pp |
+
+These overlapping windows describe one morning. Minute opens may occur at different seconds and do not prove executable prices. The hypothetical comparison cannot replace broker fills or the registered 21-session outcome.
