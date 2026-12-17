@@ -356,6 +356,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         except (OSError, sqlite3.Error):
             stories = []
             st.warning('The local news archive could not be read.')
+        if st.button('Check ticker news delays',key='news_latency_check'):
+            from .news_latency import audit
+            try:
+                result = audit(root,database_path)
+                st.session_state['news_latency'] = (str(database_path),utc_now().isoformat(),result)
+            except (OSError,sqlite3.Error,ValueError):
+                st.session_state.pop('news_latency',None)
+                st.warning('Could not match local news and worker logs.')
+        latency = st.session_state.get('news_latency')
+        if latency and latency[0]==str(database_path):
+            if latency[2]:
+                st.caption('Ticker news timing checked '+local_time(latency[1])+'. Timely means received within 15 minutes of the publisher timestamp.')
+                st.dataframe([{'Time since prior successful poll':label,'First reports':r['total'],
+                               'Timely':r['timely'],'Late':r['late'],'Invalid times':r['invalid'],
+                               'Late and created during long gap':r['inside_gap']}
+                              for label,r in latency[2].items()],hide_index=True)
+                st.caption('Only single-page receipts matching local counts are grouped. Missing logs and changes to the watchlist can affect the result. A gap cannot establish when a vendor made an article available.')
+            else:
+                st.caption('No ticker news archive available.')
         if (cycle.get('tagged_news') or {}).get('status') == 'unavailable':
             st.warning('The latest news refresh failed. Earlier records may still be available.')
         if (cycle.get('tagged_news') or {}).get('coverage') in ('page_limit','repeated_token','fetch_failed'):
