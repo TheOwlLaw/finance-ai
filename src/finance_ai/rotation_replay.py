@@ -47,7 +47,7 @@ def liquidated(curve, invested, bps):
     return dict(net=values[-1]/values[0]-1, drawdown=drawdown)
 
 
-def compare(days, bars, strategy, start, end, bps=10):
+def compare(days, bars, strategy, start, end, bps=10, *, selector=challenger):
     starts = [d for d in days if start <= d <= end][:21]
     if len(starts) != 21 or strategy['rebalance_sessions'] != 21:
         raise ValueError('Expected all 21 starts')
@@ -55,7 +55,7 @@ def compare(days, bars, strategy, start, end, bps=10):
     for first in starts:
         args = (days, bars, strategy, first, end, 'SPY', 100, bps)
         base = simulate(*args)
-        trial = simulate(*args, selector=challenger)
+        trial = simulate(*args, selector=selector)
         row = dict(start=first, end=base['end'], spy=liquidated(base['benchmark_curve'], True, bps))
         for key, result in [('momentum', base), ('challenger', trial)]:
             invested = result['final_holding'] is not None

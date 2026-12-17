@@ -515,3 +515,17 @@ The hypothetical close replaces today's price with the common minute close. For 
 Run `python -m finance_ai.breadth_rally` with the breadth-credit panel. Of 97 eligible closes with zero of nine sectors above their 50-session averages, 19 had all nine higher than the preceding close. Selecting the earliest match and skipping overlapping 21-session windows left seven observations in January 2016 through October 2026. Each position enters at the next open and exits at the 21st close with 10 basis points per fill on both strategies. Cash earns zero.
 
 SPY gained in six of seven windows with a median return of +7.39%. The March 2, 2020 signal preceded a 16.52% SPY loss. Momentum beat SPY three times with a median paired gap of -3.39 percentage points. The experimental model won twice with a median gap of -6.81 points. Only one momentum selection was DBC. This small retrospective subset was motivated by an intraday observation. A close can differ from that observation. No rule change follows.
+
+### Commodity weakness and the DBC signal
+
+At the December 16 close, DBC had a positive 126-session return (+3.25%) but USO, DBA and DBB had lost 5.49%, 2.31% and 9.58% over 21 sessions. These are proxies for different commodity markets. They do not replicate DBC holdings.
+
+Run `python -m finance_ai.commodity_weakness` after building the breadth-credit panel. Replace DBC with SPY only when the frozen rule selects DBC and all three proxies have strictly negative 21-session returns. Rebalance at the next open on each of 21 staggered monthly schedules with 10 bp per fill including liquidation.
+
+| Period | Median modified return | Median original return | Median SPY return | Modified wins vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2017 through October 2026 | +186.85% | +178.73% | +285.86% | 0/21 |
+| 2017 through 2023 | +67.32% | +61.67% | +134.99% | 0/21 |
+| 2024 through October 2026 | +75.50% | +75.50% | +63.09% | 14/21 |
+
+The modified rule beat the original on 15 full-period schedules. Only four schedules changed in the recent period. The schedules share market history. Separately, 40 qualifying closes with complete forward coverage gave six nonoverlapping next-open to 21st-close windows. SPY beat DBC three times with a median spread of +0.19 percentage points and a range of -11.10 to +16.28 points. The current pattern motivated this retrospective test. The result does not justify a switch in the paper trial.
