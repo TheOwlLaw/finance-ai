@@ -561,3 +561,11 @@ Across all shifts, the median full-period start beat 53.04% of alternatives. Res
 The news worker records a starting event-version ID and time on first activation. Only later, first-version secondary headlines with a new HTTPS URL and a named subject can enter this study. Require a provider timestamp no more than six hours before classification and no later than local receipt. The GDELT time describes indexing and can lag publication. An attributed statement is an unverified headline, not proof of a trade.
 
 Group support for companies, executives and shares separately. Score only the first match per symbol and session across groups. Allow 15 minutes from local classification to the first eligible regular open. Measure long stock return to that close after 10 basis points per side against gross SPY. Shared dates, syndicated coverage and selection of examples limit interpretation. The dashboard shows results under Watchlist news after qualifying reports arrive. No order changes or retroactive calls.
+
+## SEC ownership disclosures
+
+The prospective headline study compares original Schedule 13D and Schedule 13G subject filings separately against SPY. Neither form alone establishes buying intent. The local baseline began at 03:18 UTC on December 17, 2026. Earlier records stay excluded. The research worker cannot submit orders through this study.
+
+To enable on a new installation, save the [SEC ticker file](https://www.sec.gov/files/company_tickers.json) as `data/ownership_tickers.json` beside the event database. The first cycle establishes a cursor. Missing files disable this cohort. The snapshot is static, so new listings or ticker changes may be missed or misidentified.
+
+Only first-version primary SEC subject entries with matching archive CIK and accession paths qualify. Require a unique issuer-to-ticker mapping in both directions, publication before or at retrieval and at most six hours to local recording. Exclude amendments and repeated URLs. The first qualifying filing per symbol across both cohorts gets the first session opening at least 15 minutes after recording. Measure the subject stock from open to close with 10 basis points per side against gross SPY. A missing price stays unscored. Collection depends on a successful headline refresh, so coverage may be incomplete.

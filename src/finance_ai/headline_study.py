@@ -7,6 +7,7 @@ import re
 import sqlite3
 
 from .insider_experiment import daily_prices
+from .ownership_study import POLICY as OWNERSHIP, capture_ownership
 from .official_statements import capture, statement_policy
 from pathlib import Path
 from .strategy_experiment import NY, digest
@@ -177,22 +178,23 @@ def measure(row, market, now):
 
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
-    policies = (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy())
+    policies = (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP)
     result = collect(news,watchlist(root),database,plan)
     now = utc_now()
     with closing(sqlite3.connect(archive_path(database))) as db:
         db.row_factory = sqlite3.Row
         if Path(database).is_file():
             with db:
+                result['ownership_calls'] = capture_ownership(db, database, utc_now)
                 result['statement_calls'] = capture(db, database, utc_now)
-        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?,?) AND session IS NULL',policies).fetchone()[0]
+        pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
             calendar = broker.calendar(start.isoformat(),(now.date()+timedelta(days=12)).isoformat())
             with db:
                 for policy in policies:
                     assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?,?) AND session!='duplicate'
+        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session!='duplicate'
                             AND excess IS NULL AND julianday(closing)<=julianday(?)
                             ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
         if row:
@@ -210,5 +212,5 @@ def refresh(root, database, broker, news, market):
                                (*outcome,row['policy'],row['article']))
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
-            FROM headline_calls WHERE policy IN (?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
+            FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result
