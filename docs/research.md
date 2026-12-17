@@ -591,3 +591,17 @@ A failed additional request, repeated token or page limit leaves the previous bo
 Before the December 17 session, the study added a secondary comparison to [sector funds](https://www.ssga.com/us/en/individual/capabilities/equities/sector-investing/sector-and-industry-etfs). SPY remains the primary control. The dashboard shows the mean difference between the saved net stock return and gross sector open-to-close return on the same day. Results include only paired observations. A stock may itself contribute to its sector fund, so this difference cannot isolate the effect of a headline.
 
 The fixed research mapping covers XLK (AAPL MSFT NVDA AMD), XLE (XOM CVX), XLP (WMT COST KO PEP), XLF (JPM MA V), XLI (LMT CAT UPS), XLV (ABBV PFE UNH), XLY (AMZN HD) and XLC (DIS). The worker checks one eligible pair per cycle with up to five attempts. Missing sector prices leave SPY results intact. No sector comparison triggers orders.
+
+## Import and export price release days
+
+The [BLS schedule](https://www.bls.gov/schedule/news_release/ximpim.htm) listed December 17, 2026 before the next paper window. We used [archived publication dates](https://www.bls.gov/bls/news-release/ximpim.htm) to check whether the date alone offered a reason to change the DBC entry. Run `python -m finance_ai.import_prices` with the breadth study price panel. The first run caches the archive in `research_runs/ximpim.html`.
+
+Of 129 dates in the price panel, 122 had a prior session and at least three nonrelease controls on the same weekday one to four weeks earlier. DBC paid 10 basis points at both open and close against gross SPY. The paired column subtracts each event's mean control excess with identical costs.
+
+| Release period | DBC wins | Mean excess vs SPY | Paired difference |
+| --- | ---: | ---: | ---: |
+| February 2016 through 2022 | 27/81 | -0.330 pp | -0.043 pp |
+| 2023 through October 2026 | 19/41 | -0.077 pp | +0.093 pp |
+| Combined | 46/122 | -0.245 pp | +0.003 pp |
+
+The median increase in absolute overnight DBC minus SPY movement over the median control was 0.057 percentage points overall and 0.001 in the later period. No date-based adjustment was adopted. This retrospective screen uses actual publication dates, without reconstructing schedule revisions, measuring economic surprises or simulating the paper strategy's 21-session holding period. Other announcements can coincide and controls can overlap.
