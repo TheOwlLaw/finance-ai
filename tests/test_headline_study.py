@@ -132,3 +132,37 @@ class StudyTests(TestCase):
             self.assertEqual(set(first),{'guidance up (delayed)'})
             self.assertEqual(check(1,'Raises')['guidance up (delayed)']['calls'],1)
             self.assertEqual(check(2,'Cuts')['guidance down (delayed)']['calls'],1)
+
+    def test_news_failure_preserves_local_capture_and_pricing(self):
+        import sqlite3
+        import json
+        broker, news, market = Mock(), Mock(), Mock()
+        broker.calendar.return_value = [dict(date='2026-12-17',open='09:30',close='16:00')]
+        news._get.side_effect = TimeoutError('private details')
+        market.daily_bars.side_effect = lambda s,d,end:[dict(t=d+'T05:00:00Z',o=100,c=103 if s=='AMD' else 100)]
+        with TemporaryDirectory() as tmp, patch('finance_ai.headline_study.utc_now') as clock:
+            path = Path(tmp)/'events.db'
+            path.with_name('ownership_tickers.json').write_text(json.dumps({'0':dict(cik_str=42,ticker='AMD')}))
+            src = sqlite3.connect(path)
+            src.executescript("""CREATE TABLE events(id,canonical_url,provider);
+                CREATE TABLE event_versions(id,event_id,title,retrieved_at,published_at,version,authority);""")
+            def run(stamp):
+                clock.return_value = parse_timestamp(stamp)
+                return refresh(Path.cwd(),path,broker,news,market)
+            self.assertEqual(run('2026-12-17T12:00:00Z')['ownership_calls'],0)
+            src.executescript("""INSERT INTO events VALUES
+                (1,'https://www.sec.gov/Archives/edgar/data/42/000000001226000001/0000000012-26-000001-index.htm','SEC');
+                INSERT INTO event_versions VALUES (1,1,'SCHEDULE 13D - Company (0000000042) (Subject)',
+                '2026-12-17T12:02:00Z','2026-12-17T12:01:00Z',1,'primary_official');""")
+            src.close()
+            with patch('finance_ai.headline_study.capture',side_effect=ValueError('private details')):
+                first = run('2026-12-17T12:03:00Z')
+            self.assertEqual(first['ownership_calls'],1)
+            self.assertEqual(first['local_errors'],{'statement_calls':'ValueError'})
+            self.assertEqual(first['error'],'TimeoutError')
+            self.assertNotIn('private details',str(first))
+            self.assertEqual(first['study'][0]['scored'],0)
+            final = run('2026-12-17T22:03:00Z')
+            self.assertEqual(final['ownership_calls'],0)
+            self.assertEqual(final['study'][0]['scored'],1)
+            self.assertAlmostEqual(final['study'][0]['mean_excess'],1.03*.999/1.001-1)

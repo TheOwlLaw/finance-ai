@@ -14,6 +14,12 @@ def archive_path(database):
     return Path(str(database)+'.news.sqlite3')
 
 
+def initialize_stories(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS stories (
+            article TEXT, version TEXT, observed TEXT, created TEXT, source TEXT, symbols TEXT,
+            title TEXT, url TEXT, timely INTEGER, updated TEXT, PRIMARY KEY(article,version))""")
+
+
 def collect(market, symbols, database, plan=None):
     query = urlencode(dict(symbols=','.join(sorted(symbols)),limit=50,sort='desc',include_content='false'))
     page = market._get('/v1beta1/news?'+query)
@@ -21,9 +27,7 @@ def collect(market, symbols, database, plan=None):
     rows = page['news']
     new = fresh = skipped = revisions = 0
     with closing(sqlite3.connect(archive_path(database))) as db, db:
-        db.execute("""CREATE TABLE IF NOT EXISTS stories (
-            article TEXT, version TEXT, observed TEXT, created TEXT, source TEXT, symbols TEXT,
-            title TEXT, url TEXT, timely INTEGER, updated TEXT, PRIMARY KEY(article,version))""")
+        initialize_stories(db)
         if plan:
             from .headline_study import initialize, record
             initialize(db)

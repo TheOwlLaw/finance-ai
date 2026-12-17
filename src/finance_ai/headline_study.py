@@ -11,7 +11,7 @@ from .ownership_study import POLICY as OWNERSHIP, capture_ownership
 from .official_statements import capture, statement_policy
 from pathlib import Path
 from .strategy_experiment import NY, digest
-from .tagged_news import archive_path, collect, watchlist
+from .tagged_news import archive_path, collect, initialize_stories, watchlist
 from .timeutils import parse_timestamp, utc_now
 
 
@@ -179,14 +179,33 @@ def measure(row, market, now):
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
     policies = (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP)
-    result = collect(news,watchlist(root),database,plan)
+    # Commit each local source before attempting the remote news request.
+    local = {}
+    errors = {}
+    if Path(database).is_file():
+        with closing(sqlite3.connect(archive_path(database))) as db:
+            initialize_stories(db)
+            initialize(db)
+            for key, source in [('ownership_calls', capture_ownership), ('statement_calls', capture)]:
+                try:
+                    with db:
+                        local[key] = source(db, database, utc_now)
+                except Exception as exc:
+                    errors[key] = type(exc).__name__
+    try:
+        result = collect(news,watchlist(root),database,plan)
+    except Exception as exc:
+        result = dict(status='unavailable', error=type(exc).__name__)
+    result.update(local)
+    if errors:
+        result['local_errors'] = errors
+        if result['status'] == 'ok':
+            result['status'] = 'partial'
     now = utc_now()
     with closing(sqlite3.connect(archive_path(database))) as db:
         db.row_factory = sqlite3.Row
-        if Path(database).is_file():
-            with db:
-                result['ownership_calls'] = capture_ownership(db, database, utc_now)
-                result['statement_calls'] = capture(db, database, utc_now)
+        initialize(db)
+        initialize_stories(db)
         pending = db.execute('SELECT min(recorded) FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session IS NULL',policies).fetchone()[0]
         if pending:
             start = parse_timestamp(pending).astimezone(NY).date()
