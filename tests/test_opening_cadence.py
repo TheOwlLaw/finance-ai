@@ -36,3 +36,11 @@ class CadenceTests(TestCase):
         self.assertEqual([c.args[0] for c in sleep.call_args_list],[16,60])
         self.assertEqual(json.loads(output.getvalue().splitlines()[0])['cadence']['cycle_seconds'],44)
         self.assertEqual(runtime.run_once.call_count,2)
+
+    def test_resume_and_backward_clock_jump(self):
+        from finance_ai.runtime import wait_for_poll
+        for offsets,expected in [([0,3600],[5]),([0,5,10,12],[5,5,2]),([0,-60,-55,-53],[5,5,2])]:
+            times = [self.opening + timedelta(seconds=t) for t in offsets]
+            with patch('finance_ai.runtime.utc_now',side_effect=times), patch('finance_ai.runtime.time.sleep') as sleep:
+                wait_for_poll(12)
+            self.assertEqual([c.args[0] for c in sleep.call_args_list],expected)

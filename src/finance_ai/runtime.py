@@ -23,6 +23,16 @@ def opening_delay(poll_seconds, elapsed, now, opening, end_minutes):
     return min(poll_seconds, max(15, poll_seconds-elapsed))
 
 
+def wait_for_poll(delay):
+    """Bound remaining idle time after resume without increasing polling frequency."""
+    start = utc_now()
+    remaining = delay
+    while remaining > 0:
+        chunk = min(5, remaining)
+        time.sleep(chunk)
+        remaining = min(remaining - chunk, delay - (utc_now() - start).total_seconds())
+
+
 class ContinuousRuntime:
     """One restart-safe cycle for ingestion, supervision, and paper-only automation."""
 
@@ -157,4 +167,7 @@ class ContinuousRuntime:
                                       self.paper_trial.plan['entry_window_end_minutes_after_open'])
                 result['cadence'] = dict(cycle_seconds=round(elapsed, 3), sleep_seconds=round(delay, 3))
             print(json.dumps(result, default=str), flush=True)
-            time.sleep(delay)
+            if self.paper_trial and step.get('status') == 'waiting_market_open':
+                wait_for_poll(delay)
+            else:
+                time.sleep(delay)

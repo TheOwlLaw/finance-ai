@@ -331,6 +331,33 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'completed')
         self.assertEqual(self.trial.report()['stop_reason'],'evaluation_horizon_reached')
 
+    def test_stale_second_clock_leaves_order_unclaimed(self):
+        self.arm()
+        fresh = self.broker.clock()
+        stale = dict(fresh, timestamp=(NOW-timedelta(seconds=31)).isoformat())
+        with patch.object(self.broker, 'clock', side_effect=[fresh, stale]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('stale', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+        self.cycle()
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
+    def test_resume_during_quote_requires_new_cycle(self):
+        self.arm()
+        now = [NOW]
+        def suspended(symbol):
+            now[0] += timedelta(minutes=12)
+            return 99.99, 100.01, NOW
+        with patch('finance_ai.paper_trial.utc_now', side_effect=lambda: now[0]), patch.object(
+                self.market, 'latest_quote', side_effect=suspended):
+            result = self.trial.run_once()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('discontinuity', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+
     def test_counterpart_expires_during_strategy_quote(self):
         self.arm()
         clock = [NOW]

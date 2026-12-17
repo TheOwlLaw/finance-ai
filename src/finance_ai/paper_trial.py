@@ -249,7 +249,12 @@ class ProspectivePaperTrial:
     def _clock_time(self,current):
         if getattr(self,'_fixed_clock',False):
             return current
-        return current+timedelta(seconds=time.monotonic()-getattr(self,'_cycle_wall',time.monotonic()))
+        elapsed = time.monotonic() - self._cycle_wall
+        projected = current + timedelta(seconds=elapsed)
+        observed = utc_now()
+        if abs((observed - projected).total_seconds()) > 2:
+            raise TrialGateError('system clock discontinuity during trial checks')
+        return max(observed, projected)
 
     def _quote(self,symbol,current):
         bid,ask,stamp=self.market.latest_quote(symbol)
@@ -351,9 +356,13 @@ class ProspectivePaperTrial:
             lease=c.execute('SELECT owner,expires_at FROM paper_trial_leases WHERE trial_id=?',(self.trial_id,)).fetchone()
         if not lease or lease['owner']!=getattr(self,'_lease_owner',None) or parse_timestamp(lease['expires_at'])<=self._clock_time(current):
             raise ValueError('trial execution lease expired or changed owner')
-        if not self.broker.clock().get('is_open'):
+        submission_clock = self.broker.clock()
+        if submission_clock.get('is_open') is not True:
             raise TrialGateError('market closed before trial submission')
         reference=self._clock_time(current)
+        broker_time = parse_timestamp(submission_clock.get('timestamp'))
+        if broker_time is None or abs((reference-broker_time).total_seconds()) > 30:
+            raise TrialGateError('broker clock missing or stale before trial submission')
         if row['execution_session']!=reference.astimezone(NY).date().isoformat():
             raise TrialGateError('trial order belongs to a different execution session')
         if row['side']=='buy' or self.state()['status']!='stopping':
