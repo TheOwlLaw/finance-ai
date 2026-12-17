@@ -12,7 +12,11 @@ from .strategy_experiment import NY, digest
 from .timeutils import parse_timestamp, utc_now
 
 
-def compare(record, cfg, broker, market, now):
+class PendingReplay(ValueError):
+    pass
+
+
+def compare(record, cfg, broker, market, now, *, closing=False):
     payload = record['payload']
     opening = parse_timestamp(payload['next_open']).astimezone(NY)
     observed = parse_timestamp(payload['observed']).astimezone(NY)
@@ -23,13 +27,19 @@ def compare(record, cfg, broker, market, now):
         raise ValueError('Invalid pre-open forecast')
     entry = opening + timedelta(minutes=6)
     end = opening.replace(hour=12, minute=0, second=0, microsecond=0)
-    if market.feed != 'sip' or now < end + timedelta(minutes=16):
+    if market.feed != 'sip':
         raise ValueError('Delayed SIP quotes required')
+    if now < end + timedelta(minutes=16):
+        raise PendingReplay('Waiting for delayed quotes')
     sessions = broker.calendar(picks['day'], day)
     if [s['date'] for s in sessions] != [picks['day'], day]:
         raise ValueError('Expected consecutive sessions')
     def at(key):
         return datetime.fromisoformat(day+'T'+sessions[-1][key]).replace(tzinfo=NY)
+    if closing:
+        end = at('close') - timedelta(seconds=5)
+        if now < at('close') + timedelta(minutes=16):
+            raise PendingReplay('Waiting for closing quotes')
     if opening != at('open') or not entry < end <= at('close'):
         raise ValueError('Invalid session bounds')
     symbols = tuple(dict.fromkeys([cfg['benchmark'], picks['original'], picks['target']]))
