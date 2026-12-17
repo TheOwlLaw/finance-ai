@@ -872,3 +872,15 @@ Replay of 70 world-news and 74 statement RSS payloads in the local raw archive f
 Run `python -m finance_ai.headline_timing_audit` after session assignment. It reads the local study database and requests the Alpaca calendar. It checks publication, observation and registration order, the earliest open with at least 15 minutes of lead time, scheduled close, duplicate exclusion and any stored score against its recorded bars and 16-minute delay. An unassigned call fails the audit until scheduling finishes. The check cannot independently verify the publisher timestamp or archived prices.
 
 Before the December 17 open, WMT, V, AMZN and CVX were comparison observations. FRVO was the separate conditional financing pilot. All five were unscored and the second CVX article was excluded. These research observations do not place orders.
+
+### Gold exposure versus gold timing
+
+Run `python -m finance_ai.gold_exposure` after building the dollar filter panel. For each overnight ranking replay, find the initial GLD allocation in a buy-and-hold GLD/SPY portfolio that matches the fraction of sessions invested in GLD. Match the average portfolio weight at daily opens after price drift. The control requires hindsight. A second diagnostic keeps the actual GLD holding intervals and uses SPY everywhere else. Each simulation includes 10 bp per side and liquidation.
+
+| Period | Median time in GLD | Matched passive | Overnight rank | GLD timing with SPY | Overnight wins vs matched |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 20.23% | 240.49% | 152.47% | 265.98% | 1/21 |
+| 2017 through 2023 | 12.35% | 125.10% | 48.36% | 91.71% | 0/21 |
+| 2024 through Dec 16, 2026 | 39.84% | 59.49% | 79.76% | 85.73% | 19/21 |
+
+Returns are median cumulative simulations on overlapping schedules. The GLD timing diagnostic beat the matched control on 21 of 21 recent starts and only one of 21 earlier starts. Average gold exposure alone does not explain the recent results. The change across periods and retrospective choice of gold make the evidence insufficient to change the trial.
