@@ -497,10 +497,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"SPY ending value ${simulation4['benchmark']:.2f}")
 
     with st.expander('Form 4 | Recent direct purchases'):
-        from .form4_intake import report as form4_report
+        from .form4_intake import report as form4_report, coverage
         from statistics import median
         st.caption('Director or officer purchases of common shares within three calendar days of filing. Code P may include private transactions. Review footnotes before interpreting. Feed receipt precedes screening. No orders.')
         try:
+            intake = coverage(Path(project_root))
+            if intake:
+                st.caption(f"24-hour intake as of {intake['checked']} · {intake['eligible']} eligible · {intake['pending']} pending including {len(intake['retries'])} failed · {intake['invalid']} invalid notices")
             delays, purchases, candidates = form4_report(Path(project_root))
             if delays:
                 st.caption(f'{len(delays)} filings checked · {purchases} with purchase rows · {len(candidates)} matches · median feed delay {median(delays):.0f} seconds')

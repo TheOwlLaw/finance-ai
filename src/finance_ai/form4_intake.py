@@ -1,5 +1,7 @@
 """Read-only first-look Form 4 purchase screen. No market orders."""
+from collections import deque
 from contextlib import closing
+from uuid import uuid4
 from datetime import date, timedelta
 from decimal import Decimal
 from hashlib import sha256
@@ -9,7 +11,7 @@ import re
 import sqlite3
 import sys
 from time import sleep
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 
@@ -69,6 +71,24 @@ def screen(result, publication):
                 and stamp-timedelta(days=3)<=date.fromisoformat(t['day'])<=stamp),Decimal(0))
 
 
+def schedule(pending, retries, now):
+    ready = deque(k for k in pending if k not in retries or
+                  parse_timestamp(retries[k]['after'])<=now)
+    for i in range(len(ready)):
+        yield ready.pop() if i%4==3 else ready.popleft()
+
+
+def coverage(root):
+    path = root/ROOT/'coverage.state'
+    return json.loads(path.read_bytes()) if path.exists() else None
+
+
+def defer(retries, key, reason, now):
+    attempts = min(5,retries.get(key,{}).get('attempts',0)+1)
+    retries[key] = dict(reason=reason,attempts=attempts,
+                        after=(now+timedelta(minutes=10*2**(attempts-1))).isoformat())
+
+
 def collect(limit=40):
     cfg = Settings.from_env()
     ROOT.mkdir(parents=True,exist_ok=True)
@@ -78,41 +98,66 @@ def collect(limit=40):
             WHERE e.provider='SEC' AND v.authority='primary_official' AND v.version=1
             AND v.title LIKE '4 - % (Issuer)' AND v.published_at>=?
             ORDER BY v.retrieved_at DESC""",((utc_now()-timedelta(hours=24)).isoformat(),)).fetchall()
-    count = failures = 0
+    pending = {}
+    seen_ids = set()
+    invalid = 0
+    now = utc_now()
     for title,url,pub,seen in rows:
         link = LINK.fullmatch(url)
         m = re.search(r'\(([0-9]{10})\) \(Issuer\)$',title)
         if not m or not link or int(m[1])!=int(link[1]) or link[2]!=link[3].replace('-',''):
+            invalid += 1
             continue
-        path = ROOT/(link[2]+'.json')
-        if path.exists() or not parse_timestamp(pub)<=parse_timestamp(seen)<=utc_now():
+        key = link[2]
+        if not parse_timestamp(pub)<=parse_timestamp(seen)<=now:
+            invalid += 1
             continue
+        seen_ids.add(key)
+        if not (ROOT/(key+'.json')).exists():
+            pending[key] = (url,pub,seen,m[1])
+    old = coverage(Path('.')) or {}
+    retries = {k:v for k,v in old.get('retries',{}).items() if k in pending}
+    count = failures = 0
+    pause = 300
+    for key in schedule(pending,retries,now):
         if count>=limit:
             break
+        url,pub,seen,cik = pending[key]
+        path = ROOT/(key+'.json')
         count += 1
         sleep(1)
         try:
             with urlopen(Request(url.split('-index.')[0]+'.txt',headers={'User-Agent':cfg.user_agent}),timeout=12) as f:
                 raw = f.read(LIMIT+1)
             failures = 0
-            result = parse(raw,m[1])
+            result = parse(raw,cik)
             value = screen(result,pub)
             item = dict(result=result,url=url,published=pub,seen=seen,checked=utc_now().isoformat(),value=str(value))
-            from uuid import uuid4
             temp = path.with_suffix('.'+uuid4().hex+'.tmp')
             with temp.open('x') as f:
                 json.dump(dict(payload=item,sha=digest(item)),f)
             temp.rename(path)
+            pending.pop(key)
+            retries.pop(key,None)
             if result['purchases']:
-                print(result['symbol'],value,link[2],flush=True)
-        except HTTPError as exc:
-            print(link[2], 'HTTP', exc.code, flush=True)
+                print(result['symbol'],value,key,flush=True)
+        except (URLError,TimeoutError,ConnectionError) as exc:
+            code = getattr(exc,'code',None)
+            defer(retries,key,str(code or type(exc).__name__),utc_now())
             failures += 1
-            if exc.code in (403,429) or failures >= 3:
+            if code in (403,429) or failures >= 3:
+                pause = 900
                 break
         except (ValueError,TypeError,ET.ParseError) as exc:
-            print(link[2],type(exc).__name__,flush=True)
-    print(utc_now().isoformat(),'attempted',count,flush=True)
+            defer(retries,key,type(exc).__name__,utc_now())
+    state = dict(checked=utc_now().isoformat(), eligible=len(seen_ids), invalid=invalid,
+                 pending=len(pending), retries=retries, attempted=count,
+                 oldest=min((r[1] for r in pending.values()),default=None))
+    temp = ROOT/(uuid4().hex+'.tmp')
+    temp.write_text(json.dumps(state))
+    temp.replace(ROOT/'coverage.state')
+    print(state['checked'],'attempted',count,'pending',len(pending),'errors',len(retries),flush=True)
+    return 60 if count==limit and pause==300 else pause
 
 
 def report(root):
@@ -135,6 +180,7 @@ def report(root):
         if value:
             rows.append({'Symbol':item['result']['symbol'],'Reported value':float(value),
                          'Published UTC':item['published'],'Screened UTC':item['checked'],
+                         'Screen delay (s)':round((checked-published).total_seconds(),1),
                          'Feed delay (s)':round(delays[-1],1),'SEC':item['url']})
     return sorted(delays),total,sorted(rows,key=lambda r:r['Screened UTC'],reverse=True)
 
@@ -143,9 +189,10 @@ if __name__=='__main__':
     if '--watch' in sys.argv:
         while True:
             try:
-                collect(40)
+                pause = collect(40)
             except Exception as exc:
+                pause = 300
                 print(utc_now().isoformat(),type(exc).__name__,flush=True)
-            sleep(300)
+            sleep(pause)
     else:
         collect(int(sys.argv[1]) if len(sys.argv)>1 else 40)
