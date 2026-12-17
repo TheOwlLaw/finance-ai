@@ -456,6 +456,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('Waiting for the first review.')
 
+    with st.expander('Form 4 | Recent direct purchases'):
+        from .form4_intake import report as form4_report
+        from statistics import median
+        st.caption('Director or officer purchases of common shares within three calendar days of filing. Code P may include private transactions. Review footnotes before interpreting. Feed receipt precedes screening. No orders.')
+        try:
+            delays, purchases, candidates = form4_report(Path(project_root))
+            if delays:
+                st.caption(f'{len(delays)} filings checked · {purchases} with purchase rows · {len(candidates)} matches · median feed delay {median(delays):.0f} seconds')
+            if candidates:
+                st.dataframe(candidates[:30], hide_index=True, column_config={
+                    'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning('Could not verify the Form 4 archive.')
+
     with st.expander('Schedule 13D | Source of funds'):
         from .ownership_review import table as ownership_table
         st.caption('Item 3 text from initial filings. Review time may follow the original headline. No purchase is inferred from ownership alone. The original filing study remains unchanged.')
