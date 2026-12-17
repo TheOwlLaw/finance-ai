@@ -1019,3 +1019,14 @@ On December 17 the four comparison stocks passed. The DOE pilot failed all three
 Run one local instance of `python -m finance_ai.headline_quote_watch` from the checkout root for automated replay. It checks assigned sessions every 15 minutes while running, starting at 10:46 ET for normal sessions. The replay also checks the broker calendar and actual opening time. Each cycle catches up at most two successful archives, newest first. Only previously recorded assignments are eligible. Missing stories and missed orders cannot be recovered this way.
 
 The process prints waiting, verified, pending and conflicting session dates. Verification compares the archive digest, day, assignments and ticker set. Conflicts need inspection and remain untouched. Network failures are retried on later cycles. This local process does not wake the computer or restart after reboot.
+
+## SPY unless one asset leads across three horizons
+
+Run `python -m finance_ai.unanimous_leader` on the dollar study's adjusted price cache. Every 21 sessions, rank the eight paper funds by trailing 21, 63 and 126 session returns. Only switch away from SPY when the same alternative is uniquely first and positive over all three periods. Use next-open fills and 10 basis points per side including liquidation.
+
+| Period ending Dec 16, 2026 | Model median net | Original median net | SPY median net | Model beats SPY | Model median worst drawdown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| From 2017 | 218.19% | 148.77% | 255.45% | 7/21 | 33.79% |
+| From 2024 | 53.14% | 55.71% | 50.24% | 11/21 | 17.66% |
+
+Across 2017 through 2023 alone the model beat SPY only 4 times in 21 schedules. The full-period median drawdown matched SPY. In the recent period the model's cumulative net returns ranged from -3.71% to +83.78%, while SPY ranged from +46.27% to +53.48%. The schedules overlap and changing the initial date changes subsequent rebalances. The December 16 research selection was SPY. The large timing dependence and full-period shortfall argue against promotion.
