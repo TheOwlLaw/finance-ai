@@ -183,3 +183,28 @@ class PurchaseTests(TestCase):
                          [(1,1,0.),(2,1,-.05),(1,1,.01)])
         self.assertEqual(details[4]['state'],'Outside study')
         self.assertIsNone(details[3]['score'])
+
+class PurchaseTimingTests(TestCase):
+    def test_prior_success_and_six_hour_boundary(self):
+        from finance_ai.official_statements import receipt_timing, successful_purchase_searches
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'search.db'
+            db = sqlite3.connect(path)
+            db.execute('CREATE TABLE ingestion_runs(provider,search_kind,status,completed_at)')
+            for kind,status,hour in [('purchase','ok',10),('general','ok',11),
+                                     ('purchase','error',12),('purchase','ok',16)]:
+                db.execute("INSERT INTO ingestion_runs VALUES ('Market-Moving Statements',?,?,?)",
+                           (kind,status,f'2026-12-16T{hour}:00:00Z'))
+            db.commit()
+            db.close()
+            history = successful_purchase_searches(path)
+            self.assertEqual(len(history),2)
+            row = dict(published='2026-12-16T10:00:00Z',observed='2026-12-16T16:00:00Z')
+            self.assertEqual(receipt_timing(row,history),dict(delay_minutes=360,late=False,
+                             coverage='Searched since publication'))
+            row['published']='2026-12-16T09:59:59Z'
+            self.assertTrue(receipt_timing(row,history)['late'])
+            row['published']='2026-12-16T10:01:00Z'
+            self.assertEqual(receipt_timing(row,history)['coverage'],'Published since last search')
+            self.assertEqual(receipt_timing(row,[])['coverage'],'No prior success recorded')
+            self.assertIsNone(receipt_timing({},history)['late'])

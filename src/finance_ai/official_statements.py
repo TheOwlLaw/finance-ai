@@ -42,7 +42,9 @@ def reports(database, classifier=classify):
     seen = set()
     results = []
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
-        for title, url, stamp in db.execute("""SELECT v.title,e.canonical_url,v.retrieved_at
+        columns = {r[1] for r in db.execute('PRAGMA table_info(event_versions)')}
+        publication = 'v.published_at' if 'published_at' in columns else 'NULL'
+        for title, url, stamp, published in db.execute(f"""SELECT v.title,e.canonical_url,v.retrieved_at,{publication}
             FROM event_versions v JOIN events e ON e.id=v.event_id
             WHERE e.provider IN ('Market-Moving Statements','Breaking World News')
             AND v.authority='secondary_news' ORDER BY v.retrieved_at,v.id"""):
@@ -53,7 +55,7 @@ def reports(database, classifier=classify):
             if link.scheme!='https' or not link.hostname:
                 continue
             seen.add(url)
-            results.append(dict(**match,headline=title,observed=stamp,url=url))
+            results.append(dict(**match,headline=title,observed=stamp,published=published,url=url))
     return results[::-1]
 
 
@@ -209,6 +211,32 @@ def reported_ceiling(title):
         digits = amount[1].replace(',','')
         if len(digits)<=15:
             return int(digits)
+
+
+def receipt_timing(row, completed):
+    """Describe prior search coverage without assuming when a vendor indexed the story."""
+    observed = parse_timestamp(row.get('observed'))
+    published = parse_timestamp(row.get('published'))
+    if not observed or not published or published>observed:
+        return dict(delay_minutes=None,coverage='Unknown',late=None)
+    delay = (observed-published).total_seconds()
+    prior = next((t for t in completed if t<observed),None)
+    if prior is None:
+        coverage = 'No prior success recorded'
+    elif prior>=published:
+        coverage = 'Searched since publication'
+    else:
+        coverage = 'Published since last search'
+    return dict(delay_minutes=round(delay/60,1),coverage=coverage,late=delay>21600)
+
+
+def successful_purchase_searches(database):
+    with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        if 'search_kind' not in {r[1] for r in db.execute('PRAGMA table_info(ingestion_runs)')}:
+            return []
+        return [stamp for t, in db.execute("""SELECT completed_at FROM ingestion_runs
+            WHERE provider='Market-Moving Statements' AND search_kind='purchase'
+            AND status='ok' AND completed_at IS NOT NULL ORDER BY completed_at DESC""") if (stamp:=parse_timestamp(t))]
 
 
 def purchase_audit(database, rows):

@@ -1,6 +1,7 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
 import sqlite3
+from .official_statements import receipt_timing, successful_purchase_searches
 from .official_statements import reports, coverage_audit, purchase, purchase_audit, search_history
 from pathlib import Path
 import streamlit as st
@@ -27,6 +28,7 @@ def render(database: Path):
         st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")
         try:
+            completed = successful_purchase_searches(database)
             candidates, bands = purchase_audit(database,reports(database,purchase))
         except (OSError, ValueError, sqlite3.Error):
             st.warning("News archive unavailable.")
@@ -36,8 +38,14 @@ def render(database: Path):
                            'Mean excess vs SPY':f"{b['mean']*100:+.2f} pp" if b['mean'] is not None else 'No scores'}
                           for b in bands],hide_index=True)
             if candidates:
+                for row in candidates:
+                    row.update(receipt_timing(row,completed))
+                late = sum(r['late'] is True for r in candidates)
+                known = sum(r['late'] is not None for r in candidates)
+                st.caption(f"{late} of {known} timed reports arrived over six hours after publication. Search history only covers successful targeted purchase searches. Vendor indexing times are unknown.")
                 st.dataframe([{'Observed (UTC)':r['observed'],'Official as reported':r['speaker'],
                                'Ticker':r['symbol'],'Reported ceiling':f"${r['ceiling']:,}" if r['ceiling'] else 'Unavailable',
+                               'Delay (min)':r['delay_minutes'],'Prior search':r['coverage'],
                                'Study':r['state'],'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A',
                                'Headline':r['headline'],'Source':r['url']}
                               for r in candidates[:50]],hide_index=True,
