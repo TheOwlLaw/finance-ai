@@ -404,6 +404,10 @@ The current paper candidate motivated a retrospective IEX quote check. Run `pyth
 
 Of 2,961 initially valid pairs with room for another check, 13 failed five seconds later. All individual failures were excessive spreads. Keep checking both legs at execution. The second check is a sensitivity scenario. The replay uses exchange timestamps, omits network delay and cannot establish fill availability, actual execution prices or future pass rates. Consecutive observations overlap. The two funds were selected after the sample period, so this is an execution diagnostic only.
 
+#### Delayed buy sensitivity
+
+Run `python -m finance_ai.opening_quotes --through 2026-12-16` for the five sessions ending December 16. Across 2,975 overlapping starting seconds, both legs passed at the start and five seconds later in 2,955 cases. Compare the later ask with the initial midpoint on those pairs. DBC exceeded 10 basis points in zero cases and SPY in 44 (1.49%). The daily 95th percentile ranged from 5.07 to 5.27 basis points for DBC and 7.79 to 8.67 for SPY. This includes price movement and the spread. It excludes failed checks and does not model fills. Keep the same cost assumption for both legs and measure actual paper execution separately. No evidence of predictive advantage follows from this comparison.
+
 ### Separating entry effects from later performance
 
 The paper dashboard retains the original comparison from equal starting budgets. After the first completed decision, it verifies the stored holdings before accepting a shared valuation. This excludes a pretrade cash mark even if its timestamp matches a fill. For an intentional cash decision only the SPY control requires a purchase.

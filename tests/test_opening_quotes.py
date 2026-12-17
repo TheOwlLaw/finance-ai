@@ -2,7 +2,7 @@ from datetime import timedelta
 from unittest import TestCase
 from unittest.mock import Mock
 
-from finance_ai.opening_quotes import paired, quotes, sample
+from finance_ai.opening_quotes import delayed_buys, paired, quotes, sample
 from finance_ai.timeutils import parse_timestamp
 
 
@@ -31,3 +31,15 @@ class OpeningTests(TestCase):
         with self.assertRaises(ValueError):
             list(quotes(market,'SPY',self.now,self.now+timedelta(minutes=10)))
         self.assertEqual(market._get.call_count,2)
+
+    def test_delayed_ask_uses_initial_midpoint_and_excludes_failed_pairs(self):
+        legs = {s:dict(status=['ok']*3,observations=[[99,101],[100,100.10],[100,102]])
+                for s in ('DBC','SPY')}
+        legs['SPY']['status'][2]='spread'
+        result = delayed_buys(legs,lag=1)
+        self.assertEqual(result['valid'],1)
+        self.assertEqual(result['cost_bps']['DBC'],dict(over=0,median=10,p95=10))
+        legs['DBC']['observations'][1][1]=100.11
+        self.assertEqual(delayed_buys(legs,1)['cost_bps']['DBC']['over'],1)
+        legs['DBC']['status'][0]='missing'
+        self.assertIsNone(delayed_buys(legs,1)['cost_bps']['SPY']['p95'])

@@ -1,5 +1,4 @@
 """Read-only opening quote replay. No calls to order or account endpoints."""
-from collections import Counter
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -11,7 +10,7 @@ from .paper_trial import ProspectivePaperTrial, TrialGateError
 from .providers.alpaca_data import AlpacaMarketData
 from .providers.alpaca_paper import AlpacaPaperBroker
 from .strategy_experiment import NY, digest
-from .timeutils import parse_timestamp
+from .timeutils import parse_timestamp, utc_now
 
 
 def quotes(market, symbol, start, end):
@@ -51,7 +50,7 @@ def sample(rows, times, symbol, plan):
             statuses.append('missing')
             continue
         try:
-            ProspectivePaperTrial._quote(trial,symbol,now)
+            ProspectivePaperTrial._validated_quote(trial,symbol,now)
             statuses.append('ok')
         except TrialGateError as exc:
             statuses.append('spread' if 'spread' in str(exc) else 'invalid_or_stale')
@@ -68,13 +67,41 @@ def paired(left, right, lag=5):
                 initial_passes=sum(good[:-lag]),both_twice=sum(repeats))
 
 
+def delayed_buys(legs, lag=5, budget_bps=10):
+    """Ask at recheck relative to initial midpoint, only for valid pairs."""
+    from statistics import median
+    from math import ceil
+    left,right = (legs[s]['status'] for s in ('DBC','SPY'))
+    stats = paired(left,right,lag)
+    indices = [i for i in range(len(left)-lag)
+               if left[i]==right[i]==left[i+lag]==right[i+lag]=='ok']
+    costs = {}
+    for symbol in ('DBC','SPY'):
+        obs = legs[symbol]['observations']
+        if len(obs)!=len(left):
+            raise ValueError('Misaligned quote observations')
+        values = sorted(10000*(2*obs[i+lag][1]/(obs[i][0]+obs[i][1])-1)
+                        for i in indices)
+        costs[symbol] = dict(over=sum(v>budget_bps+1e-9 for v in values),
+                             median=round(median(values),3) if values else None,
+                             p95=round(values[ceil(.95*len(values))-1],3) if values else None)
+    return dict(valid=stats['both_twice'],budget_bps=budget_bps,cost_bps=costs)
+
+
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--through',type=datetime.fromisoformat,default='2026-12-15')
+    last = parser.parse_args().through.date()
+    if last>=utc_now().astimezone(NY).date():
+        raise ValueError('Use a previous session')
+
     plan = json.loads(Path('config/paper_trial_v1.json').read_text())
     settings = Settings.from_env()
     auth = settings.alpaca_api_key,settings.alpaca_secret_key
     market = AlpacaMarketData(*auth,'iex')
-    calendar = AlpacaPaperBroker(*auth).calendar('2026-12-01','2026-12-15')[-5:]
-    if len(calendar)!=5 or calendar[-1]['date']!='2026-12-15':
+    calendar = AlpacaPaperBroker(*auth).calendar((last-timedelta(days=15)).isoformat(),last.isoformat())[-5:]
+    if len(calendar)!=5 or calendar[-1]['date']!=last.isoformat():
         raise ValueError('Incomplete calendar')
     report = dict(plan=digest(plan),feed='iex',lag=5,days={})
     for row in calendar:
@@ -85,8 +112,8 @@ def main():
         start = first-timedelta(seconds=plan['max_quote_age_seconds'])
         legs = {s:sample(quotes(market,s,start,end),times,s,plan) for s in ('DBC','SPY')}
         stats = paired(legs['DBC']['status'],legs['SPY']['status'])
-        report['days'][row['date']] = dict(first=first.isoformat(),legs=legs,stats=stats)
-        print(row['date'],stats,{s:dict(Counter(v['status'])) for s,v in legs.items()},flush=True)
+        report['days'][row['date']] = dict(first=first.isoformat(),legs=legs,stats=stats,delayed=delayed_buys(legs))
+        print(row['date'],stats['both'],report['days'][row['date']]['delayed'],flush=True)
     path = Path('research_runs')/('opening-quotes-'+digest(report)[:16]+'.json')
     if not path.exists():
         with path.open('x') as f:
