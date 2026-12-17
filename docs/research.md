@@ -1256,3 +1256,18 @@ Run `python -m finance_ai.ownership_forward` on the registering host to measure 
 Run `python -m finance_ai.ownership_quotes --watch` locally with the original registration. Alongside the registered daily comparison, independently sample delayed SIP quotes immediately before 09:35 Eastern on December 18 and five seconds before the scheduled December 24 close. Use ask to bid for both funds. Require positive sizes, quote age at most 15 seconds and pair skew at most five seconds. Report spreads above 15 bp as failures while retaining the diagnostic price return. Fees, market impact, distributions and corporate actions are excluded from the quote replay. The entry time differs from the opening auction, so the difference between replays cannot be attributed solely to execution costs.
 
 Prior AD spreads in bp at 09:35 Eastern on December 11, 14, 15, 16 and 17 were 310.85, 293.10, 306.00, 228.74 and 177.86. These are full spreads measured relative to midpoint. Each exceeds the limit. This test does not submit paper orders.
+
+## Form 4 forward basket · December 18–24, 2026
+
+Hypothesis registered before the opening session. An equal-dollar basket of four companies with screened direct purchases will beat SPY from the first adjusted open to the fifth adjusted close. The fixed local registration digest is `defce8ea7371356b633a9e21866619b3155dfd7aaf006be2869b4a45795b6b49`.
+
+Use the subset of original SEC Form 4 filings published from 21:00 UTC on December 17 and screened by 22:20 UTC that day. Require one reporting owner identified as a director or officer, direct common-share purchases within three calendar days, no reported nonderivative code S sale and no affirmative trading plan flag. Code P can include private transactions. SEC download failures and intake delays limit coverage. The cutoff followed inspection of candidates and precedes all measured returns.
+
+| Ticker | Initial weight | SEC accession numbers without dashes |
+| --- | ---: | --- |
+| ELUT | 25% | 000181877626000007 |
+| NEPH | 25% | 000091419026000218, 000091419026000220 |
+| SMBK | 25% | 000206240326000009 |
+| VIDA | 25% | 000149315226057231 |
+
+Run `python -m finance_ai.form4_forward --watch` on the registering host. Require all five dates for every leg for a final result. The primary calculation charges 10 bp per side on every leg. Additional estimates raise stock costs to 50 and 100 bp per side while SPY stays at 10. These are modeled costs. Actual spreads and fills can differ. This single basket does not place orders or establish repeatability.

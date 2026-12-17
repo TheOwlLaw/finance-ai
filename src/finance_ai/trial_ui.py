@@ -456,6 +456,29 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('Waiting for the first review.')
 
+    with st.expander('Form 4 | Five-session basket versus SPY'):
+        from .form4_forward import latest as form4_latest
+        try:
+            trial4 = form4_latest(Path(project_root))
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning('Could not verify the registered insider basket.')
+        else:
+            if trial4:
+                data4, issuers4 = trial4
+                result4 = data4['result']
+                st.caption('December 18–24, 2026 · Equal initial weights · Adjusted open to close · 10 bp per side · Research only, no fills.')
+                st.progress(result4['completed']/result4['total'], text=f"{result4['completed']} of {result4['total']} sessions measured")
+                st.dataframe([{'Ticker':s, 'Filings':len(ids), 'Weight':f'{1/len(issuers4):.0%}',
+                               'Return':f"{result4['returns'][s]:+.2%}" if result4['completed'] else 'Pending'}
+                              for s,ids in issuers4.items()], hide_index=True)
+                if result4['completed']:
+                    st.metric('Basket minus SPY through '+result4['through'], f"{result4['excess']*100:+.2f} percentage points")
+                    st.caption('Excess with higher stock trading costs · '+', '.join(
+                        f'{k} bp per side {100*v:+.2f} pp' for k,v in result4['stress'].items()))
+                st.caption('Last checked '+data4['checked'])
+            else:
+                st.caption('Waiting for the first basket check.')
+
     with st.expander('Form 4 | Recent direct purchases'):
         from .form4_intake import report as form4_report
         from statistics import median
