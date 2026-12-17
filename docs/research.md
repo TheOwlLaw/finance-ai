@@ -810,3 +810,18 @@ Separately, group every eligible DBC entry by its offset on a 21-session schedul
 ### Checking the forward comparisons against historical data
 
 Run `python -m finance_ai.forward_check` with Alpaca data access. This uses a temporary directory for simulated registration and archive replay. It exercises first-session and final-session scoring on completed history through December 16, 2026. It checks SPY and DBC over 21 sessions starting November 17 and SPY, RSP and QQQ over 63 sessions starting September 18. Both passed using adjusted SIP bars. The checker independently computes returns from single-symbol calls and checks the batch results, including SPY minus DBC and both equal-dollar allocations. Both endpoints use the same vendor. This cannot verify when daily bars first become available or whether the vendor subsequently revises them. These checks contribute no prospective observations.
+
+#### Does UUP help time a fixed number of substitutions?
+
+Run `python -m finance_ai.dollar_matched` after building the dollar filter panel. Within each rebalance schedule, original fund and entry year, hold the number of switches to SPY fixed. If the rule switched k times in n eligible windows, uniform random selection would include each window with probability k/n. Multiply that probability by the sum of the 21-session SPY-minus-fund return gaps to obtain the exact expected sum. Subtract this from the observed sum and divide by the total switch count, including forced switches. Each window uses the next adjusted open and 21st adjusted close with 10 bp per side. Periods begin in 2017 and exclude windows ending after the cutoff.
+
+| Original picks | Last exit allowed | Schedules ahead of random average | Median advantage per switch (percentage points) |
+| --- | --- | ---: | ---: |
+| All four | Dec 16, 2026 | 20/21 | 0.98 |
+| All four | Dec 31, 2025 | 16/21 | 0.75 |
+| All four | Dec 31, 2023 | 16/21 | 0.79 |
+| DBC | Dec 16, 2026 | 18/21 | 1.52 |
+| DBC | Dec 31, 2025 | 17/21 | 1.17 |
+| DBC | Dec 31, 2023 | 17/21 | 1.17 |
+
+The full DBC sample has a median of 16 switches per schedule, including 14 in groups with a choice of dates. The comparison uses realized annual counts known only in hindsight. It measures timing relative to random substitution, with no claim that switching beats holding DBC or that the portfolio beats SPY. It excludes portfolio turnover effects between windows. Schedules overlap and historical experiments share data. Retain the registered forward test.
