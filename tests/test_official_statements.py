@@ -79,3 +79,42 @@ class StatementTests(TestCase):
                 self.assertAlmostEqual(final['study'][0]['mean_excess'],1.02*.999/1.001-1)
             finally:
                 db.close()
+
+
+class CoverageTests(TestCase):
+    def row(self, day, speaker='Trump', subject='Company', symbol='AAPL'):
+        return dict(observed=f'2026-12-{day:02}T12:00:00Z', speaker=speaker,
+                    subject=subject, symbol=symbol, url=f'https://example.org/{day}',
+                    headline='Trump supports Apple')
+
+    def test_fixed_window_and_distinct_subjects(self):
+        from finance_ai.official_statements import coverage_groups
+        for short, full in [('Trump','President Donald Trump'),
+                            ('Sen. Jane Doe','Senator Jane Doe'),
+                            ('Rep. Jane Doe','Representative Jane Doe')]:
+            groups = coverage_groups([self.row(8,short),self.row(7,full),self.row(1,short)])
+            self.assertEqual([g['reports'] for g in groups],[1,2])
+            self.assertEqual(groups[-1]['first'],self.row(1,short))
+        rows = [self.row(1),self.row(2,subject='Executive'),self.row(3,subject='Stock'),
+                self.row(4,symbol='NVDA'),self.row(5,'Sen. Jane Doe')]
+        self.assertEqual(len(coverage_groups(rows)),5)
+
+    def test_later_score_cannot_replace_first(self):
+        from finance_ai.official_statements import coverage_audit, digest, statement_policy
+        from finance_ai.tagged_news import archive_path
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'events'
+            first, later = self.row(1),self.row(2)
+            with closing(sqlite3.connect(archive_path(path))) as db:
+                db.executescript("""CREATE TABLE headline_calls(policy,article,version,symbol,session,excess);
+                                  CREATE TABLE stories(article,version,title);""")
+                for row,score in [(later,0.05),(first,0.0)]:
+                    article = 'statement-'+digest(row['url'])
+                    db.execute('INSERT INTO stories VALUES (?,1,?)',(article,row['headline']))
+                    db.execute("INSERT INTO headline_calls VALUES (?,?,1,'AAPL','2026-12-03',?)",
+                               (statement_policy(),article,score))
+                    db.commit()
+                    group, = coverage_audit(path,[later,first])
+                    self.assertEqual(group['score'],None if row==later else 0.0)
+                    self.assertEqual(group['state'],'Outside study' if row==later else 'Scored')

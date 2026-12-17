@@ -1,7 +1,7 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
 import sqlite3
-from .official_statements import reports
+from .official_statements import reports, coverage_audit
 from pathlib import Path
 import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
@@ -16,10 +16,23 @@ def render(database: Path):
         st.caption("Headline matches only. Verify the speaker, context and original source. Backing an executive does not imply buying shares. Coverage is limited to selected names and phrases. No orders are generated.")
         try:
             statements = reports(database)
+            groups = coverage_audit(database, statements)
         except (OSError, ValueError, sqlite3.Error):
             st.warning("News archive unavailable.")
         else:
             if statements:
+                st.caption("First reports group the same speaker, ticker and subject for seven days from first observation. This may merge separate remarks. A later report cannot replace a missing first result.")
+                scores = [r['score'] for r in groups if r['score'] is not None]
+                with st.container(horizontal=True):
+                    st.metric('Reports',len(statements))
+                    st.metric('First reports',len(groups))
+                    st.metric('First reports scored',len(scores))
+                    st.metric('Mean excess vs SPY',f"{100*sum(scores)/len(scores):+.2f} pp" if scores else 'No scores')
+                st.dataframe([{'First observed (UTC)':r['observed'],'Speaker':r['speaker'],'Asset':r['symbol'],
+                               'Subject':r['subject'],'Reports':r['reports'],'Study status':r['state'],
+                               'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A'}
+                              for r in groups[:50]],hide_index=True)
+                st.caption("Individual source reports")
                 st.dataframe([{'Speaker as reported':r['speaker'],'Symbol':r['symbol'],'Subject':r['subject'],
                                'Headline':r['headline'],'Recorded (UTC)':r['observed'],'Source':r['url']}
                               for r in statements[:50]],hide_index=True,

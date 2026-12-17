@@ -106,3 +106,50 @@ def capture(db, database, clock):
             (policy,article,version,symbol,stamp,now.isoformat(),'support '+match['subject'].lower())).rowcount
     db.execute('UPDATE statement_cursor SET last_id=? WHERE policy=?',(last,policy))
     return count
+
+def coverage_groups(rows):
+    """Conservative sensitivity check. Group by first receipt, never by outcome."""
+    groups = {}
+    result = []
+    for row in sorted(rows,key=lambda r:(parse_timestamp(r['observed']),r['url'])):
+        speaker = row['speaker'].casefold()
+        if speaker.endswith('trump') and not speaker.startswith(('sen','rep')):
+            speaker = 'trump'
+        speaker = re.sub(r'^senator |^sen\. ','sen ',speaker)
+        speaker = re.sub(r'^representative |^rep\. ','rep ',speaker)
+        key = speaker,row['symbol'],row['subject']
+        stamp = parse_timestamp(row['observed'])
+        if key not in groups or stamp-groups[key]['start'] >= timedelta(days=7):
+            groups[key] = dict(start=stamp,first=row,reports=0)
+            result.append(groups[key])
+        groups[key]['reports'] += 1
+    return result[::-1]
+
+
+def coverage_audit(database, rows):
+    from .tagged_news import archive_path
+    groups = coverage_groups(rows)
+    path = archive_path(database)
+    calls = {}
+    if path.exists():
+        with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_calls'").fetchone():
+                calls = {article:(title,symbol,session,excess) for article,title,symbol,session,excess in db.execute(
+                    """SELECT h.article,s.title,h.symbol,h.session,h.excess FROM headline_calls h
+                       JOIN stories s USING(article,version) WHERE h.policy=?""",(statement_policy(),))}
+    output = []
+    for group in groups:
+        row = group['first']
+        match = calls.get('statement-'+digest(row['url']))
+        state,score = 'Outside study',None
+        if match and match[:2]==(row['headline'],row['symbol']):
+            session = match[2]
+            if session=='duplicate':
+                state = 'Session duplicate'
+            elif session:
+                score = match[3]
+                state = 'Scored' if score is not None else 'Awaiting price'
+            else:
+                state = 'Awaiting session'
+        output.append(dict(**row,reports=group['reports'],state=state,score=score))
+    return output
