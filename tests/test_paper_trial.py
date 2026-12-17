@@ -350,6 +350,43 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.trial.report()['first_fill_skew_seconds'],86400)
         self.assertEqual(self.broker.submit_calls,2)
 
+    def expire_rebalance_sale(self):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        session = self.broker.calendar('2026-12-14','2027-02-20')[21]['date']
+        self.broker.now = datetime.fromisoformat(session+'T14:36:00+00:00')
+        self.history.favorite = 'GLD'
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.broker.now += timedelta(hours=1)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.assertEqual(self.cycle()['status'],'entry_window_elapsed')
+        sale, = [row for row in self.trial.orders() if row['side']=='sell']
+        self.assertEqual(sale['status'],'local_expired')
+        self.assertEqual(self.broker.submit_calls,2)
+        return sale['client_order_id']
+
+    def test_stop_after_expired_rebalance_sale(self):
+        key = self.expire_rebalance_sale()
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertIn(key,self.broker.rows)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_stop_cannot_reclaim_expired_sale_with_prior_quote(self):
+        key = self.expire_rebalance_sale()
+        self.trial.request_stop()
+        now = self.broker.now.isoformat()
+        with self.db.connect() as c:
+            c.execute('INSERT INTO paper_trial_quotes VALUES (?,99,100,?,?,?)',(key,now,now,'iex'))
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertNotIn(key,self.broker.rows)
+        self.assertEqual(self.broker.submit_calls,2)
+
     def test_stop_retries_same_session_exit_after_entry_cutoff(self):
         self.arm()
         self.cycle()

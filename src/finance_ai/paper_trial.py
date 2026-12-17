@@ -343,10 +343,20 @@ class ProspectivePaperTrial:
                 minute = (reference-self._session_open).total_seconds()/60
                 if not self.plan['entry_window_start_minutes_after_open']<=minute<=self.plan['entry_window_end_minutes_after_open']:
                     raise TrialGateError('trial window closed during checks')
+            # A stop can need the same sale ID as an earlier rebalance that
+            # expired locally. Never reuse an ID with evidence of submission.
+            expected_status = 'planned'
+            if state[0]=='stopping' and row['side']=='sell' and row['status']=='local_expired':
+                expected_status = 'local_expired'
             claim = c.execute("""UPDATE paper_trial_orders SET status='submitting',updated_at=?
-                WHERE client_order_id=? AND trial_id=? AND status='planned' AND broker_order_id IS NULL
+                WHERE client_order_id=? AND trial_id=? AND status=? AND broker_order_id IS NULL
+                AND filled_qty=0 AND filled_at IS NULL AND raw_json IS NULL
+                AND NOT EXISTS (SELECT 1 FROM paper_trial_quotes q
+                                WHERE q.client_order_id=paper_trial_orders.client_order_id)
+                AND NOT EXISTS (SELECT 1 FROM paper_trial_order_updates u
+                                WHERE u.client_order_id=paper_trial_orders.client_order_id)
                 AND leg=? AND execution_session=? AND symbol=? AND side=? AND notional IS ? AND quantity IS ?""",
-                (isoformat(reference), row['client_order_id'], self.trial_id, row['leg'], row['execution_session'],
+                (isoformat(reference), row['client_order_id'], self.trial_id, expected_status, row['leg'], row['execution_session'],
                  row['symbol'], row['side'], row['notional'], row['quantity']))
             if claim.rowcount != 1:
                 raise TrialGateError('trial intent changed or already claimed')
