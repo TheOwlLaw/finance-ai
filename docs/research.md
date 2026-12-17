@@ -699,3 +699,20 @@ Run `python -m finance_ai.overnight_rank` with the breadth panel available. Hold
 | November 30, 2021 | 30 bp | 1 | 10 | 0.00 pp | 21 | +37.14 pp |
 
 Rejected. The advantage over the frozen ranking is inconsistent and later performance against SPY is shared with the existing strategy. The dashboard separately applies each historical overnight return vector to the latest closing scores. On December 16, 2026, two of 180 scenarios switched DBC to IEF. This describes sensitivity only.
+
+### Dependence on exceptional holdings
+
+Run `python -m finance_ai.momentum_concentration`. This checks the frozen ranking with the close fills used in the opening-update experiment. It merges consecutive decisions holding the same fund or cash, then neutralizes the largest positive gross contribution relative to SPY across one uninterrupted holding. Costs remain unchanged. The DBC check instead neutralizes every DBC interval. Each of 126 net results reconciles to the original close replay, including liquidation.
+
+| Earliest entry through October 30, 2026 | Cost per side | Beat SPY out of 21 | After neutralizing best holding | After neutralizing DBC |
+|---|---:|---:|---:|---:|
+| July 6, 2016 | 10 bp | 0 | 0 | 0 |
+| July 6, 2016 | 30 bp | 0 | 0 | 0 |
+| November 30, 2021 | 10 bp | 21 | 8 | 13 |
+| November 30, 2021 | 30 bp | 21 | 4 | 13 |
+| January 3, 2023 | 10 bp | 14 | 3 | 17 |
+| January 3, 2023 | 30 bp | 11 | 2 | 15 |
+
+For the November 2021 starts, DBC in 2022 was the strongest holding on 17 schedules. The remaining four favored GLD. At 10 bp per side, average cumulative log wealth relative to SPY times 100 was +29.07. Intervals where SPY fell or stayed flat contributed +58.84, rising intervals contributed -26.38 and differential costs contributed -3.39. These are additive log contributions. They do not measure peak-to-trough drawdowns.
+
+After seeing the concentration in 2022, we checked the January 2023 starts. GLD supplied the strongest holding on 20 schedules. DBC contributed -5.95 and GLD +25.85 on the same log scale before costs. These overlapping schedules share market episodes. The best holding and market direction are known only in hindsight. This diagnostic offers no basis for excluding DBC, favoring GLD or changing paper orders.
