@@ -1,5 +1,9 @@
 """Read-only review of attributed headline language, never trading instructions."""
 from contextlib import closing
+from datetime import timedelta
+
+from .strategy_experiment import digest
+from .timeutils import parse_timestamp
 from pathlib import Path
 import re
 import sqlite3
@@ -51,3 +55,54 @@ def reports(database):
             seen.add(url)
             results.append(dict(**match,headline=title,observed=stamp,url=url))
     return results[::-1]
+
+
+def statement_policy():
+    return digest(['official-support-v1', NAMES, PATTERN.pattern, DOUBT.pattern, 360, 15])
+
+
+def capture(db, database, clock):
+    # The initial cursor intentionally skips all material used to develop the rule.
+    policy = statement_policy()
+    db.execute('CREATE TABLE IF NOT EXISTS statement_cursor(policy TEXT PRIMARY KEY, last_id INTEGER, started TEXT)')
+    cursor = db.execute('SELECT last_id,started FROM statement_cursor WHERE policy=?',(policy,)).fetchone()
+    with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as source:
+        source.execute('BEGIN')
+        last = source.execute('SELECT coalesce(max(id),0) FROM event_versions').fetchone()[0]
+        if cursor is None:
+            db.execute('INSERT INTO statement_cursor VALUES (?,?,?)',(policy,last,clock().isoformat()))
+            return 0
+        if last < cursor[0]:
+            raise ValueError('Statement archive moved backwards')
+        rows = source.execute('''SELECT v.id,v.title,e.canonical_url,v.retrieved_at,v.published_at,e.provider
+            FROM event_versions v JOIN events e ON v.event_id=e.id
+            WHERE v.id>? AND v.version=1 AND v.authority='secondary_news'
+            AND e.provider IN ('Market-Moving Statements','Breaking World News')
+            AND NOT EXISTS (SELECT 1 FROM events prev JOIN event_versions prior ON prev.id=prior.event_id
+                            WHERE prev.canonical_url=e.canonical_url AND prior.id<v.id)
+            ORDER BY v.id''',(cursor[0],)).fetchall()
+    count = 0
+    for _,title,url,stamp,publication,provider in rows:
+        match = classify(title)
+        if not match:
+            continue
+        observed, published = parse_timestamp(stamp), parse_timestamp(publication)
+        now = clock()
+        if not (observed and published and parse_timestamp(cursor[1]) < observed <= now
+                and published <= observed and now-published <= timedelta(hours=6)):
+            continue
+        link = urlsplit(url)
+        if link.scheme!='https' or not link.hostname:
+            continue
+        article = 'statement-'+digest(url)
+        version = digest([title,url,stamp,publication,provider])
+        symbol = match['symbol']
+        db.execute('''INSERT OR IGNORE INTO stories
+            (article,version,observed,created,source,symbols,title,url,timely,updated)
+            VALUES (?,?,?,?,?,?,?,?,?,NULL)''',
+            (article,version,stamp,publication,provider,symbol,title,url,int(observed-published<=timedelta(minutes=15))))
+        count += db.execute('''INSERT OR IGNORE INTO headline_calls
+            (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
+            (policy,article,version,symbol,stamp,now.isoformat(),'support '+match['subject'].lower())).rowcount
+    db.execute('UPDATE statement_cursor SET last_id=? WHERE policy=?',(last,policy))
+    return count

@@ -541,3 +541,9 @@ Run `python -m finance_ai.timing_control` on the cached breadth-credit panel. Fo
 | 2024 through October 2026 | +78.39% | +66.23% | 13/21 | 14/21 | +5.65 pp |
 
 Across all shifts, the median full-period start beat 53.04% of alternatives. Restricting to equal trade counts is a sensitivity check. The schedules overlap and shifts can connect different market regimes, so the fractions are descriptive. Recent timing performance has not been consistent across periods. No changes to the forward trial.
+
+### Reported public support
+
+The news worker records a starting event-version ID and time on first activation. Only later, first-version secondary headlines with a new HTTPS URL and a named subject can enter this study. Require a provider timestamp no more than six hours before classification and no later than local receipt. The GDELT time describes indexing and can lag publication. An attributed statement is an unverified headline, not proof of a trade.
+
+Group support for companies, executives and shares separately. Score only the first match per symbol and session across groups. Allow 15 minutes from local classification to the first eligible regular open. Measure long stock return to that close after 10 basis points per side against gross SPY. Shared dates, syndicated coverage and selection of examples limit interpretation. The dashboard shows results under Watchlist news after qualifying reports arrive. No order changes or retroactive calls.

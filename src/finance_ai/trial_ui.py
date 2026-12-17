@@ -281,6 +281,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('Price targets use the first change per issuer and session. Delayed means over 15 minutes through six hours. Cuts also show long stock returns.')
             st.caption('Annual guidance is inferred from headlines. Repeated same-direction reports within seven days are suppressed. A report can describe an older event.')
             def study_label(cohort):
+                if cohort.startswith('support '):
+                    return 'Reported official support'
                 if cohort.startswith('guidance '):
                     return 'Annual guidance'
                 if cohort.startswith('target '):
