@@ -716,3 +716,20 @@ Run `python -m finance_ai.momentum_concentration`. This checks the frozen rankin
 For the November 2021 starts, DBC in 2022 was the strongest holding on 17 schedules. The remaining four favored GLD. At 10 bp per side, average cumulative log wealth relative to SPY times 100 was +29.07. Intervals where SPY fell or stayed flat contributed +58.84, rising intervals contributed -26.38 and differential costs contributed -3.39. These are additive log contributions. They do not measure peak-to-trough drawdowns.
 
 After seeing the concentration in 2022, we checked the January 2023 starts. GLD supplied the strongest holding on 20 schedules. DBC contributed -5.95 and GLD +25.85 on the same log scale before costs. These overlapping schedules share market episodes. The best holding and market direction are known only in hindsight. This diagnostic offers no basis for excluding DBC, favoring GLD or changing paper orders.
+
+### Three-fund momentum basket
+
+Run `python -m finance_ai.momentum_basket`. Rank eight funds by trailing 126-session return at the previous close. Rebalance at the next open every 21 sessions. Each of the first three positive names gets one-third of wealth after costs. Unfilled slots earn zero. Charge net dollar trades, liquidate at the final close and compare against SPY and the original single selection. The single-slot calculation reproduced the original simulator's liquidated wealth and drawdown across all 126 comparisons.
+
+Medians across 21 overlapping starts per period. Each cell shows cumulative return and maximum close-based drawdown. The final date is October 30, 2026.
+
+| Period | Cost per side | Basket | Single | SPY | Basket beats single | Basket beats SPY |
+|---|---:|---:|---:|---:|---:|---:|
+| 2017–2026 | 10 bp | 184.80% / -29.32% | 178.73% / -36.92% | 285.86% / -33.79% | 12 | 0 |
+| 2017–2026 | 30 bp | 157.87% / -30.91% | 135.32% / -39.58% | 284.32% / -33.79% | 15 | 0 |
+| 2017–2022 | 10 bp | 56.75% / -29.32% | 23.91% / -36.92% | 86.24% / -33.79% | 21 | 0 |
+| 2017–2022 | 30 bp | 47.75% / -30.91% | 12.12% / -39.58% | 85.49% / -33.79% | 21 | 0 |
+| 2023–2026 | 10 bp | 74.21% / -12.52% | 112.85% / -26.53% | 99.71% / -18.75% | 2 | 0 |
+| 2023–2026 | 30 bp | 68.28% / -12.75% | 98.07% / -27.12% | 98.91% / -18.75% | 4 | 0 |
+
+Replace one continuously held fund's returns with SPY over the same intervals, keeping other weights and proportional cost drag fixed. The median largest positive contribution in log wealth times 100 fell from 28.58 to 13.95 over the full period. Holding cash when fewer than three qualify can also reduce risk. The basket failed the SPY return comparison in every period. No change to paper orders.
