@@ -12,7 +12,11 @@ MARKET = 'research_runs/cross-market-shadow-v1'
 OPTIONS = 'research_runs/indicative-skew-v1'
 INVENTORY = 'research_runs/eia-inventory-v1'
 QUOTES = 'research_runs/eia-paired-quotes-v1'
-FOLDERS = (MARKET, OPTIONS, INVENTORY, QUOTES)
+REGISTERED = {
+    'research_runs/dollar-forward-v1': '8f2597932b9f038f77cf6a869566ca1d207774c83c50598a1c6cf4fbb3c048f6',
+    'research_runs/leadership-mix-forward-v1': 'aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2',
+}
+FOLDERS = (MARKET, OPTIONS, INVENTORY, QUOTES, *REGISTERED)
 MANIFEST = 'forward-manifest.json'
 
 
@@ -25,7 +29,13 @@ def files(root):
         directory = root / folder
         if not directory.is_dir():
             raise ValueError('Missing forward research directory')
+        if folder in REGISTERED:
+            if not (directory/'registration.json').is_file():
+                raise ValueError('Missing forward registration')
+            yield folder+'/registration.json'
         for path in sorted(directory.glob('*.json')):
+            if folder in REGISTERED and path.name=='registration.json':
+                continue
             pattern = r'\d{4}-\d{2}-\d{2}' + (r'(\.score)?' if folder in (MARKET, INVENTORY) else '') + r'\.json'
             if not re.fullmatch(pattern, path.name):
                 raise ValueError('Unexpected archive filename')
@@ -55,6 +65,8 @@ def inspect(root):
         stories = db.execute('SELECT count(*) FROM stories').fetchone()[0]
         calls = db.execute('SELECT count(*) FROM headline_calls').fetchone()[0]
     hashes = {}
+    calendars = {}
+    forward_prices = 0
     forecasts = {}
     releases = {}
     calls_by_week = {}
@@ -67,7 +79,19 @@ def inspect(root):
             continue
         record = json.loads(raw)
         day = Path(name).name[:10]
-        if name.startswith(INVENTORY + '/') and not name.endswith('.score.json'):
+        folder = Path(name).parent.as_posix()
+        if folder in REGISTERED:
+            expected = REGISTERED[folder]
+            if Path(name).name=='registration.json':
+                if record['sha']!=expected or digest(record['payload'])!=expected:
+                    raise ValueError('Unexpected forward registration')
+                calendars[folder] = {row['date'] for row in record['payload']['calendar']}
+            else:
+                if (day not in calendars[folder] or record['registration']!=expected
+                        or record['sha']!=digest(record['raw'])):
+                    raise ValueError('Unmatched forward prices')
+                forward_prices += 1
+        elif name.startswith(INVENTORY + '/') and not name.endswith('.score.json'):
             data = record['data']
             if (digest(data) != record['sha'] or not data['observed']
                     or data['payload']['metadata']['time_period']['end_date'] != day):
@@ -102,7 +126,8 @@ def inspect(root):
             forecasts[day] = record['sha']
     if not forecasts:
         raise ValueError('Empty forecast archive')
-    return dict(stories=stories, headline_calls=calls, forecasts=len(forecasts),
+    return dict(registrations=len(calendars), forward_prices=forward_prices,
+                stories=stories, headline_calls=calls, forecasts=len(forecasts),
                 inventory=len(releases), inventory_scores=inventory_scores, paired_quotes=paired_quotes,
                 options=options, scores=scores, hashes=hashes)
 

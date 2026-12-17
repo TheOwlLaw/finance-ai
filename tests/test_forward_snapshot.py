@@ -4,6 +4,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location('forward_snapshot', Path(__file__).resolve().parents[1] / 'deploy/private/forward_snapshot.py')
 snap = importlib.util.module_from_spec(SPEC)
@@ -27,6 +28,14 @@ class ForwardSnapshotTests(unittest.TestCase):
         """)
         db.close()
         day = '2026-12-15'
+        registrations = {}
+        for folder in snap.REGISTERED:
+            payload = dict(folder=folder,calendar=[dict(date=day)])
+            registrations[folder] = snap.digest(payload)
+            (root/folder/'registration.json').write_text(json.dumps(dict(payload=payload,sha=registrations[folder])))
+        pins = patch.dict(snap.REGISTERED,registrations)
+        pins.start()
+        self.addCleanup(pins.stop)
         payload = dict(result=dict(day=day))
         sha = snap.digest(payload)
         (root / snap.MARKET / (day+'.json')).write_text(json.dumps(dict(payload=payload,sha=sha)))
@@ -34,6 +43,23 @@ class ForwardSnapshotTests(unittest.TestCase):
         data = dict(forecast=sha)
         self.options = root / snap.OPTIONS / (day+'.json')
         self.options.write_text(json.dumps(dict(data=data,sha=snap.digest(data))))
+
+    def test_registered_prices(self):
+        first,second = snap.REGISTERED
+        path = self.root/first/'2026-12-15.json'
+        record = dict(registration=snap.REGISTERED[first],raw={},sha=snap.digest({}))
+        path.write_text(json.dumps(record))
+        self.assertEqual(snap.prepare(self.root,self.dest)['forward_prices'],1)
+        self.assertEqual(snap.verify(self.dest)['registrations'],2)
+        record['registration'] = snap.REGISTERED[second]
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError,'Unmatched forward'):
+            snap.inspect(self.root)
+
+    def test_missing_registration(self):
+        (self.root/next(iter(snap.REGISTERED))/'registration.json').unlink()
+        with self.assertRaisesRegex(ValueError,'Missing forward registration'):
+            snap.prepare(self.root,self.dest)
 
     def test_restore_and_detect_loss(self):
         report = snap.prepare(self.root, self.dest)
