@@ -257,6 +257,10 @@ class ProspectivePaperTrial:
         return max(observed, projected)
 
     def _quote(self,symbol,current):
+        bid,ask,stamp = self._validated_quote(symbol,current)
+        return (bid+ask)/2,stamp
+
+    def _validated_quote(self,symbol,current):
         bid,ask,stamp=self.market.latest_quote(symbol)
         reference=self._clock_time(current)
         age=(reference-ensure_utc(stamp)).total_seconds()
@@ -264,7 +268,7 @@ class ProspectivePaperTrial:
             raise TrialGateError(f'{symbol} trial quote is invalid, future dated, or stale')
         if (ask-bid)/((ask+bid)/2)*10000>self.plan['max_spread_bps']:
             raise TrialGateError(f'{symbol} trial quote spread exceeds limit')
-        return (bid+ask)/2,stamp
+        return bid,ask,stamp
 
     def _require_fresh(self, stamps, reference):
         for stamp in stamps:
@@ -301,7 +305,7 @@ class ProspectivePaperTrial:
                 (key,self.trial_id,leg,session,symbol,side,notional,quantity,isoformat(current),isoformat(current)))
             return dict(c.execute('SELECT * FROM paper_trial_orders WHERE client_order_id=?',(key,)).fetchone())
 
-    def _claim_submission(self, row, current, stamps):
+    def _claim_submission(self, row, current, stamps, quote):
         """Claim only a never-submitted intent after the last network checks."""
         with self.database.connect() as c:
             c.execute('BEGIN IMMEDIATE')
@@ -342,6 +346,11 @@ class ProspectivePaperTrial:
                  row['symbol'], row['side'], row['notional'], row['quantity']))
             if claim.rowcount != 1:
                 raise TrialGateError('trial intent changed or already claimed')
+            bid,ask,stamp = quote
+            c.execute('''INSERT INTO paper_trial_quotes
+                (client_order_id,bid,ask,quoted_at,claimed_at,feed) VALUES (?,?,?,?,?,?)''',
+                (row['client_order_id'],bid,ask,isoformat(stamp),isoformat(reference),
+                 str(getattr(self.market,'feed','unknown'))))
 
     def _dispatch(self,row,current):
         if self.broker.BASE_URL!='https://paper-api.alpaca.markets':
@@ -393,12 +402,13 @@ class ProspectivePaperTrial:
         stamps = []
         if row['side'] == 'buy' and trial_state['first_session'] is None:
             stamps.extend(self._check_initial_pair(row, current))
-        stamps.append(self._quote(row['symbol'],current)[1])
+        quote = self._validated_quote(row['symbol'],current)
+        stamps.append(quote[2])
         if row['side']=='sell':
             available=self.books()[row['leg']]['positions'].get(row['symbol'],0)
             if float(row['quantity'])>available+1e-8:
                 raise ValueError('trial exit exceeds owned leg quantity')
-        self._claim_submission(row, current, stamps)
+        self._claim_submission(row, current, stamps, quote)
         try:
             if row['side']=='buy':
                 order=self.broker.submit_market_notional(row['symbol'],'buy',row['notional'],row['client_order_id'])

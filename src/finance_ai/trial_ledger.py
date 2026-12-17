@@ -28,6 +28,18 @@ def calculate_books(plan: dict, orders: list[dict]) -> dict:
     return result
 
 
+def fill_comparison(order, quote):
+    if not order['filled_qty'] or not order['filled_avg_price']:
+        return None
+    sign = 1 if order['side']=='buy' else -1
+    touch = quote['ask'] if sign==1 else quote['bid']
+    mid = (quote['bid']+quote['ask'])/2
+    fill = order['filled_avg_price']
+    age = (parse_timestamp(quote['claimed_at'])-parse_timestamp(quote['quoted_at'])).total_seconds()
+    return dict(feed=quote['feed'], age=age, bid=quote['bid'], ask=quote['ask'],
+                mid_bps=sign*(fill/mid-1)*10000, touch_bps=sign*(fill/touch-1)*10000)
+
+
 def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=None) -> dict:
     with database.connect() as c:
         c.execute('BEGIN')
@@ -38,6 +50,13 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         if digest(plan)!=state['plan_hash'] or (expected_plan_hash and state['plan_hash']!=expected_plan_hash):
             raise ValueError('armed trial plan changed; a new trial identity is required')
         orders=[dict(r) for r in c.execute('SELECT * FROM paper_trial_orders WHERE trial_id=? ORDER BY created_at,client_order_id',(trial_id,))]
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='paper_trial_quotes'").fetchone():
+            quotes = {r['client_order_id']:r for r in c.execute("""SELECT q.* FROM paper_trial_quotes q
+                JOIN paper_trial_orders o USING(client_order_id) WHERE o.trial_id=?""",(trial_id,))}
+            for order in orders:
+                quote = quotes.get(order['client_order_id'])
+                if quote:
+                    order['fill_comparison'] = fill_comparison(order,quote)
         marks=[dict(r) for r in c.execute('SELECT observed_at,execution_session,strategy_equity,control_equity,id FROM paper_trial_marks WHERE trial_id=? ORDER BY observed_at,id',(trial_id,))]
         signal=c.execute('SELECT signal_session,target,manifest_hash FROM paper_trial_signals WHERE trial_id=? AND plan_hash=? ORDER BY signal_session DESC LIMIT 1',(trial_id,state['plan_hash'])).fetchone()
         decision=c.execute('SELECT execution_session,signal_session,target,status FROM paper_trial_decisions WHERE trial_id=? ORDER BY execution_session DESC LIMIT 1',(trial_id,)).fetchone()

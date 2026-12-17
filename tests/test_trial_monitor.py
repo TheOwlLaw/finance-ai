@@ -68,6 +68,35 @@ class TrialMonitorTests(unittest.TestCase):
         self.trial.run_once(NOW)
         self.assertEqual(self.trial.report()['comparison_status'], 'measured')
 
+    def test_quote_claim_persisted_once_and_side_adjusted(self):
+        from finance_ai.trial_ledger import fill_comparison
+        self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        snapshot = read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(len(snapshot['orders']),2)
+        for row in snapshot['orders']:
+            q = row['fill_comparison']
+            self.assertAlmostEqual(q['mid_bps'],0)
+            self.assertAlmostEqual(q['touch_bps'],10000*(100/100.01-1))
+        with self.db.connect() as db:
+            quotes = db.execute('SELECT * FROM paper_trial_quotes').fetchall()
+        self.assertEqual(len(quotes),2)
+        sale = fill_comparison(dict(side='sell',filled_avg_price=99.98,filled_qty=.5),quotes[0])
+        self.assertAlmostEqual(sale['mid_bps'],2)
+        self.assertGreater(sale['touch_bps'],0)
+
+    def test_quote_write_failure_rolls_back_claim(self):
+        self.trial.arm(NOW)
+        with self.db.connect() as db:
+            db.execute("""CREATE TRIGGER reject_quote BEFORE INSERT ON paper_trial_quotes
+                          BEGIN SELECT RAISE(ABORT,'fixture'); END""")
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.trial.run_once(NOW)
+        self.assertEqual(self.broker.submit_calls,0)
+        self.assertEqual(self.trial.orders()[0]['status'],'planned')
+
     def test_same_timestamp_pretrade_mark_is_excluded_and_later_return_rebased(self):
         self.trial.arm(NOW)
         self.trial.run_once(NOW)

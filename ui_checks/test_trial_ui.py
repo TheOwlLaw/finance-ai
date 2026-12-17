@@ -233,6 +233,8 @@ class TrialUiTests(unittest.TestCase):
         self.trial.run_once(NOW); self.trial.run_once(NOW)
         app=self.app()
         values={metric.label:metric.value for metric in app.metric}
+        frame = next(t.value for t in app.dataframe if 'vs midpoint (bp)' in t.value.columns)
+        self.assertEqual(list(frame['vs midpoint (bp)']),[0.,0.])
         self.assertEqual(values['Momentum value'],'$99.90')
         self.assertEqual(values['Return difference'],'+0.00 pp')
         self.assertEqual(values['Time between entry fills'],'0.0 s')

@@ -360,6 +360,14 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             'Average fill ($)':st.column_config.NumberColumn(format='$%.4f')})
     else:
         st.caption('No trial orders have been sent. The preview does not place an order.')
+    comparisons = [{'Session':r['execution_session'],'Asset':r['symbol'],'Side':r['side'],
+                    'Feed':q['feed'],'Quote age (s)':round(q['age'],2),'Bid':q['bid'],'Ask':q['ask'],
+                    'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
+                   for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
+    if comparisons:
+        with st.expander('Paper fills versus pre-order quotes'):
+            st.caption('Positive values mean a worse average fill. Buys use the ask and sales use the bid. Prices can move between quote and fill. Modeled costs are excluded.')
+            st.dataframe(comparisons,hide_index=True)
     with st.expander('Trial controls and limits'):
         st.write(f"Initial virtual capital: ${plan['initial_cash_each_leg']} per allocation. Strategy loss stop: ${plan['strategy_loss_stop_dollars']}. Evaluation horizon: {plan['evaluation_sessions']} completed sessions.")
         st.caption('The worker processes stop requests. If the worker is offline, positions remain open until it runs again.')
