@@ -189,6 +189,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
+    dollar = cycle.get('dollar')
+    if dollar:
+        with st.expander('Dollar signal | SPY versus DBC'):
+            if dollar['status']=='unavailable':
+                st.warning('Dollar comparison unavailable. Check the registration and market data.')
+            else:
+                n = dollar['completed']
+                st.progress(n/dollar['total'], text=f"{n} of {dollar['total']} sessions measured")
+                st.caption('December 17 to January 19. Adjusted opening price to latest completed close, with 10 bp per side. Research only. No orders.')
+                if n:
+                    st.metric('SPY minus DBC through '+dollar['through'],f"{dollar['excess']*100:+.2f} percentage points")
+                    st.caption(f"SPY {dollar['returns']['SPY']:+.2%} / DBC {dollar['returns']['DBC']:+.2%}")
+                if dollar.get('next_check'):
+                    st.caption('Next eligible update at '+local_time(dollar['next_check']))
     leadership = cycle.get('leadership')
     if leadership:
         with st.expander('Fixed allocations vs SPY'):

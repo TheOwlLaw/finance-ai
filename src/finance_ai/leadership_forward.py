@@ -16,7 +16,7 @@ def stamp(day,key):
     return datetime.fromisoformat(day['date']+'T'+day[key]).replace(tzinfo=NY)
 
 
-def evaluate(plan, calendar, directory, market, now):
+def evaluate(plan, calendar, directory, market, now, *, funds=FUNDS, score=measure):
     dates = [d['date'] for d in calendar]
     if (len(dates)!=plan['sessions'] or dates!=sorted(set(dates)) or dates[0]!=plan['first']
             or dates[-1]!=plan['last'] or plan['orders'] is not False or market.feed!=plan['feed']):
@@ -47,11 +47,11 @@ def evaluate(plan, calendar, directory, market, now):
             raise ValueError('archived bars mismatch')
         raw = evidence['raw']
     else:
-        raw = market.daily_bars_batch(FUNDS,days[0],stamp(done[-1],'close').isoformat())
-    prices = {s:daily_prices(raw[s]) for s in FUNDS}
+        raw = market.daily_bars_batch(funds,days[0],stamp(done[-1],'close').isoformat())
+    prices = {s:daily_prices(raw[s]) for s in funds}
     if any(sorted(v)!=days for v in prices.values()):
         raise ValueError('missing or unexpected sessions')
-    result.update(measure(days,prices,plan['bps']))
+    result.update(score(days,prices,plan['bps']))
     if not dest.exists():
         with dest.open('x') as stream:
             json.dump(dict(registration=record['sha'],raw=raw,sha=digest(raw),checked=now.isoformat()),stream)
@@ -63,13 +63,17 @@ REGISTRATION = 'aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2
 
 def refresh(root,broker,market):
     plan = json.loads((root/'config/leadership_mix_forward_v1.json').read_bytes())
-    directory = root/'research_runs'/'leadership-mix-forward-v1'
+    return refresh_registered(root,broker,market,plan,'leadership-mix-forward-v1',REGISTRATION)
+
+
+def refresh_registered(root,broker,market,plan,name,registration,**options):
+    directory = root/'research_runs'/name
     path = directory/'registration.json'
     if not path.exists():
         return None
     record = json.loads(path.read_bytes())
-    if digest(record['payload'])!=REGISTRATION or record['sha']!=REGISTRATION or record['payload']['plan']!=plan:
-        raise ValueError('unexpected leadership registration')
+    if digest(record['payload'])!=registration or record['sha']!=registration or record['payload']['plan']!=plan:
+        raise ValueError('unexpected forward registration')
     calendar = record['payload']['calendar']
     now = utc_now()
     done = [d for d in calendar if stamp(d,'close')+timedelta(minutes=16)<=now]
@@ -80,7 +84,7 @@ def refresh(root,broker,market):
         if abs((utc_now()-checked).total_seconds())>30:
             raise ValueError('broker clock mismatch')
         now = min(now,checked)
-    report = evaluate(plan,calendar,directory,market,now)
+    report = evaluate(plan,calendar,directory,market,now,**options)
     n = report['completed']
     report.update(status='complete' if n==len(calendar) else 'tracking',
                   through=calendar[n-1]['date'] if n else None,
