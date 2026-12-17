@@ -793,3 +793,16 @@ Run `python -m finance_ai.dollar_filter` for adjusted Alpaca SIP prices and the 
 These staggered schedules overlap heavily. All periods have been inspected across many experiments. The early weakness against SPY argues against changing the armed trial. The unconditional control changes equity exposure and turnover, so the comparison cannot isolate currency timing.
 
 Forward observation recorded before the December 17 open. UUP gained 3.18% over 21 sessions through December 16. The filter selects SPY while the original selects DBC. Compare SPY minus DBC from the December 17 adjusted open through the 21st trading session's adjusted close with 10 bp on each entry and exit. Keep this observation separate from broker fills. One outcome cannot validate the rule.
+
+#### Does the dollar filter help specifically on DBC picks?
+
+Run `python -m finance_ai.dollar_attribution` after the dollar filter replay. For each original pick, take its earliest eligible signal with entry in 2017 or later, skip the next 20 signal dates, then repeat before grouping by UUP direction. Use the next open through the 21st close with 10 bp per side for both funds. Only completed windows count.
+
+| Original pick | SPY wins when UUP rose | Median SPY advantage (pp) | SPY wins otherwise | Median SPY advantage otherwise (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| DBC | 11/16 | 3.16 | 3/14 | -2.11 |
+| GLD | 7/14 | 1.09 | 8/18 | -0.50 |
+| EFA | 0/2 | -0.82 | 2/5 | -0.48 |
+| EEM | 5/6 | 3.32 | 8/14 | 0.39 |
+
+Separately, group every eligible DBC entry by its offset on a 21-session schedule. Among rising-UUP entries, SPY averaged more than DBC on 17 of 21 schedules. The median of those schedule means was +1.16 percentage points. Excluding 2026 entries reduced that to 9 of 21 and -0.33 points. SPY still did relatively better against DBC in rising than in other dollar periods on 16 of 21 schedules excluding 2026. Relative improvement alone does not justify switching. The schedules overlap, the samples are small and the comparison was motivated by the current pick. Retain the forward observation without changing paper orders.
