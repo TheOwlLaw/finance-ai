@@ -1042,3 +1042,15 @@ Run `python -m finance_ai.leadership_ramp`. Divide initial capital equally acros
 | 2024 through Dec 16, 2026 | 44.87% | 46.78% | -1.98 pp | +2.21 pp | 13.46% / 18.75% |
 
 The 21 overlapping launch dates produced recent net returns of 42.75% to 47.89%. The narrower range comes with highly similar portfolios. The strategy lost to matched SPY after costs on every launch date across all periods. Removing costs reversed every recent comparison but none of the full-period comparisons. For the earliest launch in each period both final returns matched the arithmetic means of the separate 21 schedules in the preceding study.
+
+### Keep established leaders until they lag SPY
+
+Run `python -m finance_ai.leader_retention`. Each of the 21 schedules keeps its existing non-SPY holding at its scheduled rebalance if its trailing 126-session return equals or exceeds SPY, even when both declined. Otherwise the three-horizon entry rule applies. Same next-open execution and 10 basis points per side as above.
+
+| Launch period | Median net | Matched SPY | Median worst drawdown | SPY drawdown | Median trade legs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 311.62% | 251.91% | 28.57% | 33.79% | 920 |
+| 2017 through 2023 | 187.53% | 132.65% | 28.57% | 33.79% | 570 |
+| 2024 through Dec 16, 2026 | 38.62% | 46.78% | 27.27% | 18.75% | 394 |
+
+Carrying the portfolios launched in 2017 through the year boundary also produced a recent shortfall. From the last close of 2023 through Dec 16, 2026, median returns were 43.02% versus 51.11% for SPY. Median worst drawdown reached 27.46% versus 18.75%. All 21 recent comparisons lost under both treatments. These overlapping launches share much of their price history. This exploratory result does not support adopting the rule for the current trial.

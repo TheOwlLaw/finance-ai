@@ -8,7 +8,7 @@ from .strategy_experiment import digest
 from .unanimous_leader import select
 
 
-def ramp(days, bars, picks, count, bps):
+def ramp(days, bars, picks, count, bps, *, marks=None):
     if not 1 <= count <= len(days):
         raise ValueError('Need one trading day per sleeve')
     slots = [(None, 1/count)] * count
@@ -28,6 +28,8 @@ def ramp(days, bars, picks, count, bps):
         if i == len(days)-1:
             value *= 1-fee
             trades += count
+        if marks is not None:
+            marks[day] = value
         peak = max(peak, value)
         drawdown = min(drawdown, value/peak-1)
     return dict(net=100*(value-1), drawdown=100*drawdown, trades=trades)
