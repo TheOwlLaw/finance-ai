@@ -36,14 +36,14 @@ def signal(prices,days,i):
     return ('RSP' if ratio>0 else 'QQQ'),ratio
 
 
-def replay(prices,days,start,end,offset,bps):
+def replay(prices,days,start,end,offset,bps, *, selector=signal):
     entries = [i for i in range(64,len(days)) if start<=days[i]<end][offset::21]
     last = max(d for d in days if d<end)
     rate = bps/10000
     wealth,peak,drawdown = 1.,1.,0.
     held = None
     switches = 0
-    targets = {days[i]:signal(prices,days,i-1)[0] for i in entries}
+    targets = {days[i]:selector(prices,days,i-1)[0] for i in entries}
     for day in days[entries[0]:]:
         if day>last:
             break

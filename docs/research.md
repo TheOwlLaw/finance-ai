@@ -1203,3 +1203,15 @@ All sessions had usable quotes. Adding an illustrative two basis points of round
 After running `python -m finance_ai.fading_leader`, pass its report path to `python -m finance_ai.fading_paths`. The diagnostic verifies the price panel and endpoints, then estimates the lowest net return from the next open through the 21st close using daily closes and 10 bp per side. It misses intraday lows and does not simulate the actual paper entry window.
 
 In the archived study ending December 15, 2026, 17 nonoverlapping fading winners had a median low of −1.70% versus −2.32% for SPY. Nine finished profitable after a negative mark. Only three windows matched the December 17 setup where DBC alone had positive 126-session momentum while falling over 21 and 63 sessions. Their median low was −1.35% and worst low was −8.99%. These small samples cannot establish a loss bound or support changing the trial.
+
+## Direct RSP and QQQ rotation
+
+Run `python -m finance_ai.direct_leadership`. Choose RSP if its adjusted close ratio to QQQ rose over 63 sessions, otherwise QQQ. Trade at the following open every 21 sessions. The equal split either drifts or rebalances each 21 sessions with costs on traded value. Figures are median cumulative percentages over 21 overlapping start dates at 10 bp per side. Each period restarts independently.
+
+| Period | Rotation | Equal split drifting | Equal split rebalanced | SPY | QQQ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017–2022 | 129.84 | 102.39 | 102.97 | 86.24 | 126.42 |
+| 2023–Dec 17, 2026 | 56.39 | 98.28 | 94.47 | 90.04 | 144.63 |
+| Full period | 278.11 | 332.66 | 315.99 | 267.19 | 479.68 |
+
+Reject for paper execution. The recent period lost to both splits and SPY in every schedule. At 30 bp per side full-period rotation returned 238.23% versus 265.72% for SPY. The RSP/QQQ ratio gain narrowed from 10.21% to 8.54% on December 17, leaving the experimental pick unchanged. The 2,756-session historical SIP input digest is `c39e67f99de483bcb6846b5cbe719f3ab04b1089660126648c38395773227b50`.
