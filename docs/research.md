@@ -948,3 +948,9 @@ Run `python -m finance_ai.dollar_vote` to hold the two price and volume votes fi
 | 2024 through Dec 16, 2026 | 17 / 1 / 3 (+8.31) | 8 / 3 / 10 (0.00) |
 
 Switching on every split beat buy-and-hold SPY on 14 recent schedules but zero full-period schedules. The dollar vote has no demonstrated advantage over this simpler fallback. This comparison only evaluates UUP as a tie breaker. It leaves the separately registered dollar experiment intact.
+
+### Multi-company coverage of Trump trading
+
+Run `python -m finance_ai.official_review` manually to save a timestamped 30-day Google News RSS snapshot in `research_runs/official-review/`. The December 17 scan retained 22 of 47 stories. Two headlines named Trump as buyer, one described his investment team and 19 discussed trading more generally. The latest retained publication was December 14. None qualified as fresh within six hours.
+
+Review the linked sources before drawing conclusions. Company mentions come from a small fixed vocabulary and may refer to sales, comparisons or unrelated context. Multiple stories can cover one disclosure. Publication dates and observation times do not establish transaction dates. This separate tool cannot submit orders or backfill the prospective study.
