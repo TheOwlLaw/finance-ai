@@ -779,3 +779,17 @@ At the first check, 5 of 5 stories following gaps of at most 15 minutes were tim
 
 
 **News search activity** on the public official monitor shows the latest completed attempt and latest success for each labeled search. The record count includes repeats and unrelated stories. A successful empty search is different from a failure. Older polls lack labels. Restoration uses completion times, including unsuccessful attempts. A missing search uses the oldest of the twelve saved attempts to estimate when its timer began.
+
+### Rising dollar and monthly momentum
+
+Run `python -m finance_ai.dollar_filter` for adjusted Alpaca SIP prices and the paper calendar. When 126-session momentum selects DBC, GLD, EEM or EFA and UUP closes above its close 21 sessions ago, substitute SPY. Otherwise retain the original selection. A separate control always substitutes SPY for those four funds. Monthly decisions use prior closes, next-open execution and 10 bp per fill including liquidation.
+
+| Period ending no later than Dec 16, 2026 | Median cumulative filtered return | Median SPY | Wins vs SPY | Wins vs original | Wins vs unconditional substitution |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 onward | 276.23% | 255.45% | 12/21 | 19/21 | 20/21 |
+| 2017 through 2023 | 94.24% | 134.99% | 3/21 | 16/21 | 13/21 |
+| 2024 onward | 82.24% | 50.24% | 20/21 | 19/21 | 21/21 |
+
+These staggered schedules overlap heavily. All periods have been inspected across many experiments. The early weakness against SPY argues against changing the armed trial. The unconditional control changes equity exposure and turnover, so the comparison cannot isolate currency timing.
+
+Forward observation recorded before the December 17 open. UUP gained 3.18% over 21 sessions through December 16. The filter selects SPY while the original selects DBC. Compare SPY minus DBC from the December 17 adjusted open through the 21st trading session's adjusted close with 10 bp on each entry and exit. Keep this observation separate from broker fills. One outcome cannot validate the rule.
