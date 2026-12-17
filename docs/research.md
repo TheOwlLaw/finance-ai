@@ -1242,3 +1242,11 @@ December 17 gained 3.30% close to close. Only eight broad episodes rose at least
 Run `python -m finance_ai.headline_review YYYY-MM-DD` for the next session after the prior close plus 16 minutes. This manual snapshot uses assigned headlines in the local ledger, broker asset names and delayed SIP quotes. Each previous session requires passing stock and SPY quotes at all three study boundaries. A name match is a textual check only. The review neither removes assignments nor submits orders.
 
 The December 18 snapshot taken December 17 flagged PEP because the headline named Polenergia and lacked PepsiCo. PEP passed two of five prior sessions, V four, and PFE and DIS five each. These four were comparison observations. SVM matched the SEC subject name but failed the 15 bp opening spread limit in all five prior sessions. Actual event-day liquidity is measured separately.
+
+## Explicit open-market rows in initial Schedule 13D filings
+
+Run `python -m finance_ai.ownership_audit` against the local event database. The audit prints SEC publication to initial feed retrieval delay in seconds. XML inspection occurred later. Only explicitly dated open-market purchase and sale rows in the supported format are counted. Unrecognized formats require manual review. This audit is independent of the original one-symbol-per-issuer study.
+
+The [Array Digital filing](https://www.sec.gov/Archives/edgar/data/821130/000110465926138316/0001104659-26-138316-index.htm) reached the feed about 83 seconds after publication. Its 14 parsed rows included 355,400 shares purchased December 11–17 at a weighted $34.6093, with the latest purchase December 15. AD closed December 17 at $37.41. The CIK also maps to three notes, so this equity was selected manually after the close.
+
+Run `python -m finance_ai.ownership_forward` on the registering host to measure AD versus SPY December 18 open through December 24 close with 10 bp per side on both legs. The registration digest is `0c148cad4747c283220e09e60ca93d0644e794539bb9528e11e894e6a72246ec`. This single exploratory case produces no orders.
