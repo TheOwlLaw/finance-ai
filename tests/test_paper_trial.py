@@ -350,6 +350,53 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.trial.report()['first_fill_skew_seconds'],86400)
         self.assertEqual(self.broker.submit_calls,2)
 
+    def canceled_partial_exit(self,days=1):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        self.broker.now += timedelta(days=days)
+        self.trial.request_stop()
+        self.broker.partial = True
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        sale, = [r for r in self.broker.rows.values() if r['side']=='sell']
+        self.assertEqual(self.cycle()['status'],'waiting_order_fills')
+        self.broker.cancel_order(sale['id'])
+        self.broker.partial = False
+        return sale
+
+    def test_stop_sells_only_remaining_shares_after_partial_cancel(self):
+        sale = self.canceled_partial_exit()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        sales = [r for r in self.broker.rows.values() if r['side']=='sell' and r['symbol']==sale['symbol']]
+        self.assertEqual(len(sales),2)
+        self.assertNotEqual(sales[0]['client_order_id'],sales[1]['client_order_id'])
+        self.assertAlmostEqual(float(sales[0]['filled_qty']),float(sales[1]['filled_qty']),places=8)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_remainder_rechecks_cancellation_on_every_retry(self):
+        sale = self.canceled_partial_exit()
+        with patch.object(self.broker,'open_orders',return_value=[sale]):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        sale['status']='partially_filled'
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,3)
+        sale['status']='canceled'
+        self.assertEqual(self.cycle()['status'],'order_recovered_or_submitted')
+        self.assertEqual(self.broker.submit_calls,4)
+
+    def test_same_day_stop_respects_cap_and_resumes_next_session(self):
+        self.canceled_partial_exit(days=0)
+        result = self.cycle()
+        self.assertEqual((result['status'],result['leg']),('liquidating','control'))
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.broker.now += timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.positions(),[])
+
     def expire_rebalance_sale(self):
         self.arm()
         self.cycle()

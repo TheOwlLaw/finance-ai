@@ -294,8 +294,46 @@ class ProspectivePaperTrial:
                     json.dumps({'books':books,'quotes':{s:{'mid':v,'observed_at':isoformat(t)} for s,(v,t) in quotes.items()}},sort_keys=True)))
         return marks
 
-    def _plan_order(self,leg,symbol,side,session,current,notional=None,quantity=None):
-        key='pt-'+hashlib.sha256(f'{self.plan_hash}:{leg}:{symbol}:{side}:{session}'.encode()).hexdigest()[:40]
+    def _stop_exit(self,leg,symbol,session,current,quantity):
+        with self.database.connect() as c:
+            prior = c.execute('''SELECT * FROM paper_trial_orders WHERE trial_id=? AND leg=?
+                AND symbol=? AND side='sell' AND execution_session=? ORDER BY rowid DESC LIMIT 1''',
+                (self.trial_id,leg,symbol,session)).fetchone()
+        predecessor = None
+        if prior and prior['status']!='local_expired':
+            if prior['status'] not in ('canceled','expired') or not prior['broker_order_id']:
+                raise TrialGateError('prior exit requires reconciliation')
+            predecessor = prior['client_order_id']
+        return self._plan_order(leg,symbol,'sell',session,current,quantity=quantity,remainder_of=predecessor)
+
+    def _verify_exit_remainder(self,row):
+        # Recheck even when resuming an unsent remainder after a failed gate.
+        symbol = row['symbol']
+        with self.database.connect() as c:
+            prior = c.execute('''SELECT * FROM paper_trial_orders WHERE trial_id=? AND leg=?
+                AND symbol=? AND side='sell' AND execution_session=? AND client_order_id!=?
+                ORDER BY rowid DESC LIMIT 1''',(self.trial_id,row['leg'],symbol,
+                row['execution_session'],row['client_order_id'])).fetchone()
+        if prior:
+            predecessor = prior['client_order_id']
+            if (prior['status'] not in ('canceled','expired') or not prior['broker_order_id']
+                    or float(row['quantity'])>float(prior['quantity'])-prior['filled_qty']+1e-8):
+                raise TrialGateError('unverified remaining exit quantity')
+            remote = self.broker.order_by_client_id(predecessor)
+            if (not remote or remote.get('id')!=prior['broker_order_id']
+                    or remote.get('client_order_id')!=predecessor or remote.get('symbol')!=symbol
+                    or remote.get('side')!='sell' or remote.get('status')!=prior['status']
+                    or float(remote.get('filled_qty','nan'))!=prior['filled_qty']
+                    or any(o.get('symbol')==symbol for o in self.broker.open_orders())):
+                raise TrialGateError('previous exit cancellation or quantity unconfirmed')
+
+    def _plan_order(self,leg,symbol,side,session,current,notional=None,quantity=None,*,remainder_of=None):
+        identity = f'{self.plan_hash}:{leg}:{symbol}:{side}:{session}'
+        if remainder_of:
+            if side!='sell' or self.state()['status']!='stopping':
+                raise TrialGateError('remainder only allowed for stop exits')
+            identity += ':remaining:'+remainder_of
+        key='pt-'+hashlib.sha256(identity.encode()).hexdigest()[:40]
         with self.database.connect() as c:
             c.execute('BEGIN IMMEDIATE')
             existing=c.execute('SELECT * FROM paper_trial_orders WHERE client_order_id=?',(key,)).fetchone()
@@ -303,7 +341,7 @@ class ProspectivePaperTrial:
                 return dict(existing)
             count=c.execute('SELECT COUNT(*) FROM paper_trial_orders WHERE trial_id=? AND execution_session=?',(self.trial_id,session)).fetchone()[0]
             if count>=self.plan['max_order_submissions_per_session']:
-                raise ValueError('trial session order cap reached')
+                raise TrialGateError('trial session order cap reached')
             c.execute('''INSERT INTO paper_trial_orders(client_order_id,trial_id,leg,execution_session,symbol,side,
                 notional,quantity,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,'planned',?,?)''',
                 (key,self.trial_id,leg,session,symbol,side,notional,quantity,isoformat(current),isoformat(current)))
@@ -409,6 +447,8 @@ class ProspectivePaperTrial:
             current_value=sum(abs(float(p.get('market_value',0))) for p in positions if p['symbol']==row['symbol'])
             if current_value+row['notional']>self.executor.limits.max_position_notional:
                 raise TrialGateError('global paper position limit reached')
+        if row['side']=='sell' and trial_state['status']=='stopping':
+            self._verify_exit_remainder(row)
         asset=self.broker.asset(row['symbol'])
         if not asset.get('tradable') or not asset.get('fractionable'):
             raise TrialGateError('trial requires a tradable fractional asset')
@@ -600,10 +640,17 @@ class ProspectivePaperTrial:
             self.request_stop(reason)
             state['status'],state['stop_reason']='stopping',reason
         if state['status']=='stopping':
-            for leg,book in books.items():
-                for symbol,qty in book['positions'].items():
+            today = [r for r in self.orders() if r['execution_session']==session]
+            attempted = {r['leg'] for r in today if r['side']=='sell'}
+            remaining = self.plan['max_order_submissions_per_session']-len(today)
+            # If the cap binds, give each leg an exit attempt before a repeat.
+            legs = list(books)
+            if remaining < sum(bool(b['positions']) for b in books.values()):
+                legs.sort(key=lambda leg:leg in attempted)
+            for leg in legs:
+                for symbol,qty in books[leg]['positions'].items():
                     quantity=str(Decimal(str(qty)).quantize(Decimal('.000000001'),rounding=ROUND_DOWN))
-                    row=self._plan_order(leg,symbol,'sell',session,current,quantity=quantity)
+                    row=self._stop_exit(leg,symbol,session,current,quantity)
                     self._dispatch(row,current)
                     return {'status':'liquidating','leg':leg,'symbol':symbol}
             status='completed' if state['stop_reason']=='evaluation_horizon_reached' else 'stopped'
