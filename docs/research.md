@@ -1250,3 +1250,9 @@ Run `python -m finance_ai.ownership_audit` against the local event database. The
 The [Array Digital filing](https://www.sec.gov/Archives/edgar/data/821130/000110465926138316/0001104659-26-138316-index.htm) reached the feed about 83 seconds after publication. Its 14 parsed rows included 355,400 shares purchased December 11–17 at a weighted $34.6093, with the latest purchase December 15. AD closed December 17 at $37.41. The CIK also maps to three notes, so this equity was selected manually after the close.
 
 Run `python -m finance_ai.ownership_forward` on the registering host to measure AD versus SPY December 18 open through December 24 close with 10 bp per side on both legs. The registration digest is `0c148cad4747c283220e09e60ca93d0644e794539bb9528e11e894e6a72246ec`. This single exploratory case produces no orders.
+
+### Array opening liquidity
+
+Run `python -m finance_ai.ownership_quotes --watch` locally with the original registration. Alongside the registered daily comparison, independently sample delayed SIP quotes immediately before 09:35 Eastern on December 18 and five seconds before the scheduled December 24 close. Use ask to bid for both funds. Require positive sizes, quote age at most 15 seconds and pair skew at most five seconds. Report spreads above 15 bp as failures while retaining the diagnostic price return. Fees, market impact, distributions and corporate actions are excluded from the quote replay. The entry time differs from the opening auction, so the difference between replays cannot be attributed solely to execution costs.
+
+Prior AD spreads in bp at 09:35 Eastern on December 11, 14, 15, 16 and 17 were 310.85, 293.10, 306.00, 228.74 and 177.86. These are full spreads measured relative to midpoint. Each exceeds the limit. This test does not submit paper orders.

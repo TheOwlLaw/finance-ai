@@ -428,6 +428,34 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         else:
             st.caption('No verified monthly import price reading in the local archive.')
 
+    with st.expander('Array Digital | AD versus SPY'):
+        from .ownership_quotes import latest as ownership_latest
+        st.caption('December 18–24, 2026. Research only. The original forecast uses adjusted daily prices with 10 bp per side. The separate quote check uses the first 09:35 ET ask and final bid five seconds before close, excluding fees and distributions.')
+        try:
+            array = ownership_latest(Path(project_root))
+        except (OSError, KeyError, TypeError, ValueError):
+            st.warning('Could not verify the Array comparison.')
+        else:
+            if array:
+                bars, quotes = array['bars'], array['quotes']
+                st.progress(bars['completed']/bars['total'], text=f"{bars['completed']} of {bars['total']} sessions measured")
+                st.caption('Checked '+array['checked'])
+                if bars['completed']:
+                    st.metric('AD minus SPY through '+bars['through'], f"{100*bars['excess']:+.2f} percentage points")
+                for key in ('entry','exit'):
+                    if key in quotes:
+                        point = quotes[key]
+                        if 'error' in point:
+                            st.warning(key.title()+' unavailable: '+point['error'])
+                        else:
+                            st.write(key.title()+' spreads · '+', '.join(f'{s} {v:.2f} bp' for s,v in point['spreads'].items()))
+                            if not point['passed']:
+                                st.warning('Spread above 15 bp. The quote comparison fails the liquidity check.')
+                if 'excess' in quotes.get('comparison',{}):
+                    st.metric('Quote replay · AD minus SPY', f"{100*quotes['comparison']['excess']:+.2f} percentage points")
+            else:
+                st.caption('Waiting for the first review.')
+
     with st.expander('Schedule 13D | Source of funds'):
         from .ownership_review import table as ownership_table
         st.caption('Item 3 text from initial filings. Review time may follow the original headline. No purchase is inferred from ownership alone. The original filing study remains unchanged.')
