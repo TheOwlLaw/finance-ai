@@ -176,9 +176,37 @@ def measure(row, market, now):
     return stock['c']*.999/(stock['o']*1.001)-spy['c']/spy['o'],json.dumps(dict(bars=bars,checked=now.isoformat()))
 
 
+def active_policies(plan):
+    return (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP)
+
+
+def scorecard(root, database):
+    """Read archived outcomes even if the latest worker cycle is unavailable."""
+    path = archive_path(database)
+    if not path.is_file():
+        return []
+    plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
+    with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_calls'").fetchone():
+            return []
+        rows = db.execute("""WITH daily AS (
+            SELECT policy, cohort, session, count(*) AS calls, count(excess) AS scored,
+                sum(excess IS NULL AND attempts>0) AS retries,
+                sum(excess IS NOT NULL AND excess>0) AS wins, sum(excess) AS total,
+                avg(excess) AS day_mean
+            FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session!='duplicate'
+            GROUP BY policy, cohort, session)
+            SELECT cohort, sum(calls) AS calls, sum(scored) AS scored, sum(retries) AS retries,
+                sum(wins) AS wins, count(day_mean) AS scored_days, avg(day_mean) AS daily_excess,
+                sum(total)/nullif(sum(scored),0) AS mean_excess
+            FROM daily GROUP BY policy, cohort ORDER BY cohort""",active_policies(plan))
+        return [dict(r) for r in rows]
+
+
 def refresh(root, database, broker, news, market):
     plan = json.loads((root/'config/issuer_headline_v2.json').read_text(encoding='utf8'))
-    policies = (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP)
+    policies = active_policies(plan)
     # Commit each local source before attempting the remote news request.
     local = {}
     errors = {}

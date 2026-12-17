@@ -87,6 +87,30 @@ class TrialUiTests(unittest.TestCase):
         self.assertTrue(any('Delay 27.0 hours' in text.value for text in app.caption))
         self.calls.assert_not_called()
 
+
+    def test_ownership_scorecard_weights_dates_and_excludes_duplicates(self):
+        import sqlite3
+        from finance_ai.headline_study import initialize, OWNERSHIP
+        from finance_ai.tagged_news import archive_path, initialize_stories
+        db = sqlite3.connect(archive_path(self.db.path))
+        initialize_stories(db)
+        initialize(db)
+        for i,(session,excess,attempts) in enumerate([
+                ('2026-12-14',.02,0), ('2026-12-14',.04,1), ('2026-12-15',-.03,0),
+                ('2026-12-16',None,2), ('2026-12-17',None,0), ('duplicate',.99,0)]):
+            db.execute("""INSERT INTO headline_calls(policy,article,cohort,session,excess,attempts)
+                VALUES (?,?,'SEC 13D',?,?,?)""",(OWNERSHIP,str(i),session,excess,attempts))
+        db.commit()
+        db.close()
+        app = self.app()
+        frame = next(t.value for t in app.dataframe if 'Scored days' in t.value.columns)
+        row = frame.iloc[0]
+        self.assertEqual(row['Study'],'SEC ownership')
+        self.assertEqual(list(row[['Recorded','Scored','Pending','Retry','Scored days','Beat SPY']]),[5,3,1,1,2,2])
+        self.assertEqual(row['Daily mean'],'+0.00 pp')
+        self.assertEqual(row['Mean excess'],'+1.00 pp')
+        self.calls.assert_not_called()
+
     def test_watchlist_headline_reads_local_archive(self):
         from finance_ai.tagged_news import collect
         from unittest.mock import Mock
