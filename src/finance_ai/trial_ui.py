@@ -271,6 +271,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')
 
+    with st.expander('Afternoon sector breadth'):
+        from .afternoon_report import scorecard as afternoon_scores
+        st.caption('RSP when at least 6 of 11 sectors beat SPY from 09:35 to noon ET, otherwise QQQ. Historical asks at 13:00 and bids at 15:50 ET. Results available after 16:06 ET. Research only, before fees and additional slippage.')
+        try:
+            forecasts, comparisons = afternoon_scores(root, utc_now())
+        except (OSError, ValueError, TypeError, KeyError):
+            st.warning('Afternoon archive could not be verified.')
+        else:
+            if forecasts:
+                st.dataframe(forecasts[:20], hide_index=True, column_config={
+                    s:st.column_config.NumberColumn(s,format='%.3f%%') for s in ('Model','SPY','QQQ','RSP')})
+                if comparisons:
+                    st.caption('All measured sessions. Choosing the comparison fund counts as a tie.')
+                    st.dataframe(comparisons, hide_index=True)
+                else:
+                    st.caption('No measured sessions yet.')
+            else:
+                st.caption('No afternoon forecasts recorded yet.')
+
     with st.expander('Premarket picks through noon'):
         from .noon_checks import table as noon_table
         st.caption('Manual replay using historical SIP asks at 09:36 ET and bids at noon. Hypothetical returns exclude fees and additional slippage. Separate from paper fills and the 21-session study.')
