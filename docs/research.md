@@ -569,3 +569,13 @@ The prospective headline study compares original Schedule 13D and Schedule 13G s
 To enable on a new installation, save the [SEC ticker file](https://www.sec.gov/files/company_tickers.json) as `data/ownership_tickers.json` beside the event database. The first cycle establishes a cursor. Missing files disable this cohort. The snapshot is static, so new listings or ticker changes may be missed or misidentified.
 
 Only first-version primary SEC subject entries with matching archive CIK and accession paths qualify. Require a unique issuer-to-ticker mapping in both directions, publication before or at retrieval and at most six hours to local recording. Exclude amendments and repeated URLs. The first qualifying filing per symbol across both cohorts gets the first session opening at least 15 minutes after recording. Measure the subject stock from open to close with 10 basis points per side against gross SPY. A missing price stays unscored. When headline research is enabled, the worker commits the SEC and public-statement observations separately before requesting market news. A news outage still allows calendar assignment and pricing if those services are available. The worker reports local source failures separately under `local_errors`.
+
+## Partial rebounds and historical neighbors
+
+The December 16, 2026 archive showed six of nine sectors up but none above their 50-session average. The diagnostic uses both counts, 5- and 21-session SPY returns and the 21-session HYG/LQD ratio change. At each 21-session decision, scale distances by the standard deviations of completed observations only. After 36 completed windows, pick the highest median next-open to 21st-close return among SPY, DBC and IEF across the 12 nearest past observations. These assets were selected after seeing the current disagreement. This is exploratory and uses one starting date.
+
+The archived December 16 case favored SPY. Neighbor medians were +3.79% for SPY, +0.86% for DBC and +0.36% for IEF. These sample summaries do not estimate the probability of a rebound.
+
+**Rejected.** From March 19, 2019 through October 22, 2026, 91 round trips compounded to +158.84% at 10 basis points per side versus +181.21% for gross SPY over identical intervals. A follow-up carrying positions overnight and switching at the next open only on 38 target changes returned +146.42% versus +200.65% for uninterrupted gross SPY. At 30 basis points per side the two strategies returned +79.87% and +110.83%. No change to paper orders.
+
+Run `python -m finance_ai.sector_neighbors research_runs/cross-market-shadow-v1/2026-12-16.json` with the private archive and breadth panel. The local report is `neighbors-f0f71b696ad28c5d.json`.
