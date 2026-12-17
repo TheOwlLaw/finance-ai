@@ -1127,3 +1127,15 @@ The December 17, 2026 call selected QQQ at 12:19:47 ET. Two of eleven sectors ou
 Run `python -m finance_ai.afternoon_breadth --watch` from the checkout root. Every five minutes the local process checks for an eligible session and unscored registrations. It can recover delayed evaluations after sleep. Forecasts require the PC awake between 12:17 and 12:45 ET on a full session. No historical registrations are created.
 
 Compare adjusted SIP minute opens at 09:35 and 12:00 ET. If six or more of XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV and XLY strictly beat SPY, select RSP. Otherwise select QQQ. Keep both fixed alternatives and SPY for comparison. Score from 13:00 asks to 15:50 bids after 16:06 ET. Quotes require age at most 15 seconds, spread at most 15 basis points and timestamp skew at most five seconds. A failed quote check leaves the session unscored. This hypothetical study excludes fees and further slippage. It cannot place orders. The rule was designed after seeing the first morning's market performance.
+
+### Historical check of afternoon breadth
+
+Run `python -m finance_ai.afternoon_history` followed by `python -m finance_ai.afternoon_timing`. These use separate files from the forward archive. All 20 full sessions from November 17 through December 16, 2026 passed the minute and SIP quote checks. The model picked QQQ seven times and RSP thirteen times.
+
+| Fixed alternative | Wins | Ties | Losses | Mean gap per afternoon (bp) |
+| --- | ---: | ---: | ---: | ---: |
+| SPY | 9 | 0 | 11 | -4.738 |
+| RSP | 4 | 13 | 3 | +0.325 |
+| QQQ | 7 | 7 | 6 | -6.437 |
+
+Of 77,520 ways to assign seven QQQ days and thirteen RSP days, 51,988 matched or exceeded the model's arithmetic mean. Its timing cost 2.042 basis points per afternoon relative to the mean of those assignments. This descriptive comparison ignores serial dependence. It uses displayed spreads, excludes additional fees and slippage, and does not measure an overnight strategy. No historical result is included in the forward scorecard.
