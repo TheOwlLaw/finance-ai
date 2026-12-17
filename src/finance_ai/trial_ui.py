@@ -271,6 +271,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')
 
+    with st.expander('Premarket picks through noon'):
+        from .noon_checks import table as noon_table
+        st.caption('Manual replay using historical SIP asks at 09:36 ET and bids at noon. Hypothetical returns exclude fees and additional slippage. Separate from paper fills and the 21-session study.')
+        try:
+            noon_rows = noon_table(root)
+        except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError):
+            st.warning('Could not verify archived noon results.')
+        else:
+            if noon_rows:
+                st.dataframe(noon_rows, hide_index=True, column_config={
+                    'original':'Momentum', 'target':'Cross-market', 'benchmark':'Benchmark'})
+            else:
+                st.caption('No completed noon replays.')
+
     shadow = cycle.get('cross_market') or {}
     if shadow.get('status') == 'recorded':
         with st.container(border=True):

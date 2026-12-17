@@ -1108,3 +1108,14 @@ Run `python -m finance_ai.growth_cross` after the ETF substitution study. One fu
 | VUG / VUG | -31.49 | -17.90 | -75.87 |
 
 Cells are mean cumulative net percentage points versus matched SPY across 21 overlapping starts. Switching the signal changed 21.58% of full-period allocation decisions, counting both growth funds as one category. Averaging the two substitution orders attributes -118.76 points to the signal and -16.76 to the holding. This accounting splits their interaction equally. Every recent pairing lagged SPY on average, so the result does not justify changing the trial.
+
+### Archived noon checks
+
+Run `python -m finance_ai.noon_checks` after 12:16 ET to reproduce stored cross-market forecasts from their saved daily bars and archive the opening comparison. The dashboard shows the latest 20 completed replays. The local archive can detect accidental changes through checksums but cannot independently certify observation times.
+
+| Session | Momentum | Cross-market | Benchmark |
+| --- | ---: | ---: | ---: |
+| Dec 16, 2026 | DBC -0.315% | IEF -0.087% | SPY +0.090% |
+| Dec 17, 2026 | DBC +0.311% | IEF -0.142% | SPY +1.314% |
+
+These partial-session SIP ask-to-bid returns omit fees and additional slippage. The stocks and funds were never purchased by this replay. No changes to longer-horizon scores or paper orders follow from these observations.
