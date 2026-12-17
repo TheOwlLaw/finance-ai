@@ -656,3 +656,11 @@ Run `python -m finance_ai.leadership_rotation`. Every 21 sessions, choose RSP wh
 | Full period | 216.23% | 255.45% | 180.75% | 454.97% | 317.88% | 5/21 |
 
 **Rejected.** At 30 bp the full-period rotation beat SPY in zero schedules. On December 16, RSP had declined 1.67% over 63 sessions despite a 7.45% rise in the RSP/SPY ratio. Relative leadership can arise while both funds lose money. QQQ is an imperfect proxy for large-company leadership because its exposures also differ by industry. Data digest for 2,755 aligned adjusted SIP sessions including warmup is `7a0725505471cdc589dbdbeb12cc3af4b0052bbd67cab15f510cd06223e811e7`.
+
+## Fixed allocations with matched QQQ exposure
+
+Run `python -m finance_ai.leadership_mix`. Starting January 3, 2017 and ending December 16, 2026, one uninterrupted 50/50 SPY and QQQ allocation returned 364.98% with a 30.68% maximum closing drawdown. RSP and QQQ returned 327.58% with a 32.50% drawdown. SPY returned 257.81% with a 33.79% drawdown. QQQ alone returned 472.15% with a 35.00% drawdown. Each fund pays 10 bp on purchase and sale. Initial weights drift. These single-start results differ from the staggered medians above.
+
+The RSP mix beat the SPY mix in just 17 of 39 full, separate 63-session windows. QQQ exposure accounts for the advantage over SPY in the full-period comparison. The historical choice of funds is retrospective.
+
+The [forward plan](../config/leadership_mix_forward_v1.json) fixes the primary comparison at 50/50 SPY and QQQ versus SPY. It also reports RSP and QQQ together and the individual funds. The local registration digest is `aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2`. The scheduled measurement runs from the December 17, 2026 open through the March 19, 2027 close, independent of whether the paper worker gets a fill. Run `python -m finance_ai.leadership_forward` on the registered installation to evaluate through the last eligible close. This on-demand comparison uses adjusted SIP bars and sends no orders. It cannot establish persistent outperformance.
