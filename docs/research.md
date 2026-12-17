@@ -920,3 +920,19 @@ Run `python -m finance_ai.volume_confirmation` after building the dollar filter 
 | 2024 through Dec 16, 2026 | 53.95% | 66.45% | 50.24% | 8/21 | 13/21 |
 
 These are median cumulative historical returns across overlapping schedules. On December 16, DBC had five more down days than up days. Down-day volume exceeded up-day volume by 20.98% of total volume. This measure cannot identify who was selling. Both rules would select SPY. Neither beat SPY consistently across the full sample. Retain the original trial.
+
+## Do three warnings add independent evidence?
+
+Run `python -m finance_ai.signal_overlap` with the dollar study cache. When momentum selects DBC, GLD, EFA or EEM, switch to SPY if at least two conditions hold over 21 sessions. UUP rose, declines outnumbered advances, or volume on declining days exceeded volume on advancing days. Unchanged closes count toward neither side.
+
+Of 1,337 eligible signals, 304 had at least one of the two price and volume warnings and 152 had both. Treating them as independent votes risks double counting. For DBC, SPY won only 4 of 8 nonoverlapping unanimous cases and 9 of 13 majority cases. Each rule takes its first qualifying signal and skips the next 20 sessions. These event comparisons use next open to session 21 close.
+
+The portfolio replay includes unchanged positions, next-open rotations every 21 sessions and 10 basis points per side including liquidation. Figures are median cumulative net returns across 21 staggered starts.
+
+| Period | Majority | Original momentum | SPY | Majority wins vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 174.42% | 148.77% | 255.45% | 0/21 |
+| 2017 through 2023 | 78.46% | 61.67% | 134.99% | 0/21 |
+| 2024 through Dec 16, 2026 | 64.29% | 55.71% | 50.24% | 13/21 |
+
+The recent median worst drawdown was 23.97% versus 18.75% for SPY. The schedules share most trading days and the rule was selected after inspecting the events. These are exploratory results. Keep the paper trial unchanged.
