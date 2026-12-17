@@ -122,6 +122,8 @@ class GdeltNewsAdapter:
         # Keep the bounded RSS result set focused on the forward study's intake window.
         if self.query == StatementNewsAdapter.targeted:
             query += " when:6h"
+        if self.query == StatementNewsAdapter.purchases:
+            query += " when:1d"
         url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({
             "q": query, "hl": "en-US", "gl": "US", "ceid": "US:en",
         })
@@ -143,14 +145,23 @@ class StatementNewsAdapter(GdeltNewsAdapter):
                 '(praises OR backs OR endorses OR supports OR "urges investors" OR "had to back") '
                 'sourcelang:english')
 
+    purchases = ('("Rep." OR "Sen." OR "Senator" OR "Trump") '
+                 '("Buying Up To" OR "Stock Purchase Revealed" OR "Buys Shares") sourcelang:english')
+
     def __init__(self, name, query, user_agent, cooldowns=None):
         super().__init__(name,query,user_agent,cooldowns)
         self.next_targeted = None
+        self.next_purchase = None
 
     def fetch(self):
         now = monotonic()
         if self.next_targeted is None:
             self.next_targeted = now + 300
+        if self.next_purchase is None:
+            self.next_purchase = now + 600
+        if now >= self.next_purchase and now < self.next_targeted:
+            self.next_purchase = now + 600
+            return GdeltNewsAdapter(self.name,self.purchases,self.user_agent,self.cooldowns).fetch()
         if now < self.next_targeted:
             return super().fetch()
         self.next_targeted = now + 300

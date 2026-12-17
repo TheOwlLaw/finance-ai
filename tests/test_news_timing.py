@@ -116,3 +116,16 @@ class NewsTimingTests(TestCase):
             a.fetch()
             tick.return_value = 115
             self.assertEqual(b.fetch()[0].canonical_url,'https://example.org/b')
+
+    def test_purchase_search_waits_for_available_poll(self):
+        _,source = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic',return_value=0) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes',side_effect=[DOC,DOC,TimeoutError(),RSS,DOC]) as fetch:
+            source.fetch()
+            tick.return_value = 600
+            self.assertEqual(source.fetch()[0].source_metadata['query'],source.targeted)
+            tick.return_value = 660
+            self.assertIn('when:1d',source.fetch()[0].source_metadata['rss_query'])
+            tick.return_value = 800
+            self.assertEqual(source.fetch()[0].source_metadata['query'],source.query)
+            self.assertEqual(fetch.call_count,5)

@@ -376,6 +376,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('Sector gap compares the same stock return with a sector ETF. Only covered stocks with both prices enter the sector average.')
             st.caption('Partial days have some prices missing. Complete-day mean includes only sessions with every stock in that group priced against SPY. Missing prices may bias either estimate.')
             def study_label(cohort):
+                if cohort == 'Reported official stock purchase':
+                    return 'Purchase news'
                 if cohort.startswith('DOE '):
                     return 'DOE financing pilot'
                 if cohort in ('SEC 13D', 'SEC 13G'):

@@ -118,3 +118,40 @@ class CoverageTests(TestCase):
                     group, = coverage_audit(path,[later,first])
                     self.assertEqual(group['score'],None if row==later else 0.0)
                     self.assertEqual(group['state'],'Outside study' if row==later else 'Scored')
+
+
+class PurchaseTests(TestCase):
+    def test_explicit_ticker_only(self):
+        from finance_ai.official_statements import purchase
+        for headline in ['Rep. Jane Doe Buys Apple Stock, Buying Up To $15,000 Of AAPL - Example',
+                         'Sen. Jane Doe Adds To Apple Position Again, Buying Up To $15,000 Of AAPL',
+                         'President Donald Trump Buys Shares of Apple (NASDAQ:AAPL)',
+                         'Apple (NASDAQ:AAPL) Stock Purchase Revealed by Rep. Jane M. Doe']:
+            self.assertEqual(purchase(headline)['symbol'],'AAPL')
+        for headline in ['Rep. Jane Doe Buys Shares of Apple','Rep. Doe Buys Shares of Calls (NYSE:ABC)',
+                         'Trump Buys Shares of Apple (NASDAQ:AAPL)?','Trump Buys Shares of Apple (NASDAQ:aapl)',
+                         'Trump Team Buys Shares of Apple (NASDAQ:AAPL)']:
+            self.assertIsNone(purchase(headline))
+
+    def test_new_publication_then_seven_day_suppression(self):
+        from contextlib import closing
+        from finance_ai.headline_study import initialize,initialize_stories
+        from finance_ai.official_statements import capture_purchases
+        from finance_ai.timeutils import parse_timestamp
+        with tempfile.TemporaryDirectory() as tmp, closing(sqlite3.connect(':memory:')) as study:
+            path=Path(tmp)/'events.db'
+            initialize(study)
+            initialize_stories(study)
+            with closing(sqlite3.connect(path)) as db:
+                db.executescript("""CREATE TABLE events(id,provider,canonical_url);
+                    CREATE TABLE event_versions(id,event_id,title,authority,retrieved_at,published_at,version);""")
+                def run(day):
+                    return capture_purchases(study,path,lambda:parse_timestamp(f'2026-12-{day:02}T14:10:00Z'))
+                self.assertEqual(run(1),0)
+                for i,(day,pub,expected) in enumerate([(1,1,0),(2,2,1),(3,3,0),(9,9,1)],1):
+                    db.execute("INSERT INTO events VALUES (?,'Market-Moving Statements',?)",(i,f'https://example.org/{i}'))
+                    db.execute("""INSERT INTO event_versions VALUES (?,?,'Rep. Doe Buys Shares of Apple (NASDAQ:AAPL)',
+                        'secondary_news',?,?,1)""",(i,i,f'2026-12-{day:02}T14:09:00Z',f'2026-12-{pub:02}T14:00:00Z'))
+                    db.commit()
+                    self.assertEqual(run(day),expected)
+                self.assertEqual(study.execute('SELECT count(*) FROM headline_calls').fetchone()[0],2)

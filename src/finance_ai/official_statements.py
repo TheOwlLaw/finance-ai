@@ -38,7 +38,7 @@ def classify(title):
     return dict(speaker=m['speaker'],symbol=TICKERS[m['name'].casefold()],subject=kind)
 
 
-def reports(database):
+def reports(database, classifier=classify):
     seen = set()
     results = []
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
@@ -46,7 +46,7 @@ def reports(database):
             FROM event_versions v JOIN events e ON e.id=v.event_id
             WHERE e.provider IN ('Market-Moving Statements','Breaking World News')
             AND v.authority='secondary_news' ORDER BY v.retrieved_at,v.id"""):
-            match = classify(title)
+            match = classifier(title)
             if not match or url in seen:
                 continue
             link = urlsplit(url)
@@ -61,9 +61,39 @@ def statement_policy():
     return digest(['official-support-v1', NAMES, PATTERN.pattern, DOUBT.pattern, 360, 15])
 
 
+# Only explicit stock headlines with an uppercase ticker. No inferred size or ownership.
+PERSON = r"(?:(?:Rep[.]|Sen[.]|Senator|Representative) (?:[A-Z][A-Za-z'.-]* ){0,3}[A-Z][A-Za-z'.-]*|(?:President )?(?:Donald )?Trump)"
+EXCHANGE = r"[(](?:NASDAQ|NYSE):(?P<symbol>[A-Z]{1,5})[)]"
+PURCHASES = [
+    re.compile(rf"(?P<speaker>{PERSON}) (?:Buys .+? Stock|Adds To .+? Position(?: Again)?), Buying Up To [$][0-9,]+ Of (?P<symbol>[A-Z]{{1,5}})"),
+    re.compile(rf"(?P<speaker>{PERSON}) Buys Shares of .+? {EXCHANGE}"),
+    re.compile(rf".+? {EXCHANGE} Stock Purchase Revealed by (?P<speaker>{PERSON})"),
+]
+EXCLUDE = re.compile(r"\b(?:option[s]?|calls?|puts?|bond[s]?|rumor|denies|sell[s]?|not|might|could|would|may|if)\b|[?]",re.I)
+PURCHASE_POLICY = digest(['reported-purchases-v1',[p.pattern for p in PURCHASES],EXCLUDE.pattern,360,15,7])
+
+
+def purchase(title):
+    title = ' '.join(title.split())
+    if EXCLUDE.search(title):
+        return None
+    headline = title.rsplit(' - ',1)[0]
+    for pattern in PURCHASES:
+        match = pattern.fullmatch(headline)
+        if match and match['symbol'] != 'SPY':
+            return dict(**match.groupdict(),subject='Stock purchase')
+
+
+def capture_purchases(db,database,clock):
+    return _capture(db,database,clock,PURCHASE_POLICY,purchase)
+
+
 def capture(db, database, clock):
-    # The initial cursor intentionally skips all material used to develop the rule.
-    policy = statement_policy()
+    return _capture(db,database,clock,statement_policy(),classify)
+
+
+def _capture(db,database,clock,policy,classifier):
+    # Skip all material used to develop each rule.
     db.execute('CREATE TABLE IF NOT EXISTS statement_cursor(policy TEXT PRIMARY KEY, last_id INTEGER, started TEXT)')
     cursor = db.execute('SELECT last_id,started FROM statement_cursor WHERE policy=?',(policy,)).fetchone()
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as source:
@@ -83,7 +113,7 @@ def capture(db, database, clock):
             ORDER BY v.id''',(cursor[0],)).fetchall()
     count = 0
     for _,title,url,stamp,publication,provider in rows:
-        match = classify(title)
+        match = classifier(title)
         if not match:
             continue
         observed, published = parse_timestamp(stamp), parse_timestamp(publication)
@@ -94,7 +124,16 @@ def capture(db, database, clock):
         link = urlsplit(url)
         if link.scheme!='https' or not link.hostname:
             continue
-        article = 'statement-'+digest(url)
+        cohort = 'support '+match['subject'].lower()
+        if policy == PURCHASE_POLICY:
+            if published <= parse_timestamp(cursor[1]):
+                continue
+            if db.execute("""SELECT 1 FROM headline_calls WHERE policy=? AND symbol=?
+                           AND julianday(observed)>julianday(?)-7""",
+                          (policy,match['symbol'],stamp)).fetchone():
+                continue
+            cohort = 'Reported official stock purchase'
+        article = ('purchase-' if policy==PURCHASE_POLICY else 'statement-')+digest(url)
         version = digest([title,url,stamp,publication,provider])
         symbol = match['symbol']
         db.execute('''INSERT OR IGNORE INTO stories
@@ -103,7 +142,7 @@ def capture(db, database, clock):
             (article,version,stamp,publication,provider,symbol,title,url,int(observed-published<=timedelta(minutes=15))))
         count += db.execute('''INSERT OR IGNORE INTO headline_calls
             (policy,article,version,symbol,observed,recorded,cohort) VALUES (?,?,?,?,?,?,?)''',
-            (policy,article,version,symbol,stamp,now.isoformat(),'support '+match['subject'].lower())).rowcount
+            (policy,article,version,symbol,stamp,now.isoformat(),cohort)).rowcount
     db.execute('UPDATE statement_cursor SET last_id=? WHERE policy=?',(last,policy))
     return count
 
