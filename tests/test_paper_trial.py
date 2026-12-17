@@ -350,6 +350,42 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.trial.report()['first_fill_skew_seconds'],86400)
         self.assertEqual(self.broker.submit_calls,2)
 
+    def test_stop_retries_same_session_exit_after_entry_cutoff(self):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        self.broker.now += timedelta(hours=2)
+        self.trial.request_stop()
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        planned, = [r for r in self.trial.orders() if r['side']=='sell']
+        self.assertEqual(planned['status'],'planned')
+        self.assertEqual(self.broker.submit_calls,2)
+        self.broker.is_open=False
+        self.assertEqual(self.cycle()['status'],'waiting_market_open')
+        self.broker.is_open=True
+        self.assertEqual(self.cycle()['status'],'order_recovered_or_submitted')
+        self.assertIn(planned['client_order_id'],self.broker.rows)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_prior_day_stop_exit_expires_without_rewriting_completed_entry(self):
+        self.arm()
+        self.cycle()
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.trial.request_stop()
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.broker.now += timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.assertEqual(self.broker.submit_calls,2)
+        with self.db.connect() as db:
+            status = db.execute('SELECT status FROM paper_trial_decisions').fetchone()[0]
+        self.assertEqual(status,'completed')
+        self.assertEqual(self.cycle()['status'],'liquidating')
+
     def test_stop_liquidates_both_legs_and_does_not_restart(self):
         self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
         self.assertEqual(self.cycle()['status'],'liquidating')

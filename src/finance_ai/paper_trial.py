@@ -551,12 +551,15 @@ class ProspectivePaperTrial:
                 return {'status':'unresolved_order_waiting','client_order_id':row['client_order_id'],
                         'reason':'Waiting for broker confirmation. Check the original client order ID before any intervention.'}
             if row['broker_order_id'] is None and row['status']=='planned':
-                if row['execution_session']!=session or minute>self.plan['entry_window_end_minutes_after_open']:
+                # A stop can liquidate throughout the open session, including retries.
+                stop_exit = state['status']=='stopping' and row['side']=='sell'
+                if row['execution_session']!=session or (
+                        not stop_exit and minute>self.plan['entry_window_end_minutes_after_open']):
                     with self.database.connect() as c:
                         c.execute("UPDATE paper_trial_orders SET status='local_expired',updated_at=? WHERE client_order_id=?",(isoformat(current),row['client_order_id']))
-                        c.execute("UPDATE paper_trial_decisions SET status='missed_window' WHERE trial_id=? AND execution_session=?",(self.trial_id,row['execution_session']))
+                        c.execute("UPDATE paper_trial_decisions SET status='missed_window' WHERE trial_id=? AND execution_session=? AND status='planned'",(self.trial_id,row['execution_session']))
                     return {'status':'missed_window','client_order_id':row['client_order_id']}
-                if row['execution_session']==session and (in_window or (state['status']=='stopping' and row['side']=='sell')):
+                if in_window or stop_exit:
                     self._dispatch(row,current)
                     return {'status':'order_recovered_or_submitted','client_order_id':row['client_order_id']}
                 return {'status':'unresolved_order_waiting','client_order_id':row['client_order_id']}
