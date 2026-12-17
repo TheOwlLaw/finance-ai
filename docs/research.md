@@ -825,3 +825,18 @@ Run `python -m finance_ai.dollar_matched` after building the dollar filter panel
 | DBC | Dec 31, 2023 | 17/21 | 1.17 |
 
 The full DBC sample has a median of 16 switches per schedule, including 14 in groups with a choice of dates. The comparison uses realized annual counts known only in hindsight. It measures timing relative to random substitution, with no claim that switching beats holding DBC or that the portfolio beats SPY. It excludes portfolio turnover effects between windows. Schedules overlap and historical experiments share data. Retain the registered forward test.
+
+#### Dollar timing versus relative strength
+
+Run `python -m finance_ai.dollar_relative` after the dollar filter replay. Compare switching when UUP rose with switching when SPY outperformed the selected fund over the same 21 completed sessions. Score disagreements using the next open through the 21st close with 10 bp per side. For each staggered schedule, average the dollar rule's advantage over the price rule on disagreements.
+
+| Picks | Last completed window | Positive schedules | Median of mean gaps (pp) |
+| --- | --- | ---: | ---: |
+| All four | Dec 16, 2026 | 12/21 | +0.074 |
+| All four | Dec 31, 2025 | 7/21 | -0.476 |
+| DBC | Dec 16, 2026 | 13/21 | +0.399 |
+| DBC | Dec 31, 2025 | 8/21 | -0.171 |
+
+The dollar rule beat random timing on 16 of 21 DBC schedules even after matching by year, fund, signs of both monthly returns and which fund led. Only six switches per schedule at the median had alternative dates in those groups. A favorable comparison with random dates does not establish superiority over the simple price rule. Schedules overlap.
+
+On December 16 both funds had declined, DBC led SPY and UUP rose. Among DBC selections since 2017, taking the first such signal and skipping the next 20 sessions left four completed matches. SPY minus DBC was -13.087, +11.855, -7.748 and +2.334 percentage points for signals on April 22, June 23 and September 13 of 2022 and November 6 of 2026 respectively. This small, clustered sample provides little basis to override the paper trial.
