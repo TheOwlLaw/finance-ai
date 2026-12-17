@@ -529,3 +529,15 @@ Run `python -m finance_ai.commodity_weakness` after building the breadth-credit 
 | 2024 through October 2026 | +75.50% | +75.50% | +63.09% | 14/21 |
 
 The modified rule beat the original on 15 full-period schedules. Only four schedules changed in the recent period. The schedules share market history. Separately, 40 qualifying closes with complete forward coverage gave six nonoverlapping next-open to 21st-close windows. SPY beat DBC three times with a median spread of +0.19 percentage points and a range of -11.10 to +16.28 points. The current pattern motivated this retrospective test. The result does not justify a switch in the paper trial.
+
+### Does the eight-fund timing rule add value?
+
+Run `python -m finance_ai.timing_control` on the cached breadth-credit panel. For each of 21 starts, retain only complete 21-session blocks and rotate the realized sequence of holdings by every possible nonzero whole-block offset. This preserves time in each fund and cash. These comparisons use future information and are diagnostic only. The unshifted replay must reproduce the original simulator's return and fill count. Charge 10 basis points per buy or sale, including final liquidation. Exclude partial ending blocks from SPY too, so totals differ from the full-calendar replay.
+
+| Period | Median momentum | Median SPY | Starts beating SPY | Starts beating median shift with same fill count | Median paired edge vs same-fill shifts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through October 2026 | +180.63% | +292.97% | 1/21 | 13/21 | +11.52 pp |
+| 2017 through 2023 | +55.87% | +131.83% | 0/21 | 7/21 | -6.70 pp |
+| 2024 through October 2026 | +78.39% | +66.23% | 13/21 | 14/21 | +5.65 pp |
+
+Across all shifts, the median full-period start beat 53.04% of alternatives. Restricting to equal trade counts is a sensitivity check. The schedules overlap and shifts can connect different market regimes, so the fractions are descriptive. Recent timing performance has not been consistent across periods. No changes to the forward trial.
