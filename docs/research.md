@@ -1163,3 +1163,11 @@ The paper dashboard reads recent local log entries for the four standalone resea
 On Windows inspect the four processes with `./scripts/start-research-watchers.ps1 -PythonExecutable (Get-Command python.exe).Source -InspectOnly` using the project environment. Omit `-InspectOnly` to launch missing research processes and save copies of prior logs. Detection matches Python module names across local checkouts. This helper leaves the paper service, power settings and automatic startup unchanged.
 
 The first registered December 17 afternoon observation selected QQQ. The delayed SIP ask-to-bid replay returned +0.0873% for QQQ, +0.0879% for SPY and -0.0330% for RSP. The local watcher scored after a collection gap. This was one hypothetical session with no broker fills.
+
+### A positive week with every tracked sector below trend
+
+Run `python -m finance_ai.weekly_breadth`. The December 17 close showed SPY up 2.22% in five sessions while zero of the nine tracked sector funds closed above their 50-session average. The archived cross-market forecast selected IEF and the original momentum rule selected DBC.
+
+Using the 2016 through October 2026 breadth panel, first select the earliest weak close and skip the following 20 sessions after each selection. Only two of the 18 starts had positive five-session SPY returns, March 27, 2020 and November 1, 2023. Both DBC and IEF lagged SPY in both episodes.
+
+As a sensitivity check, require both conditions before spacing the windows. That leaves five nonoverlapping periods from 21 qualifying closes. DBC beat SPY twice with a median gap of -0.901 percentage points. IEF never beat SPY and its median gap was -6.261 points. All returns use the next open through the 21st close with 10 basis points per side. The two samples overlap and neither reaches the existing 20-episode threshold. No change to the trial.
