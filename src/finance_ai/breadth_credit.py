@@ -48,7 +48,7 @@ def measure(i, days, prices, raw, shadow, strategy):
                 ief=net('IEF'),dbc=net('DBC'),spy=net('SPY'),shadow=net(signal['target']),momentum=net(signal['original']))
 
 
-def main():
+def load_panel():
     plan = read('config/breadth_credit_v1.json')
     shadow = read('config/cross_market_shadow_v1.json')
     strategy = read('config/paper_trial_v1.json')['strategy']
@@ -66,6 +66,11 @@ def main():
     for s in symbols:
         rows = read(directory/'prices'/(s+'.json'))['bars']
         raw[s] = {parse_timestamp(b['t']).astimezone(NY).date().isoformat():b for b in rows}
+    return directory, plan, shadow, strategy, days, prices, raw
+
+
+def main():
+    directory, plan, shadow, strategy, days, prices, raw = load_panel()
     report = dict(plan=plan,shadow=shadow,strategy=strategy,inputs=digest(raw),groups={})
     for name, indices in episodes(days,prices,shadow['sectors']).items():
         rows = [measure(i,days,prices,raw,shadow,strategy) for i in independent_starts(indices)]
