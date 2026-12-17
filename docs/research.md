@@ -1009,3 +1009,9 @@ Both rows describe one event. The historical comparisons include all prior 20 se
 Run `python -m finance_ai.frvo_quotes` for the December 17 pilot. From 09:35 through 09:44:59 ET, FRVO passed the IEX age and spread checks at only one of 600 one-second samples. The spread failed 550 times and 49 samples were invalid or stale. SPY passed all 600. No pair passed twice five seconds apart. FRVO also failed at 10:30.
 
 The separate historical SIP check uses a 15-second maximum age, five-second maximum cross-symbol timestamp difference and 15 basis point spread limit. FRVO displayed 92.38 basis points at 09:35 and 16.51 at 10:30. SPY displayed 0.14 at both boundaries. Both FRVO boundaries failed, so the quote-based return is unavailable. The diagnostic keeps displayed widths separate from eligible prices. The earlier minute-bar return remains a research observation only. FRVO is outside the paper portfolio.
+
+### Headline liquidity replay
+
+Run `python -m finance_ai.headline_quotes 2026-12-17` for an assigned session after 10:46 ET. The dashboard shows the last 20 archived sessions. Each symbol and SPY must have fresh historical SIP quotes within five seconds of one another at 09:35, 09:35:05 and 10:30 ET. Both legs use the recheck ask and exit bid without extra fees. Failed checks leave returns blank. A pass cannot guarantee real-time IEX availability or execution.
+
+On December 17 the four comparison stocks passed. The DOE pilot failed all three spread checks. No qualifying pilot return was established. The manual replay is separate from the scheduled close-based evaluation.

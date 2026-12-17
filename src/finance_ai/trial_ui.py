@@ -368,6 +368,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         else:
             st.caption('No verified monthly import price reading in the local archive.')
 
+    with st.expander('Headline liquidity replay'):
+        from .headline_quotes import table
+        st.caption('Manual SIP replay of up to 20 archived sessions. Both quotes must pass at 09:35, 09:35:05 and 10:30 ET. Excess uses the recheck ask and exit bid for each leg. No fees or fills. Blank returns indicate failed checks.')
+        try:
+            checks = table(Path(project_root))
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning('Could not verify the historical quote archive.')
+        else:
+            if checks:
+                st.dataframe(checks, hide_index=True)
+            else:
+                st.caption('No headline quote replays archived yet.')
+
     with st.expander('Watchlist news'):
         try:
             stories = latest_news(database_path)
