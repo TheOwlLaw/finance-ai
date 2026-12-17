@@ -605,3 +605,18 @@ Of 129 dates in the price panel, 122 had a prior session and at least three nonr
 | Combined | 46/122 | -0.245 pp | +0.003 pp |
 
 The median increase in absolute overnight DBC minus SPY movement over the median control was 0.057 percentage points overall and 0.001 in the later period. No date-based adjustment was adopted. This retrospective screen uses actual publication dates, without reconstructing schedule revisions, measuring economic surprises or simulating the paper strategy's 21-session holding period. Other announcements can coincide and controls can overlap.
+
+## Direction of the reported import price change
+
+Run `python -m finance_ai.import_direction` to parse individual [archived BLS releases](https://www.bls.gov/bls/news-release/ximpim.htm). The opening text must show the matching release date, 8:30 a.m. Eastern time and a signed monthly move for the reference month. Of 129 dates in the historical panel, 115 qualified. Fourteen were excluded, including unchanged readings, a two-month comparison and unsupported formats. Archived pages may include corrections. The test measures the reported direction without any consensus estimate.
+
+| Period | Monthly direction | DBC wins | Mean excess | Median excess |
+| --- | --- | ---: | ---: | ---: |
+| 2016 through 2022 | Higher | 21/51 | -0.201 pp | -0.147 pp |
+| 2016 through 2022 | Lower | 8/26 | -0.426 pp | -0.441 pp |
+| 2023 through October 2026 | Higher | 13/26 | +0.093 pp | +0.053 pp |
+| 2023 through October 2026 | Lower | 4/12 | -0.486 pp | -0.482 pp |
+
+DBC open-to-close returns pay 10 basis points per side against gross SPY. The later higher-price group's mean falls to +0.001 percentage points without its best day. The groups differ in both periods but the absolute trading result is fragile. This exploratory comparison does not alter the paper trial.
+
+The trial dashboard shows the latest reference month and its first locally seen monthly change from the BLS indicator feed. The local archive may begin after revisions and can lag publication. The display does not assume the reading was available at the scheduled time.

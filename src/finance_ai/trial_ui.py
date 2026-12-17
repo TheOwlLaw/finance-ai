@@ -16,6 +16,7 @@ from .momentum_context import load_context
 from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
 from .headline_study import scorecard
+from .import_context import import_context
 from .official_deals import read_deals
 from .timeutils import parse_timestamp,utc_now
 from .trial_ledger import read_trial_snapshot,request_trial_stop
@@ -266,6 +267,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"Published {local_time(deal['published'].isoformat())} · First seen {local_time(deal['observed'].isoformat())} · Delay {lag:.1f} hours")
                 for index, url in enumerate(deal['sources'], 1):
                     st.link_button(f"{deal['symbol']} {deal['dollars']:,} | Source {index} · {url.rstrip('/').split('/')[-1]}", url)
+
+    with st.expander('Import prices'):
+        try:
+            reading = import_context(database_path, utc_now())
+        except (OSError, sqlite3.Error):
+            reading = None
+        if reading:
+            st.metric('Monthly change in US import prices', f"{reading['change']:+.1f}%")
+            st.caption(f"Reference month {reading['month']} | First recorded locally {local_time(reading['observed'])}")
+            st.caption('The first reading in the local BLS feed may be delayed or revised. It does not change paper orders.')
+        else:
+            st.caption('No verified monthly import price reading in the local archive.')
 
     with st.expander('Watchlist news'):
         try:
