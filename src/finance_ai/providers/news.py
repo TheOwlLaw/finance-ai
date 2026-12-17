@@ -126,6 +126,27 @@ class GdeltNewsAdapter:
         return max((record.provider_time.isoformat() for record in records if record.provider_time), default=None)
 
 
+class StatementNewsAdapter(GdeltNewsAdapter):
+    """Alternate searches within the existing polling budget."""
+    targeted = ('(Trump OR senator OR representative OR "Sen." OR "Rep.") '
+                '(praises OR backs OR endorses OR supports OR "urges investors" OR "had to back") '
+                'sourcelang:english')
+
+    def __init__(self, name, query, user_agent, cooldowns=None):
+        super().__init__(name,query,user_agent,cooldowns)
+        self.next_targeted = None
+
+    def fetch(self):
+        now = monotonic()
+        if self.next_targeted is None:
+            self.next_targeted = now + 300
+        if now < self.next_targeted:
+            return super().fetch()
+        self.next_targeted = now + 300
+        focused = GdeltNewsAdapter(self.name,self.targeted,self.user_agent,self.cooldowns)
+        return focused.fetch()
+
+
 def news_sources(user_agent: str) -> list[GdeltNewsAdapter]:
     cooldowns = {}
     return [
@@ -134,7 +155,7 @@ def news_sources(user_agent: str) -> list[GdeltNewsAdapter]:
             '(tariff OR sanctions OR invasion OR missile OR ceasefire OR coup OR "emergency policy" OR "export restriction") sourcelang:english',
             user_agent, cooldowns,
         ),
-        GdeltNewsAdapter(
+        StatementNewsAdapter(
             "Market-Moving Statements",
             '(CEO OR president OR minister OR governor OR chair OR billionaire) (announces OR says OR warns OR resigns OR cuts OR raises) sourcelang:english',
             user_agent, cooldowns,

@@ -52,3 +52,29 @@ class NewsTimingTests(TestCase):
             self.assertEqual(retry_seconds('Thu, 17 Dec 2026 00:02:00 GMT'),120)
         self.assertEqual(retry_seconds('invalid'),60)
         self.assertEqual(retry_seconds(None),60)
+
+    def test_statement_search_alternates_without_extra_calls(self):
+        from urllib.parse import parse_qs,urlsplit
+        _,source = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic',return_value=100) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes',return_value=DOC) as fetch:
+            for t,query in [(100,source.query),(399,source.query),(400,source.targeted),
+                            (460,source.query),(700,source.targeted)]:
+                tick.return_value = t
+                row = source.fetch()[0]
+                self.assertEqual(row.provider,'Market-Moving Statements')
+                self.assertEqual(row.source_metadata['query'],query)
+                self.assertEqual(parse_qs(urlsplit(fetch.call_args.args[0]).query)['query'],[query])
+            self.assertEqual(fetch.call_count,5)
+
+    def test_targeted_fallback_obeys_shared_cooldown(self):
+        a,b = news_sources('test')
+        b.next_targeted = 0
+        with patch('finance_ai.providers.news.monotonic',return_value=100), patch(
+                'finance_ai.providers.news.fetch_bytes',side_effect=[limited('120'),RSS,RSS]) as fetch:
+            a.fetch()
+            row = b.fetch()[0]
+            self.assertEqual(row.source_metadata['primary_error'],'NewsCooldown')
+            self.assertEqual(row.source_metadata['query'],b.targeted)
+            self.assertIn('endorses',fetch.call_args.args[0])
+            self.assertEqual(fetch.call_count,3)

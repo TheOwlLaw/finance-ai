@@ -674,3 +674,9 @@ Across 39 separate windows beginning January 3, 2017 and ending October 12, 2026
 Shifting the start by 0 through 62 sessions gave 63 overlapping schedules. The median of their mean adjusted advantages was 0.306 points. Omitting every window touching 2020 reduced it to 0.033 points, with only 35 schedules positive. Omitting any other single year left all 63 positive. This sensitivity weakens the case for persistent excess performance.
 
 The December 16, 2026 trailing estimate of 1.261 would leave 79.33% invested in the mix for this diagnostic. The registered forward comparison keeps its original weights and the paper worker does not use these estimates to size orders.
+
+## Public-official search coverage
+
+The Market-Moving Statements adapter starts with its general business and policy query. At the first eligible poll at least five minutes later, it substitutes a search for Trump or congressional titles alongside direct support language. The next targeted search is due at least five minutes after that attempt. Both queries use the same provider cooldowns and at most 75 articles per poll. A restart resets the timer. A targeted poll replaces a general poll, so fast-moving stories can still fall between polls.
+
+In a December 16 local retrieval check, the focused RSS fallback returned 75 headlines. Of those, 71 used support-related verbs and zero passed the existing company, executive or stock endorsement classifier. This checks query coverage only. Statements are secondary reports, do not establish ownership and cannot trigger orders. The forward study retains its original timing and matching rules.
