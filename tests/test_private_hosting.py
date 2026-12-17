@@ -32,6 +32,11 @@ class PrivateHostingTests(unittest.TestCase):
         spec.loader.exec_module(module)
         self.assertEqual(module.command('worker')[-1], 'serve')
         self.assertEqual(module.command('filings')[-1], 'filings-watch')
+        for role, target in [('official','official_watch'),('attention','official_attention'),
+                             ('afternoon','afternoon_breadth'),('headline-quote','headline_quote_watch')]:
+            command = module.command(role)
+            self.assertEqual(command[1:3], ['-m','finance_ai.'+target])
+            self.assertEqual('--watch' in command, role in ('attention','afternoon'))
         dashboard = module.command('dashboard')
         self.assertEqual(dashboard[dashboard.index('--server.address') + 1], '127.0.0.1')
         with self.assertRaises(ValueError):

@@ -11,7 +11,14 @@ import sys
 import uuid
 
 
+WATCHERS = {'official':'official_watch', 'attention':'official_attention',
+            'afternoon':'afternoon_breadth', 'headline-quote':'headline_quote_watch'}
+
+
 def command(role: str) -> list[str]:
+    if role in WATCHERS:
+        flags = ['--watch'] if role in ('attention','afternoon') else []
+        return [sys.executable, '-m', 'finance_ai.'+WATCHERS[role], *flags]
     if role == 'worker':
         return [sys.executable, '-m', 'finance_ai.cli', 'serve']
     if role == 'filings':
@@ -35,7 +42,7 @@ def main() -> int:
     with (logs / f'{role}.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run_id = uuid.uuid4().hex[:12]
-        out_path = logs / f'{role}-{run_id}.log'
+        out_path = logs / (f'{role}-watch.log' if role in WATCHERS else f'{role}-{run_id}.log')
         err_path = logs / f'{role}-{run_id}.err.log'
         with out_path.open('a') as stdout, err_path.open('a') as stderr:
             started = datetime.now(timezone.utc).isoformat()

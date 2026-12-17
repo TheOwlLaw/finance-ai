@@ -80,3 +80,25 @@ The first command backs up the tagged news database through SQLite and copies da
 The snapshot also requires the original dollar and leadership comparison registrations. It checks both against their pinned hashes and copies dated price archives after checking registration links, calendar membership and raw data hashes. Zero price archives are expected before the first eligible close. Restore the original registration files even then, since a new registration cannot be created after the first open. Use the corresponding reviewed source revision for verification.
 
 This supplements the ledger and corporate archive checks. It excludes other research directories, credentials and runtime state. A rehearsal with active writers can capture different instants across stores. Repeat with all writers stopped at the approved handoff, retain the original backup and transfer each dataset only once.
+
+### Standalone collector rehearsal
+
+After creating a fresh forward-review copy above, supplement it once and verify again without access to the source.
+
+~~~sh
+python deploy/private/watcher_snapshot.py backups/forward-review --add-from .
+python deploy/private/watcher_snapshot.py backups/forward-review
+~~~
+
+Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
+
+The systemd template accepts four optional collector roles. Each uses a fixed log filename read by the dashboard. The same host environment is shared, so review credential access and measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+
+| Role | Purpose |
+| --- | --- |
+| official | Public news intake |
+| attention | Single-company move study, requires the official database |
+| afternoon | Sector breadth registration and scoring |
+| headline-quote | Opening liquidity replay, requires worker headline assignments |
+
+Start official intake before attention. Keep only one writer per role. The manual noon and near-close replays remain manual. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.

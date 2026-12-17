@@ -1,0 +1,105 @@
+"""Supplement a verified forward snapshot with standalone research collector state."""
+import argparse
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import re
+import sqlite3
+
+from forward_snapshot import digest, readonly, safe, verify as verify_forward
+
+DB = 'research_runs/official-review/history.sqlite3'
+MANIFEST = 'watcher-manifest.json'
+DAY = r'\d{4}-\d{2}-\d{2}'
+RULES = {'afternoon-breadth-v1': DAY+r'(?:\.score)?',
+         'official-attention-v1': r'(?:call|score)-[0-9a-f]{64}',
+         'headline-quotes':DAY, 'headline-close':DAY, 'noon-checks':DAY}
+
+
+def files(root):
+    for folder,pattern in RULES.items():
+        directory = root/'research_runs'/folder
+        if not directory.is_dir():
+            raise ValueError('Missing collector directory '+folder)
+        for p in sorted(directory.glob('*.json')):
+            if not re.fullmatch(pattern,p.stem):
+                raise ValueError('Unexpected collector filename')
+            yield p.relative_to(root).as_posix()
+
+
+def inspect(root):
+    verify_forward(root)
+    with readonly(safe(root,DB)) as db:
+        if db.execute('PRAGMA integrity_check').fetchone()!=('ok',):
+            raise ValueError('Invalid collector history')
+        counts = [db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('stories','polls')]
+    hashes = {DB:hashlib.sha256(safe(root,DB).read_bytes()).hexdigest()}
+    def payload(name):
+        data = json.loads(safe(root,name).read_bytes())
+        if digest(data['payload'])!=data['sha']:
+            raise ValueError('Invalid collector checksum')
+        return data['payload']
+    calls, scores = set(),set()
+    for name in files(root):
+        value = payload(name)
+        hashes[name] = digest(value)
+        path = Path(name)
+        folder = path.parent.name
+        if folder=='afternoon-breadth-v1':
+            day = path.stem.split('.')[0]
+            if path.stem.endswith('.score'):
+                call = payload(name.replace('.score.json','.json'))
+                if value['registration']!=digest(call):
+                    raise ValueError('Afternoon score mismatch')
+            elif value['day']!=day:
+                raise ValueError('Afternoon date mismatch')
+        elif folder=='official-attention-v1':
+            if path.stem.startswith('call-'):
+                if path.stem!='call-'+digest(value['story']['url']):
+                    raise ValueError('Attention URL mismatch')
+                calls.add(digest(value))
+            else:
+                if path.stem!='score-'+value['registration']:
+                    raise ValueError('Attention score name mismatch')
+                scores.add(value['registration'])
+        elif folder=='headline-close':
+            if value['source']!=digest(payload(name.replace('headline-close','headline-quotes'))):
+                raise ValueError('Opening check mismatch')
+        elif folder=='headline-quotes':
+            if value['day']!=path.stem:
+                raise ValueError('Headline date mismatch')
+        elif folder=='noon-checks':
+            if value['result']['forecast']!=digest(payload(name.replace('noon-checks','cross-market-shadow-v1'))):
+                raise ValueError('Noon forecast mismatch')
+    if not scores.issubset(calls):
+        raise ValueError('Orphan attention score')
+    return dict(counts=counts,hashes=hashes)
+
+
+def prepare(root,out):
+    verify_forward(out)
+    if (out/MANIFEST).exists():
+        raise ValueError('Use a new rehearsal')
+    for folder in (*RULES,'official-review'):
+        (out/'research_runs'/folder).mkdir()
+    with readonly(safe(root,DB)) as source, closing(sqlite3.connect(out/DB)) as target:
+        source.backup(target)
+    for name in files(root):
+        with (out/name).open('xb') as stream:
+            stream.write(safe(root,name).read_bytes())
+    with (out/MANIFEST).open('x') as stream:
+        json.dump(inspect(out),stream,sort_keys=True)
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('snapshot',type=Path)
+    parser.add_argument('--add-from',type=Path)
+    args = parser.parse_args()
+    if args.add_from:
+        prepare(args.add_from,args.snapshot)
+    result = inspect(args.snapshot)
+    if json.loads(safe(args.snapshot,MANIFEST).read_bytes())!=result:
+        raise ValueError('Collector archive differs from manifest')
+    print(len(result['hashes']),'files verified, stories and polls',result['counts'])
