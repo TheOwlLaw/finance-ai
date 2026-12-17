@@ -45,12 +45,12 @@ class ForwardSnapshotTests(unittest.TestCase):
         self.options.write_text(json.dumps(dict(data=data,sha=snap.digest(data))))
 
     def test_registered_prices(self):
-        first,second = snap.REGISTERED
+        first,second,*_ = snap.REGISTERED
         path = self.root/first/'2026-12-15.json'
         record = dict(registration=snap.REGISTERED[first],raw={},sha=snap.digest({}))
         path.write_text(json.dumps(record))
         self.assertEqual(snap.prepare(self.root,self.dest)['forward_prices'],1)
-        self.assertEqual(snap.verify(self.dest)['registrations'],2)
+        self.assertEqual(snap.verify(self.dest)['registrations'],len(snap.REGISTERED))
         record['registration'] = snap.REGISTERED[second]
         path.write_text(json.dumps(record))
         with self.assertRaisesRegex(ValueError,'Unmatched forward'):

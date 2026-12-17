@@ -13,6 +13,7 @@ OPTIONS = 'research_runs/indicative-skew-v1'
 INVENTORY = 'research_runs/eia-inventory-v1'
 QUOTES = 'research_runs/eia-paired-quotes-v1'
 REGISTERED = {
+    'research_runs/sector-volume-forward-v1': 'ef137470156600d326d5d69225b6906dbdfeb91a7f776853e90821f6374f0a82',
     'research_runs/dollar-forward-v1': '8f2597932b9f038f77cf6a869566ca1d207774c83c50598a1c6cf4fbb3c048f6',
     'research_runs/leadership-mix-forward-v1': 'aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2',
 }

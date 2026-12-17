@@ -22,6 +22,7 @@ from .timeutils import utc_now
 from .inventory import InventoryRefresh
 from .inventory_study import evaluate as evaluate_inventory
 from .runtime import ContinuousRuntime
+from .sector_volume_forward import refresh as refresh_sector_volume
 from .dollar_forward import refresh as refresh_dollar
 from .leadership_forward import refresh as refresh_leadership
 from .headline_study import refresh as refresh_headlines
@@ -231,6 +232,8 @@ def main(argv: list[str] | None = None) -> int:
                                         PaperPerformanceTracker(service.database, broker, market, args.benchmark),
                                         ForecastOutcomeCollector(service.database, market, args.benchmark,
                                                                  args.cost_bps, args.materiality_bps),trial, distribution_refresh=refresh_distributions,
+                                        sector_volume_refresh=(lambda: refresh_sector_volume(root,broker,history))
+                                        if args.command=='serve' else None,
                                         dollar_refresh=(lambda: refresh_dollar(root,broker,history))
                                         if args.command=='serve' else None,
                                         leadership_refresh=(lambda: refresh_leadership(root,broker,history))

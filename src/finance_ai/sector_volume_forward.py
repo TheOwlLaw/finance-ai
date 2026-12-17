@@ -3,11 +3,20 @@ import json
 from pathlib import Path
 
 from .config import Settings
-from .leadership_forward import evaluate
+from .leadership_forward import evaluate, refresh_registered
 from .providers.alpaca_data import AlpacaMarketData
 from .providers.alpaca_paper import AlpacaPaperBroker
 from .sector_volume import FUNDS, HOLD, classify, digest, panel
 from .timeutils import parse_timestamp, utc_now
+
+
+REGISTRATION = 'ef137470156600d326d5d69225b6906dbdfeb91a7f776853e90821f6374f0a82'
+
+
+def refresh(root, broker, market):
+    plan = json.loads((root/'config/sector_volume_forward_v1.json').read_bytes())
+    return refresh_registered(root, broker, market, plan, 'sector-volume-forward-v1',
+                              REGISTRATION, funds=FUNDS, score=score)
 
 
 def score(days, prices, bps):
@@ -37,7 +46,7 @@ def main():
         raise ValueError('Broker clock mismatch')
     directory = Path('research_runs')/plan['id']
     record = json.loads((directory/'registration.json').read_bytes())
-    if digest(record['payload']) != 'ef137470156600d326d5d69225b6906dbdfeb91a7f776853e90821f6374f0a82':
+    if digest(record['payload']) != REGISTRATION:
         raise ValueError('Changed registration')
     print(evaluate(plan, calendar[1:], directory,
                    AlpacaMarketData(*auth, feed='sip'), now, funds=FUNDS, score=score))

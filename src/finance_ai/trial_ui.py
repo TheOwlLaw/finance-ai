@@ -192,6 +192,22 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Checked ' + local_time(supplemental['checked']) +
                            '. Gross estimates may change as delayed records arrive. Accruals do not increase paper buying power.')
 
+    volume = cycle.get('sector_volume')
+    if volume:
+        with st.expander('Sector volume | Five-session SPY forecast'):
+            st.caption('Research only. The forecast calls for a positive SPY return from the December 18 open through the December 24 close, after 10 bp per side.')
+            if volume['status'] == 'unavailable':
+                st.warning('Sector volume results unavailable. Check registration and market data.')
+            else:
+                n = volume['completed']
+                st.progress(n/volume['total'], text=f"{n} of {volume['total']} sessions measured")
+                if n:
+                    label = 'Final' if volume['status'] == 'complete' else 'Interim'
+                    st.metric(f"{label} SPY return through {volume['through']}", f"{volume['returns']['SPY']:+.2%}")
+                    st.caption(' · '.join(f"SPY minus {s} {v*100:+.2f} percentage points" for s,v in volume['gaps'].items()))
+                if volume['status'] == 'complete':
+                    st.write('Forecast correct' if volume['positive'] else 'Forecast missed')
+
     dollar = cycle.get('dollar')
     if dollar:
         with st.expander('Dollar signal | SPY versus DBC'):
