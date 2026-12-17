@@ -1277,3 +1277,16 @@ Run `python -m finance_ai.form4_forward --watch` on the registering host. Requir
 The December 17 pre-entry archive digest is `2e9d7cdf91555e348359b71032ba3df53390a777b451afdf0ae1ee40be90d2e1`. Among December 11–17 SIP observations at 09:35 Eastern, SPY passed five times and each selected stock passed zero times. ELUT had one available quote and NEPH had none within 15 seconds. SMBK and VIDA had five quotes each, with median full spreads of 269.84 and 867.30 bp respectively. Only SMBK among the four supported fractional purchases at review time.
 
 The separate December 18–24 simulation uses the first 09:35 Eastern ask and a bid five seconds before the final scheduled close. Each stock receives $25 of a $100 portfolio. Require tradability, positive quote sizes, age up to 15 seconds, no more than five seconds of skew against SPY and spreads up to 15 bp. Round nonfractional quantities down. Failed stock entries and residual dollars stay in cash. Failed required exits or missing benchmark prices leave performance unmeasured. The comparison excludes fees, distributions, splits and market impact. It does not alter the original daily forecast. Run `python -m finance_ai.form4_liquidity --watch` locally with the pinned pre-entry evidence.
+
+### Later Form 4 matches
+
+A separate exploratory review of filings screened after 22:20 through 22:30 UTC on December 17 uses the same five prior sessions and 15 bp spread cap. The December 11–17 checks sample 09:35 Eastern and five seconds before the close. They do not establish liquidity throughout the session. A paired pass requires valid stock and SPY quotes at both times on one day.
+
+| Symbol | Filings | Available entries | Passing entries | Passing exits | Paired passes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ASYS | 2 | 1 | 0 | 1 | 0 |
+| KTTA | 1 | 1 | 0 | 0 | 0 |
+| PLUG | 1 | 5 | 0 | 1 | 0 |
+| REI | 1 | 3 | 1 | 0 | 0 |
+
+The two ASYS reporting owners disclosed a combined 4,810 shares. No follow-up name enters the frozen basket. The dashboard reads the pinned local evidence via `finance_ai.form4_followup.archived`.

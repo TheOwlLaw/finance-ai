@@ -496,6 +496,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.metric('Simulated ending value', f"${simulation4['value']:.2f}")
                 st.caption(f"SPY ending value ${simulation4['benchmark']:.2f}")
 
+            from .form4_followup import archived
+            try:
+                later = archived(Path(project_root))
+            except (OSError, ValueError, TypeError, KeyError):
+                st.warning('Could not verify the follow-up screen.')
+            else:
+                if later:
+                    st.markdown('**Later filings outside the registered basket**')
+                    st.caption('Screened from 22:20 to 22:30 UTC on December 17. Quote counts show available observations out of five. Paired passes require both the stock and SPY to pass at entry and exit on the same date.')
+                    st.dataframe(later, hide_index=True)
+
     with st.expander('Form 4 | Recent direct purchases'):
         from .form4_intake import report as form4_report, coverage
         from statistics import median
