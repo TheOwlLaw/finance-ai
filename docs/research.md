@@ -992,3 +992,14 @@ The local BLS feed first recorded the November reading of +0.8% at 11:26 ET on D
 | 2023 to October 2026 | Lower | 12 | +0.236 | +0.177 |
 
 In the recent sample, higher readings trailed lower readings over one session and led by only 0.023 points over five. Both groups lost to SPY in the earlier period. These are historical release dates with possible archive corrections and no proof of local receipt at the time. The direction alone does not justify a new paper rule.
+
+### Opening reaction to the FRVO conditional loan report
+
+Run `python -m finance_ai.headline_hour 2026-12-17` on the local headline archive. The pilot record preceded the open by almost ten hours. The opening-hour test was chosen after registration and remains exploratory. It uses adjusted SIP minute opens, charges the stock 10 basis points per side and compares against frictionless SPY. Missing exact minutes stay unscored.
+
+| Entry to exit (ET) | FRVO minus SPY | Prior 20 sessions at least as high |
+| --- | ---: | ---: |
+| 09:30 to 10:30 | +4.933 pp | 4 |
+| 09:35 to 10:30 | +3.938 pp | 2 |
+
+Both rows describe one event. The historical comparisons include all prior 20 sessions regardless of other news. FRVO regularly made large moves in this sample. The figures cannot establish causation or trade execution. AMZN, CVX, V and WMT were comparison records only. The registered close-based score is computed separately.
