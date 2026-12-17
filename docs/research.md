@@ -1070,3 +1070,15 @@ Run `python -m finance_ai.retention_attribution`. Each holding interval measures
 | Total before rounding components | +54.82 | -8.15 | +59.66 |
 
 These are means across overlapping starts. Each period starts with fresh cash, so columns do not add across time. In the recent period the initial DBC intervals contributed -5.59 points and subsequent holds added 1.34. QQQ lost on both initial intervals (-2.45) and subsequent holds (-3.52). GLD added 8.18 on entry intervals and lost 3.42 on subsequent holds. Removing a fund would change later allocations, so these figures cannot predict the outcome of dropping a fund.
+
+### Direct tests of entry and exit timing
+
+Run `python -m finance_ai.retention_timing`. Delay each new DBC purchase five trading sessions, park the capital in SPY and keep the original rebalance dates. Separately, require QQQ to match or beat SPY over 63 sessions as well as 126 to retain it. Apply both rules together as a third comparison. All variants use prior closes, next-open transactions, 21 schedules and 10 basis points per side.
+
+| Median paired change versus retention, percentage points | 2017 to 2023 | 2024 to Dec 16, 2026 | Full period |
+| --- | ---: | ---: | ---: |
+| DBC delay | -6.81 | +0.48 | -8.70 |
+| QQQ exit check | -42.90 | -3.28 | -69.21 |
+| Both | -51.67 | -2.72 | -79.81 |
+
+None beat matched SPY on any of the 21 overlapping recent launches. The earlier attribution identified losing positions but did not establish a timing error. The five-session delay helped slightly in the recent period and hurt over the full sample. The faster QQQ exit hurt in both periods. These variants were chosen after inspecting attribution and remain exploratory.
