@@ -166,3 +166,35 @@ class StudyTests(TestCase):
             self.assertEqual(final['ownership_calls'],0)
             self.assertEqual(final['study'][0]['scored'],1)
             self.assertAlmostEqual(final['study'][0]['mean_excess'],1.03*.999/1.001-1)
+
+    def test_sector_gap_uses_original_stock_and_retries_independently(self):
+        import json
+        import sqlite3
+        from finance_ai.headline_study import SECTORS, initialize, price_sector, active_policies, scorecard
+        from finance_ai.tagged_news import archive_path
+        plan = json.loads(Path('config/issuer_headline_v2.json').read_text())
+        self.assertEqual(set(plan['issuers']),set(SECTORS))
+        policies = active_policies(plan)
+        market = Mock()
+        now = parse_timestamp('2026-12-17T21:16:00Z')
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'events'
+            db = sqlite3.connect(archive_path(path))
+            db.row_factory = sqlite3.Row
+            initialize(db)
+            with db:
+                db.execute("""INSERT INTO headline_calls(policy,article,symbol,cohort,session,closing,excess,evidence)
+                    VALUES (?,'1','AMD','comparison','2026-12-17','2026-12-17T21:00:00Z',.01,?)""",
+                    (policies[0],json.dumps(dict(bars={'AMD':dict(o=100,c=102)}))))
+            market.daily_bars.side_effect = [[],[dict(t='2026-12-17T05:00:00Z',o=100,c=103)]]
+            self.assertIsNone(price_sector(db,policies,market,now-timedelta(seconds=1)))
+            self.assertEqual(price_sector(db,policies,market,now)['status'],'missing')
+            first = scorecard(Path.cwd(),path)[0]
+            self.assertEqual((first['scored'],first['sector_n'],first['mean_excess']),(1,0,.01))
+            self.assertEqual(price_sector(db,policies,market,now)['fund'],'XLK')
+            self.assertIsNone(price_sector(db,policies,market,now))
+            result = scorecard(Path.cwd(),path)[0]
+            self.assertEqual(result['sector_n'],1)
+            self.assertAlmostEqual(result['sector_mean'],1.02*.999/1.001-1.03)
+            self.assertEqual([c.args[0] for c in market.daily_bars.call_args_list],['XLK','XLK'])
+            db.close()

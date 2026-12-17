@@ -290,6 +290,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.caption('Price targets use the first change per issuer and session. Delayed means over 15 minutes through six hours. Cuts also show long stock returns.')
             st.caption('Annual guidance is inferred from headlines. Repeated same-direction reports within seven days are suppressed. A report can describe an older event.')
             st.caption('Scored days count distinct sessions with prices. Daily mean weights each such day equally. Pending excludes failed price lookups awaiting retry.')
+            st.caption('Sector gap compares the same stock return with a sector ETF. Only covered stocks with both prices enter the sector average.')
             def study_label(cohort):
                 if cohort in ('SEC 13D', 'SEC 13G'):
                     return 'SEC ownership'
@@ -304,6 +305,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            'Group':r['cohort'], 'Recorded':r['calls'], 'Scored':r['scored'],
                            'Pending':r['calls']-r['scored']-r['retries'], 'Retry':r['retries'],
                            'Scored days':r['scored_days'], 'Beat SPY':r['wins'] if r['scored'] else None,
+                           'Sector pairs':r['sector_n'],
+                           'Sector gap':f"{r['sector_mean']*100:+.2f} pp" if r['sector_n'] else 'N/A',
                            'Daily mean':f"{r['daily_excess']*100:+.2f} pp" if r['scored'] else 'Pending',
                            'Mean excess':f"{r['mean_excess']*100:+.2f} pp" if r['scored'] else 'Pending'}
                           for r in study],hide_index=True)

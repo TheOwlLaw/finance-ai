@@ -142,7 +142,17 @@ def record(db, plan, row, version, observed):
             (policy,str(row['id']),version,tags[0],observed.isoformat(),stamp.isoformat(),cohort))
 
 
+SECTORS = {symbol: fund for fund, names in {
+    'XLK': 'AAPL MSFT NVDA AMD', 'XLE': 'XOM CVX', 'XLP': 'WMT COST KO PEP',
+    'XLF': 'JPM MA V', 'XLI': 'LMT CAT UPS', 'XLV': 'ABBV PFE UNH',
+    'XLY': 'AMZN HD', 'XLC': 'DIS',
+}.items() for symbol in names.split()}
+
+
 def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS headline_sector (
+        policy TEXT, article TEXT, fund TEXT, gap REAL, evidence TEXT,
+        attempts INTEGER DEFAULT 0, PRIMARY KEY(policy,article))""")
     db.execute('''CREATE TABLE IF NOT EXISTS headline_calls (
         policy TEXT, article TEXT, version TEXT, symbol TEXT, observed TEXT, recorded TEXT,
         cohort TEXT, session TEXT, closing TEXT, excess REAL, evidence TEXT, attempts INTEGER DEFAULT 0,
@@ -176,6 +186,37 @@ def measure(row, market, now):
     return stock['c']*.999/(stock['o']*1.001)-spy['c']/spy['o'],json.dumps(dict(bars=bars,checked=now.isoformat()))
 
 
+def price_sector(db, policies, market, now):
+    """Use the original stock prices. Missing sector data never invalidates SPY."""
+    placeholders = ','.join('?' for _ in SECTORS)
+    row = db.execute(f"""SELECT h.* FROM headline_calls h LEFT JOIN headline_sector s USING(policy,article)
+        WHERE h.policy IN (?,?,?,?,?,?) AND h.symbol IN ({placeholders})
+        AND h.excess IS NOT NULL AND h.session!='duplicate' AND s.gap IS NULL
+        AND coalesce(s.attempts,0)<5 AND julianday(h.closing)<=julianday(?)
+        ORDER BY coalesce(s.attempts,0),h.session,h.article LIMIT 1""",
+        (*policies,*SECTORS,(now-timedelta(minutes=16)).isoformat())).fetchone()
+    if not row:
+        return None
+    fund, day = SECTORS[row['symbol']], row['session']
+    key = row['policy'],row['article'],fund
+    try:
+        stock = json.loads(row['evidence'])['bars'][row['symbol']]
+        end = min(now-timedelta(minutes=16),datetime.fromisoformat(day+'T23:59:59').replace(tzinfo=NY))
+        sector = daily_prices(market.daily_bars(fund,day,end.isoformat()))[day]
+        gap = stock['c']*.999/(stock['o']*1.001)-sector['c']/sector['o']
+        evidence = json.dumps(dict(fund=fund,day=day,bar=sector,checked=now.isoformat()),allow_nan=False)
+    except Exception as exc:
+        with db:
+            db.execute("""INSERT INTO headline_sector(policy,article,fund,attempts) VALUES (?,?,?,1)
+                ON CONFLICT(policy,article) DO UPDATE SET attempts=attempts+1 WHERE gap IS NULL""",key)
+        return dict(status='missing',error=type(exc).__name__)
+    with db:
+        db.execute("""INSERT INTO headline_sector(policy,article,fund,gap,evidence) VALUES (?,?,?,?,?)
+            ON CONFLICT(policy,article) DO UPDATE SET gap=excluded.gap,evidence=excluded.evidence,
+            fund=excluded.fund WHERE gap IS NULL""",(*key,gap,evidence))
+    return dict(status='scored',fund=fund)
+
+
 def active_policies(plan):
     return (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP)
 
@@ -201,7 +242,17 @@ def scorecard(root, database):
                 sum(wins) AS wins, count(day_mean) AS scored_days, avg(day_mean) AS daily_excess,
                 sum(total)/nullif(sum(scored),0) AS mean_excess
             FROM daily GROUP BY policy, cohort ORDER BY cohort""",active_policies(plan))
-        return [dict(r) for r in rows]
+        results = [dict(r,sector_n=0,sector_mean=None) for r in rows]
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_sector'").fetchone():
+            gaps = {r['cohort']: r for r in db.execute("""SELECT cohort,count(gap) AS n,avg(gap) AS avg_gap
+                FROM headline_calls JOIN headline_sector USING(policy,article)
+                WHERE policy IN (?,?,?,?,?,?) AND session!='duplicate' AND excess IS NOT NULL
+                GROUP BY cohort""",active_policies(plan))}
+            for r in results:
+                if r['cohort'] in gaps:
+                    group = gaps[r['cohort']]
+                    r.update(sector_n=group['n'],sector_mean=group['avg_gap'])
+        return results
 
 
 def refresh(root, database, broker, news, market):
@@ -257,6 +308,7 @@ def refresh(root, database, broker, news, market):
                 with db:
                     db.execute('UPDATE headline_calls SET excess=?,evidence=? WHERE policy=? AND article=? AND excess IS NULL',
                                (*outcome,row['policy'],row['article']))
+        result['sector_pricing'] = price_sector(db, policies, market, now)
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
             FROM headline_calls WHERE policy IN (?,?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]

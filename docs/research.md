@@ -585,3 +585,9 @@ Run `python -m finance_ai.sector_neighbors research_runs/cross-market-shadow-v1/
 The worker reads at most three pages of 50 stories from [Alpaca news](https://docs.alpaca.markets/us/reference/news-3), newest update first. It stops at the last completed poll's leading article and update timestamp, the six-hour cutoff or the end of the feed. Each page keeps its own receipt time. Original publication time still determines freshness.
 
 A failed additional request, repeated token or page limit leaves the previous boundary in place and shows a coverage warning. Saved pages survive retries. More than 150 recent records or changes in ordering during retrieval can leave gaps. An overlap is a stopping rule, not proof of complete coverage.
+
+## Sector comparison for news
+
+Before the December 17 session, the study added a secondary comparison to [sector funds](https://www.ssga.com/us/en/individual/capabilities/equities/sector-investing/sector-and-industry-etfs). SPY remains the primary control. The dashboard shows the mean difference between the saved net stock return and gross sector open-to-close return on the same day. Results include only paired observations. A stock may itself contribute to its sector fund, so this difference cannot isolate the effect of a headline.
+
+The fixed research mapping covers XLK (AAPL MSFT NVDA AMD), XLE (XOM CVX), XLP (WMT COST KO PEP), XLF (JPM MA V), XLI (LMT CAT UPS), XLV (ABBV PFE UNH), XLY (AMZN HD) and XLC (DIS). The worker checks one eligible pair per cycle with up to five attempts. Missing sector prices leave SPY results intact. No sector comparison triggers orders.
