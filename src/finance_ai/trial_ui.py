@@ -271,6 +271,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     elif inventory.get('status')=='unavailable':
         st.caption('EIA inventory data unavailable. No inventory signal calculated.')
 
+    from .research_health import checks
+    collectors = checks(root,utc_now())
+    issues = [r['Collector'] for r in collectors if r['Status']!='Recent']
+    if issues:
+        st.warning('Check research coverage for ' + ', '.join(issues))
+    with st.expander('Research collector activity', expanded=bool(issues)):
+        st.dataframe(collectors,hide_index=True)
+        st.caption('Local logs only. A check becomes overdue two minutes after its expected interval. Recent activity cannot establish continuous coverage or paper execution.')
+
     with st.expander('Afternoon sector breadth'):
         from .afternoon_report import scorecard as afternoon_scores
         st.caption('RSP when at least 6 of 11 sectors beat SPY from 09:35 to noon ET, otherwise QQQ. Historical asks at 13:00 and bids at 15:50 ET. Results available after 16:06 ET. Research only, before fees and additional slippage.')

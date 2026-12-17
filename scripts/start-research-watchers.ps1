@@ -1,0 +1,44 @@
+param([Parameter(Mandatory)][string]$PythonExecutable, [switch]$InspectOnly)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$python = (Resolve-Path -LiteralPath $PythonExecutable).Path
+$jobs = [ordered]@{
+    official = 'official_watch'
+    attention = 'official_attention'
+    afternoon = 'afternoon_breadth'
+    'headline-quote' = 'headline_quote_watch'
+}
+$mutex = [Threading.Mutex]::new($false, 'Local\FinanceAIResearchStart')
+$locked = $false
+$priorPath = $env:PYTHONPATH
+try {
+    $locked = $mutex.WaitOne(0)
+    if (-not $locked) { throw 'Another research startup is in progress.' }
+    $env:PYTHONPATH = Join-Path $root 'src'
+    $logs = Join-Path $root 'logs'
+    if (-not $InspectOnly) { New-Item -ItemType Directory -Force -Path $logs | Out-Null }
+    foreach ($key in $jobs.Keys) {
+        $module = 'finance_ai.' + $jobs[$key]
+        $pattern = '\s-m\s+' + [regex]::Escape($module) + '(?:\s|$)'
+        $existing = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+            Where-Object { $_.CommandLine -match $pattern }
+        if ($existing) { Write-Output "$module already present"; continue }
+        if ($InspectOnly) { Write-Output "$module absent"; continue }
+        $arguments = @('-m',$module)
+        if ($key -in @('attention','afternoon')) { $arguments += '--watch' }
+        $out = Join-Path $logs "$key-watch.log"
+        $err = Join-Path $logs "$key-watch.err"
+        foreach ($file in @($out,$err)) {
+            if (Test-Path -LiteralPath $file) {
+                Copy-Item -LiteralPath $file -Destination ($file + '.' + [guid]::NewGuid().ToString('N'))
+            }
+        }
+        $proc = Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        if ($proc.WaitForExit(2000)) { throw "$module exited during startup. Inspect its local log." }
+        Write-Output "$module launched with process ID $($proc.Id)"
+    }
+} finally {
+    $env:PYTHONPATH = $priorPath
+    if ($locked) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
+}

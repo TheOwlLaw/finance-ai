@@ -1155,3 +1155,11 @@ Starting December 17, 2026 at 18:00 UTC, run `python -m finance_ai.official_atte
 A prediction requires a publication after the study begins, registration within six hours of publication, and exactly one recognized company in the headline vocabulary with a supported ticker. Other unrecognized companies may still appear. Suppress a second registration for that ticker for seven days. Use the first regular opening at least 15 minutes after registration.
 
 The hypothesis is that the absolute difference between the stock and SPY open-to-close percentage returns exceeds the median absolute difference over the preceding 20 trading sessions. Score after the close plus 16 minutes using adjusted SIP bars. This measures unusual movement in either direction. It cannot verify ownership, attribute causality, establish profitability or place orders. The dashboard shows current intake eligibility separately from completed and pending predictions.
+
+### Local collector activity
+
+The paper dashboard reads recent local log entries for the four standalone research processes. A warning appears when a log is missing, the last poll failed, a quote archive conflicts, or the expected polling interval plus two minutes has elapsed. A recent log cannot establish uninterrupted coverage.
+
+On Windows inspect the four processes with `./scripts/start-research-watchers.ps1 -PythonExecutable (Get-Command python.exe).Source -InspectOnly` using the project environment. Omit `-InspectOnly` to launch missing research processes and save copies of prior logs. Detection matches Python module names across local checkouts. This helper leaves the paper service, power settings and automatic startup unchanged.
+
+The first registered December 17 afternoon observation selected QQQ. The delayed SIP ask-to-bid replay returned +0.0873% for QQQ, +0.0879% for SPY and -0.0330% for RSP. The local watcher scored after a collection gap. This was one hypothetical session with no broker fills.
