@@ -664,3 +664,13 @@ Run `python -m finance_ai.leadership_mix`. Starting January 3, 2017 and ending D
 The RSP mix beat the SPY mix in just 17 of 39 full, separate 63-session windows. QQQ exposure accounts for the advantage over SPY in the full-period comparison. The historical choice of funds is retrospective.
 
 The [forward plan](../config/leadership_mix_forward_v1.json) fixes the primary comparison at 50/50 SPY and QQQ versus SPY. It also reports RSP and QQQ together and the individual funds. The local registration digest is `aff4c09a3860d7699951b4440e1ebe4b8c425b961cbaf1af4cee5efa0cef2bd2`. The scheduled measurement runs from the December 17, 2026 open through the March 19, 2027 close, independent of whether the paper worker gets a fill. Run `python -m finance_ai.leadership_forward` on the registered installation to evaluate through the last eligible close. The local worker automatically evaluates the registered comparison from 16 minutes after each close and catches up through the latest eligible session after downtime. The dashboard shows adjusted SIP returns and drawdowns separately from paper fills. A changed broker calendar or registration prevents new measurements. The comparison sends no orders. It cannot establish persistent outperformance.
+
+### Does market exposure explain the SPY and QQQ result?
+
+Run `python -m finance_ai.leadership_beta`. Estimate QQQ beta versus SPY from the 126 daily close returns before each 63-session window. Average that estimate with one for the starting mix. Scale only the side with higher beta down to the lower estimate, leaving the remainder in zero-yield cash. No leverage or intraperiod adjustments. Charge both invested sides 10 bp each way. This matches estimated initial exposure only. Realized risk can differ.
+
+Across 39 separate windows beginning January 3, 2017 and ending October 12, 2026, the mean mix advantage fell from 0.779 to 0.460 percentage points per window after matching. The adjusted mix won 21 times and had a median advantage of 0.229 points. In the 11 windows where SPY lost money, it won five times.
+
+Shifting the start by 0 through 62 sessions gave 63 overlapping schedules. The median of their mean adjusted advantages was 0.306 points. Omitting every window touching 2020 reduced it to 0.033 points, with only 35 schedules positive. Omitting any other single year left all 63 positive. This sensitivity weakens the case for persistent excess performance.
+
+The December 16, 2026 trailing estimate of 1.261 would leave 79.33% invested in the mix for this diagnostic. The registered forward comparison keeps its original weights and the paper worker does not use these estimates to size orders.
