@@ -253,6 +253,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                             st.dataframe([{'Session omitted':item['day'],'Alternative':item['alternative'] or 'Cash'}
                                           for item in changes[-5:][::-1]],hide_index=True)
                         st.caption('This measures sensitivity to individual moves. The count is not a probability.')
+                        gaps = context['overnight']
+                        switches = sum(gaps['changes'].values())
+                        st.write(f"Replaying past overnight moves changed the current choice in {switches} of {gaps['nights']} scenarios.")
+                        if switches:
+                            st.caption('Alternatives by count  ' + ', '.join(f'{k} ({v})' for k,v in gaps['changes'].items()))
+                        st.caption('Each scenario applies one historical night across all funds while holding the starting prices fixed. The paper trial still uses closing prices.')
                         change = context['first_change']
                         if change:
                             st.write(f"With unchanged closes, the first ranking change occurs after {change} sessions. The leader then becomes {context['flat'][change-1] or 'cash'}.")

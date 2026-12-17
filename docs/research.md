@@ -686,3 +686,16 @@ In a December 16 local retrieval check, the focused RSS fallback returned 75 hea
 The public official monitor scans the DOE newsroom on demand. The headline worker checks saved releases automatically. This exploratory case was selected after seeing the [Fervo conditional commitment](https://www.energy.gov/articles/energy-department-announces-43-billion-loan-fervo-energy-worlds-largest-enhanced). The [SEC issuer record](https://www.sec.gov/edgar/browse/?CIK=1853868) identifies FRVO. The amount is a ceiling. No disbursement is inferred.
 
 Only the reviewed digest of the first saved version qualifies. Registration must occur within 24 hours of publication and at or after local receipt. The first session opening at least 15 minutes after registration supplies both entry prices. Compare FRVO open to close after 10 basis points per side with gross SPY over the same interval. The worker waits at least 16 minutes after close for daily data. The headline scorecard tracks this case separately. No paper order is sent. One handpicked observation cannot establish a repeatable advantage.
+
+### Opening update to momentum
+
+Run `python -m finance_ai.overnight_rank` with the breadth panel available. Hold the original 126-session starting prices fixed and update the numerator with the following open. Execute both variants and SPY at the following session's close (the same day as the observed open). Charge both sides of each rotation and liquidate at the final close. This deliberately differs from the paper entry window to avoid assuming a fill at the opening price used to decide. The 21 overlapping rebalance schedules are sensitivity checks.
+
+| Earliest entry through October 30, 2026 | Cost per side | Median changes | Schedules beating frozen | Median cumulative gap vs frozen | Schedules beating SPY | Median cumulative gap vs SPY |
+|---|---:|---:|---:|---:|---:|---:|
+| July 6, 2016 | 10 bp | 4 | 11 | +0.71 pp | 0 | -145.97 pp |
+| July 6, 2016 | 30 bp | 4 | 10 | -0.50 pp | 0 | -183.17 pp |
+| November 30, 2021 | 10 bp | 1 | 10 | 0.00 pp | 21 | +50.25 pp |
+| November 30, 2021 | 30 bp | 1 | 10 | 0.00 pp | 21 | +37.14 pp |
+
+Rejected. The advantage over the frozen ranking is inconsistent and later performance against SPY is shared with the existing strategy. The dashboard separately applies each historical overnight return vector to the latest closing scores. On December 16, 2026, two of 180 scenarios switched DBC to IEF. This describes sensitivity only.

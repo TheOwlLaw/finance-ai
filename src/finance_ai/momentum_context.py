@@ -3,6 +3,7 @@ from datetime import date
 import json
 from pathlib import Path
 
+from .overnight_rank import stress
 from .strategy_experiment import choose_target, digest, normalize_bars
 from .timeutils import parse_timestamp
 
@@ -61,6 +62,7 @@ def load_context(root, day, expected_sha):
     result = explain({s:[bars[s][d]['c'] for d in days] for s in symbols},p['strategy'])
     if result['original'] != p['result']['original']:
         raise ValueError('Momentum choice did not reproduce')
+    result['overnight'] = stress(days,bars,p['strategy'])
     for change in result['changes']:
         change['day'] = days[change['offset']]
     return result

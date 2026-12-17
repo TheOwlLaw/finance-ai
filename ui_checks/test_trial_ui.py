@@ -168,6 +168,7 @@ class TrialUiTests(unittest.TestCase):
             self.assertEqual(list(frame['Difference']),['+1.00 pp','insufficient quotes'])
             shadow['sha'] = 'test'
             context = dict(original='DBC', positive=1, universe=8, first_change=2, flat=['DBC','IEF'],
+                           overnight=dict(nights=180,changes={'IEF':2}),
                            changes=[dict(day='2026-08-10',alternative='IEF')],
                            rows={'DBC':dict(earlier=.2,recent=-.1,month=-.05,full=.08)})
             with patch('finance_ai.trial_ui.load_context',return_value=context):
@@ -177,6 +178,8 @@ class TrialUiTests(unittest.TestCase):
                 self.assertTrue(any('1 of 126 scenarios' in m.value for m in app.markdown))
                 switches = next(t.value for t in app.dataframe if 'Session omitted' in t.value.columns)
                 self.assertEqual(switches.iloc[0]['Alternative'],'IEF')
+                self.assertFalse(app.exception)
+                self.assertTrue(any('2 of 180 scenarios' in m.value for m in app.markdown))
                 self.assertTrue(any('after 2 sessions' in m.value for m in app.markdown))
             with patch('finance_ai.trial_ui.load_context',side_effect=ValueError):
                 app.run()

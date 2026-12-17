@@ -58,3 +58,27 @@ class MomentumContextTests(TestCase):
             self.assertEqual(turnover(path),turnover(actual))
             self.assertEqual(Counter(path[:8]),Counter(actual[:8]))
             self.assertEqual(Counter(path[10:]),Counter(actual[10:]))
+
+    def test_joint_gap_and_cash(self):
+        from finance_ai.overnight_rank import stress, leader
+        plan = dict(symbols=['A','B'],lookback=2)
+        bars = {s:[dict(o=100,c=100),dict(o=80,c=100),dict(o=o,c=c)]
+                for s,o,c in [('A',100,110),('B',120,105)]}
+        self.assertEqual(stress([0,1,2],bars,plan),
+                         dict(nights=2,leader='A',changes={'cash':1,'B':1}))
+        self.assertEqual(leader({'B':1.1,'A':1.1}),'A')
+        self.assertIsNone(leader({'B':1.0}))
+
+    def test_update_trades_after_open_and_charges_both_sides(self):
+        from finance_ai.overnight_rank import replay
+        plan = dict(symbols=['A','B'],lookback=2,rebalance_sessions=21)
+        days = list(range(5))
+        bars = {s:[dict(o=100,c=100) for i in days] for s in ('A','B','SPY')}
+        bars['A'][2]['c'] = 110
+        bars['A'][3] = dict(o=110,c=100)
+        bars['B'][3] = dict(o=115,c=200)
+        bars['B'][4]['c'] = 180
+        result = replay(days,bars,plan,0,10)
+        self.assertEqual(result['changes'],1)
+        self.assertAlmostEqual(result['updated'],.9*.999/1.001-1)
+        self.assertAlmostEqual(result['frozen'],.999/1.001-1)
