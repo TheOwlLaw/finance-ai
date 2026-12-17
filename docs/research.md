@@ -908,3 +908,15 @@ After the coverage replay, run `python -m finance_ai.nasa_controls`. The compari
 | RKLB Dec 9, 2026 | +0.35 pp | 111/252 | 9/20 |
 
 All three returns reconciled with the original replay. The largest result came from the exploratory wording variant. Other news could have contributed. A separate RKLB ticker query from May 14, 2025 at 00:00 UTC through May 15 at 20:00 UTC returned zero stories, leaving competing catalysts unresolved. These counts are descriptive and do not establish causality or forecast accuracy.
+
+### Does volume improve direction confirmation?
+
+Run `python -m finance_ai.volume_confirmation` after building the dollar filter panel. For the positive 126-session momentum pick, sum the last 21 sessions of share volume signed by close-to-close price direction. Flat days contribute zero. Switch to SPY if the sum is negative and preserve cash when no asset qualifies. Compare with equal weight per session. Both replays use the prior close, next open, 21-session rotation and 10 bp per fill including liquidation.
+
+| Period | Volume rule | Day count | SPY | Volume wins vs day count | Volume wins vs SPY |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 16, 2026 | 185.36% | 202.96% | 255.45% | 9/21 | 1/21 |
+| 2017 through 2023 | 75.33% | 94.72% | 134.99% | 8/21 | 0/21 |
+| 2024 through Dec 16, 2026 | 53.95% | 66.45% | 50.24% | 8/21 | 13/21 |
+
+These are median cumulative historical returns across overlapping schedules. On December 16, DBC had five more down days than up days. Down-day volume exceeded up-day volume by 20.98% of total volume. This measure cannot identify who was selling. Both rules would select SPY. Neither beat SPY consistently across the full sample. Retain the original trial.
