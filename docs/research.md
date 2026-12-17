@@ -1223,3 +1223,16 @@ Run `python -m finance_ai.sector_volume`. Require SPY to rise below its 50-sessi
 Across 2016–December 17, 2026 the confirmed group had 34 positive SPY outcomes in 54 windows, median +1.033%, versus 33 of 62 and +0.240% otherwise. December 16 qualified first, excluding December 17 from that schedule. A separate exploratory screen requires the prior day to be a broad rally too, with its own spacing. The 19 confirmed repeats had 10 positive SPY results, median +0.515%, and only eight wins against DBC. The groups overlap and volume alone cannot establish buying intent.
 
 The local registration `ef137470156600d326d5d69225b6906dbdfeb91a7f776853e90821f6374f0a82` predicts positive net SPY from December 18 open through December 24 close. Run `python -m finance_ai.sector_volume_forward` on the registering host to check settled sessions. The repeat screen followed inspection of December 17. This is exploratory and cannot authorize trades.
+
+## Does volume improve the rally forecast?
+
+Run `python -m finance_ai.volume_increment` on the December 17 sector panel. The outcome is a positive five-session SPY return after 10 bp per side. After 30 settled observations, fit again at each signal using only completed windows. Compare the smoothed historical positive rate with ridge logistic regression on SPY daily return, distance from its 50-session average and number of advancing sectors. Add the five-sector volume indicator as the sole extra feature. Training data determine scaling, the intercept is unpenalized and the fixed ridge penalty is 4.
+
+| Sample | Scored windows | Base Brier | Price and breadth | With volume |
+|---|---:|---:|---:|---:|
+| Broad rallies | 86 | 0.24711 | 0.25066 | 0.25344 |
+| Consecutive rallies | 32 | 0.25646 | 0.26021 | 0.26333 |
+
+Lower Brier scores indicate smaller probability errors. Removing one signal year at a time from the scored rows shifts the volume minus price difference between −0.00329 and +0.00619 for broad rallies and +0.00014 to +0.00425 for repeats. This checks sensitivity without refitting. These retrospective samples overlap.
+
+December 17 gained 3.30% close to close. Only eight broad episodes rose at least that much, seven with volume confirmation. None of the 62 prior repeat episodes did. Withhold the repeat probability outside this range. Keep the December 18–24 directional registration unchanged for an honest forward check. No paper order rule uses these estimates.
