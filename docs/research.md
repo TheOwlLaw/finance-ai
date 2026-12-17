@@ -1147,3 +1147,11 @@ Run `python -m finance_ai.afternoon_costs` on the separate historical archive. P
 The mean gap against SPY was -4.552 basis points using quote midpoints and -4.738 crossing displayed spreads. The chosen fund lost 0.651 basis points to spreads on average and SPY lost 0.465. The difference explains about 4% of the observed deficit. Neither calculation includes extra fees, slippage or execution delays.
 
 Leaving out any one session produced mean gaps from -6.452 to -2.849 basis points after spreads. The worst day was December 16. It took removing the three worst days together to reach a nonnegative mean. That hindsight check is descriptive only. All observations remain in the results. The seven QQQ selections averaged -4.286 basis points versus SPY and the thirteen RSP selections averaged -4.980. These small samples do not establish future performance.
+
+### Forward test of attention around reported Trump trades
+
+Starting December 17, 2026 at 18:00 UTC, run `python -m finance_ai.official_attention --watch` alongside the official news watcher. This local process checks the latest 100 archived links every five minutes while awake. The 23 reports already collected arrived more than six hours after publication and are excluded.
+
+A prediction requires a publication after the study begins, registration within six hours of publication, and exactly one recognized company in the headline vocabulary with a supported ticker. Other unrecognized companies may still appear. Suppress a second registration for that ticker for seven days. Use the first regular opening at least 15 minutes after registration.
+
+The hypothesis is that the absolute difference between the stock and SPY open-to-close percentage returns exceeds the median absolute difference over the preceding 20 trading sessions. Score after the close plus 16 minutes using adjusted SIP bars. This measures unusual movement in either direction. It cannot verify ownership, attribute causality, establish profitability or place orders. The dashboard shows current intake eligibility separately from completed and pending predictions.

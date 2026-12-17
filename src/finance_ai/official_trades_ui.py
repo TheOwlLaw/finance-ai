@@ -26,6 +26,8 @@ def render(database: Path):
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
     with st.expander("Trump trading coverage"):
         from .official_watch import recent
+        from .official_attention import eligibility, results, utc_now
+        now = utc_now()
         try:
             latest, stories = recent()
         except (OSError, ValueError, sqlite3.Error):
@@ -34,11 +36,21 @@ def render(database: Path):
             st.caption(f"Last successful scan (UTC) {latest}. First 100 most recently discovered links. Mentions can include sales or comparisons. These reports never trigger orders.")
             if stories:
                 st.dataframe([{'First seen (UTC)':r['observed'], 'Published':r['published'],
-                               'Context':r['category'], 'Companies mentioned':', '.join(r['mentions']),
+                               'Current intake':eligibility(r,now), 'Context':r['category'], 'Companies mentioned':', '.join(r['mentions']),
                                'Original headline':r['title'], 'Source':r['url']} for r in stories],
                              hide_index=True, column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
             else:
                 st.caption("No matching headlines yet.")
+        st.caption("Fresh single-company coverage predicts a larger absolute move versus SPY than the previous 20-session median. No direction is assumed. Only one observation per ticker in seven days.")
+        try:
+            calls = results()
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning("Unable to verify the attention study.")
+        else:
+            if calls:
+                st.dataframe(calls,hide_index=True)
+            else:
+                st.caption("No registered attention predictions yet.")
     with st.expander("Reported stock purchases"):
         st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")
