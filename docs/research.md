@@ -1082,3 +1082,16 @@ Run `python -m finance_ai.retention_timing`. Delay each new DBC purchase five tr
 | Both | -51.67 | -2.72 | -79.81 |
 
 None beat matched SPY on any of the 21 overlapping recent launches. The earlier attribution identified losing positions but did not establish a timing error. The five-session delay helped slightly in the recent period and hurt over the full sample. The faster QQQ exit hurt in both periods. These variants were chosen after inspecting attribution and remain exploratory.
+
+### Does the retention result survive ETF substitutions?
+
+Run `python -m finance_ai.retention_proxies` after preparing the dollar study cache. The script checks all 2,755 sessions and confirms that the fresh adjusted SPY opens and closes match the original panel. It holds the rule, 21 staggered allocations and 10 basis point costs fixed. The full alternative set replaces QQQ, EFA, EEM, IEF, TLT, GLD and DBC with VUG, VEA, VWO, VGIT, VGLT, IAU and GSG respectively.
+
+| Median net return gap to matched SPY, percentage points | 2017 to 2023 | 2024 to Dec 16, 2026 | Full period |
+| --- | ---: | ---: | ---: |
+| Original | +54.88 | -8.21 | +59.70 |
+| VUG for QQQ | -31.60 | -17.83 | -75.98 |
+| GSG for DBC | +49.25 | -9.55 | +48.43 |
+| All seven substitutions | -40.17 | -18.19 | -88.11 |
+
+QQQ and VUG had a daily return correlation of 0.9802 on the full input panel. Both rose or both failed to rise on 92.45% of days. Substituting VUG still reversed all 21 full-period comparisons. Fund differences can change relative rankings, subsequent holdings and realized returns. These funds have distinct exposures and share the same historical period. This sensitivity test limits confidence in generalizing the original result.
