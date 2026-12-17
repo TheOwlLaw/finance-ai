@@ -1271,3 +1271,9 @@ Use the subset of original SEC Form 4 filings published from 21:00 UTC on Decemb
 | VIDA | 25% | 000149315226057231 |
 
 Run `python -m finance_ai.form4_forward --watch` on the registering host. Require all five dates for every leg for a final result. The primary calculation charges 10 bp per side on every leg. Additional estimates raise stock costs to 50 and 100 bp per side while SPY stays at 10. These are modeled costs. Actual spreads and fills can differ. This single basket does not place orders or establish repeatability.
+
+### Form 4 quote feasibility
+
+The December 17 pre-entry archive digest is `2e9d7cdf91555e348359b71032ba3df53390a777b451afdf0ae1ee40be90d2e1`. Among December 11–17 SIP observations at 09:35 Eastern, SPY passed five times and each selected stock passed zero times. ELUT had one available quote and NEPH had none within 15 seconds. SMBK and VIDA had five quotes each, with median full spreads of 269.84 and 867.30 bp respectively. Only SMBK among the four supported fractional purchases at review time.
+
+The separate December 18–24 simulation uses the first 09:35 Eastern ask and a bid five seconds before the final scheduled close. Each stock receives $25 of a $100 portfolio. Require tradability, positive quote sizes, age up to 15 seconds, no more than five seconds of skew against SPY and spreads up to 15 bp. Round nonfractional quantities down. Failed stock entries and residual dollars stay in cash. Failed required exits or missing benchmark prices leave performance unmeasured. The comparison excludes fees, distributions, splits and market impact. It does not alter the original daily forecast. Run `python -m finance_ai.form4_liquidity --watch` locally with the pinned pre-entry evidence.

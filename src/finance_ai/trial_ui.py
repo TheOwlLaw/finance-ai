@@ -479,6 +479,23 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('Waiting for the first basket check.')
 
+    with st.expander('Form 4 | Quote and allocation check'):
+        from .form4_liquidity import check as liquidity_check
+        try:
+            prior4, simulation4, _ = liquidity_check(Path(project_root))
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning('Prior Form 4 liquidity evidence unavailable.')
+        else:
+            st.caption('December 11–17 · Five sessions · Entry at 09:35 ET and exit five seconds before close. Median spreads use available quotes only. Passes require a spread of at most 15 bp and quotes within five seconds of SPY.')
+            st.dataframe(prior4,hide_index=True)
+            st.caption('Separate $100 simulation for December 18–24. Each company gets $25. Unused funds remain cash. Ask to bid without fees or distributions. No orders.')
+            st.write(simulation4['status'])
+            if 'cash' in simulation4:
+                st.write(f"Cash after entry ${simulation4['cash']:.2f} · {len(simulation4['positions'])} stocks")
+            if 'gap' in simulation4:
+                st.metric('Simulated ending value', f"${simulation4['value']:.2f}")
+                st.caption(f"SPY ending value ${simulation4['benchmark']:.2f}")
+
     with st.expander('Form 4 | Recent direct purchases'):
         from .form4_intake import report as form4_report
         from statistics import median
