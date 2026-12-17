@@ -86,6 +86,23 @@ class TrialMonitorTests(unittest.TestCase):
         self.assertAlmostEqual(sale['mid_bps'],2)
         self.assertGreater(sale['touch_bps'],0)
 
+    def test_execution_costs_weight_partial_orders_and_flag_missing_quotes(self):
+        from finance_ai.trial_ledger import execution_costs
+        books = {'strategy':dict(modeled_cost=.2),'control':dict(modeled_cost=0)}
+        buy = dict(leg='strategy',side='buy',filled_qty=.5,filled_avg_price=101,
+                   fill_comparison=dict(bid=99,ask=101))
+        sale = dict(buy,side='sell',filled_qty=.25,filled_avg_price=201,
+                    fill_comparison=dict(bid=199,ask=201))
+        result = execution_costs([buy,sale,dict(buy,filled_qty=0)],books)
+        self.assertEqual(result['strategy'],dict(filled=2,covered=2,midpoint_gap=.25,
+                                                weighted_bps=25,modeled_cost=.2))
+        self.assertIsNone(result['control']['weighted_bps'])
+        del sale['fill_comparison']
+        partial = execution_costs([buy,sale],books)['strategy']
+        self.assertEqual(partial['covered'],1)
+        self.assertIsNone(partial['midpoint_gap'])
+        self.assertIsNone(partial['weighted_bps'])
+
     def test_quote_write_failure_rolls_back_claim(self):
         self.trial.arm(NOW)
         with self.db.connect() as db:

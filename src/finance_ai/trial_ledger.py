@@ -40,6 +40,28 @@ def fill_comparison(order, quote):
                 mid_bps=sign*(fill/mid-1)*10000, touch_bps=sign*(fill/touch-1)*10000)
 
 
+def execution_costs(orders, books):
+    """Compare the same cumulative filled quantities with pre-order midpoints."""
+    result = {}
+    for leg, book in books.items():
+        filled = [o for o in orders if o['leg']==leg and o['filled_qty']>0]
+        covered = [o for o in filled if o.get('fill_comparison')]
+        gap = reference = 0.0
+        for order in covered:
+            q = order['fill_comparison']
+            mid = (q['bid']+q['ask'])/2
+            qty = order['filled_qty']
+            reference += qty*mid
+            sign = 1 if order['side']=='buy' else -1
+            gap += sign*qty*(order['filled_avg_price']-mid)
+        complete = bool(reference) and len(covered)==len(filled)
+        result[leg] = dict(filled=len(filled), covered=len(covered),
+                           midpoint_gap=gap if complete else None,
+                           weighted_bps=10000*gap/reference if complete else None,
+                           modeled_cost=book['modeled_cost'])
+    return result
+
+
 def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=None) -> dict:
     with database.connect() as c:
         c.execute('BEGIN')

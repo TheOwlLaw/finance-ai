@@ -12,6 +12,7 @@ import streamlit as st
 
 import sqlite3
 from .storage import Database
+from .trial_ledger import execution_costs
 from .momentum_context import load_context
 from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
@@ -453,10 +454,22 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'Feed':q['feed'],'Quote age (s)':round(q['age'],2),'Bid':q['bid'],'Ask':q['ask'],
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
-    if comparisons:
+    costs = execution_costs(snapshot['orders'],report['books'])
+    if any(row['filled'] for row in costs.values()):
         with st.expander('Paper fills versus pre-order quotes'):
-            st.caption('Positive values mean a worse average fill. Buys use the ask and sales use the bid. Prices can move between quote and fill. Modeled costs are excluded.')
-            st.dataframe(comparisons,hide_index=True)
+            st.caption('Each order counts once at its cumulative filled quantity. The midpoint gap measures the extra cost of paper fills at those quantities. The trial also deducts the modeled charge. Missing quotes leave the gap blank.')
+            st.dataframe([{'Allocation':leg.title(),
+                           'Orders with quotes':f"{row['covered']}/{row['filled']}",
+                           'Midpoint gap ($)':row['midpoint_gap'],
+                           'Value-weighted gap (bp)':row['weighted_bps'],
+                           'Modeled charge ($)':row['modeled_cost']}
+                          for leg,row in costs.items()], hide_index=True)
+            if all(row['midpoint_gap'] is not None for row in costs.values()):
+                difference = costs['strategy']['midpoint_gap']-costs['control']['midpoint_gap']
+                st.caption(f'Strategy minus benchmark midpoint cost is {difference:+.4f} USD before modeled charges. Positive means execution reduced the strategy lead.')
+            if comparisons:
+                st.caption('Positive values mean a worse average fill. Buys use the ask and sales use the bid. Prices can move between quote and fill. Modeled costs are excluded.')
+                st.dataframe(comparisons,hide_index=True)
     with st.expander('Trial controls and limits'):
         st.write(f"Initial virtual capital: ${plan['initial_cash_each_leg']} per allocation. Strategy loss stop: ${plan['strategy_loss_stop_dollars']}. Evaluation horizon: {plan['evaluation_sessions']} completed sessions.")
         st.caption('The worker processes stop requests. If the worker is offline, positions remain open until it runs again.')
