@@ -92,19 +92,20 @@ python deploy/private/watcher_snapshot.py backups/forward-review
 
 Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
 
-The systemd template accepts seven optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
+The systemd template accepts twelve optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
 
 ```sh
 sudo install -D -m 0644 deploy/private/finance-ai@official.service.d/10-public.conf /etc/systemd/system/finance-ai@official.service.d/10-public.conf
-for role in ownership ownership-quotes; do
+for role in ownership ownership-quotes form4 form4-forward form4-liquidity; do
   file="finance-ai@${role}.service.d/10-research.conf"
   sudo install -D -m 0644 "deploy/private/$file" "/etc/systemd/system/$file"
 done
 sudo systemctl daemon-reload
 sudo systemctl cat finance-ai@official.service finance-ai@ownership.service finance-ai@ownership-quotes.service
+sudo systemctl cat finance-ai@form4.service finance-ai@form4-forward.service finance-ai@form4-liquidity.service
 ```
 
-Confirm the override clears EnvironmentFile. All seven collector children explicitly disable automatic paper trading. Only the five market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+Confirm the official override clears EnvironmentFile. All twelve collector children explicitly disable automatic paper trading. Only the nine market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
 
 | Role | Purpose |
 | --- | --- |
@@ -115,5 +116,22 @@ Confirm the override clears EnvironmentFile. All seven collector children explic
 | replay | Noon and near-close comparisons for premarket picks |
 | ownership | SEC Item 3 review using the worker news ledger and configured contact |
 | ownership-quotes | Array Digital daily and quote comparison using the pinned registration |
+| form4 | SEC direct purchase intake using the worker ledger and SEC contact, with broker keys stripped |
+| form4-screen | Next-session screen using the ticker mapping and delayed SIP quotes |
+| form4-daily | First complete screen frozen per session and compared with SPY |
+| form4-forward | Fixed five-session basket, exits after scoring |
+| form4-liquidity | Fixed basket quote replay, exits after scoring |
+
+Before any approved cutover, stop local writers and preserve the five Form 4 archives separately.
+The watcher snapshot does not include them. Transfer only the reviewed data under
+`research_runs/{form4-intake,form4-screen-v1,form4-daily-v1,form4-forward-v1,form4-liquidity}`
+and `data/ownership_tickers.json` alongside the ledger. With writers stopped on both hosts, run
+`python deploy/private/form4_check.py` from each checkout with its project environment.
+Require the same file count and digest before starting collectors. This offline comparison
+covers the five directories and ticker mapping. Verify the database separately.
+Preserve the frozen calls even when the list is empty. Check the pinned forward registration
+and prior liquidity archive before starting either finite study. Both require the on-failure
+restart override. Check SEC contact configuration, then start intake, screen and daily
+in order. Verify the dated daily file against the last local call before retiring local backups.
 
 Start official intake before attention. Keep only one writer per role. Confirm the ownership override removes the Alpaca credentials and the ownership-quotes override restarts only on failure so the completed comparison stays stopped. The watcher snapshot includes prior headline reviews, closing checks, SEC reviews and Array quote evidence. The manual SEC XML audit cache stays on the source machine. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.

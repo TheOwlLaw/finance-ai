@@ -38,13 +38,24 @@ class PrivateHostingTests(unittest.TestCase):
             command = module.command(role)
             self.assertEqual(command[1:3], ['-m','finance_ai.'+target])
             self.assertEqual('--watch' in command, role in ('attention','afternoon','replay','ownership','ownership-quotes'))
+        for role in ('form4','form4-screen','form4-forward','form4-liquidity','form4-daily'):
+            target = 'form4_intake' if role == 'form4' else role.replace('-', '_')
+            self.assertEqual(module.command(role)[1:], ['-m','finance_ai.'+target,'--watch'])
+            override = ROOT / f'deploy/private/finance-ai@{role}.service.d/10-research.conf'
+            if role == 'form4':
+                unset = override.read_text().split('UnsetEnvironment=')[1].split()
+                self.assertTrue({'ALPACA_API_KEY','ALPACA_SECRET_KEY'} <= set(unset))
+                self.assertEqual(module.child_environment(role, {'FINANCE_AI_USER_AGENT':'sec'})
+                                 ['FINANCE_AI_USER_AGENT'], 'sec')
+            if role in ('form4-forward','form4-liquidity'):
+                self.assertIn('Restart=on-failure', override.read_text().splitlines())
         host = dict(ALPACA_API_KEY='key', ALPACA_SECRET_KEY='secret', OTHER_TOKEN='private',
                     FINANCE_AI_PAPER_ARMED='true', FINANCE_AI_AUTO_PAPER_ENABLED='true')
         for role in module.WATCHERS:
             env = module.child_environment(role, host)
             self.assertNotIn('OTHER_TOKEN', env)
             for key in ('ALPACA_API_KEY', 'ALPACA_SECRET_KEY'):
-                self.assertEqual(key in env, role not in ('official','ownership'))
+                self.assertEqual(key in env, role not in ('official','ownership','form4'))
             self.assertEqual(env['FINANCE_AI_PAPER_ARMED'], 'false')
             self.assertEqual(env['FINANCE_AI_AUTO_PAPER_ENABLED'], 'false')
         self.assertEqual(module.child_environment('worker', host), host)
