@@ -1606,3 +1606,9 @@ was more than 329 days old on first receipt. Neither would have reached
 the 0.65 cutoff by eliminating the interval between the first and third
 versions. Removing all latency overstates what article processing alone
 can achieve.
+
+### White House retrieval priority (December 18, 2026)
+
+The [news listing](https://www.whitehouse.gov/news/) supplied ten timestamps that matched archived article publication times to the second. The listing was already ordered, so this sample demonstrates agreement only. It cannot establish faster detection or better returns.
+
+Within each URL month the collector checks recent announcements first, treating unknown times as 15 minutes old for sorting only. The two-article budget and cache rotation remain in place. Only article metadata can set publication time. A standalone poll returned 11 links, ten hints and two verified publication times. Measure first observation delay on future releases before changing any trading threshold.

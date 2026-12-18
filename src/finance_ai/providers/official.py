@@ -296,11 +296,20 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
         records = [record for record in super().fetch()
                 if re.search(r"/(?:briefings-statements|presidential-actions|fact-sheets|remarks|releases)/\d{4}/\d{2}/[^/]+/?$",
                              record.canonical_url, re.I)]
-        # URL month is scheduling priority only, never a publication timestamp.
-        records.sort(key=lambda record: re.search(r'/\d{4}/\d{2}/', record.canonical_url).group(), reverse=True)
-        # Select before iterating. Slow polls can leave every item expired,
-        # otherwise the first two links can monopolize every subsequent poll.
+        from .whitehouse_listing import listing_times
+
         now = utc_now()
+        listed = listing_times(records[0].raw_content, now) if records else {}
+
+        def priority(record):
+            url = record.canonical_url
+            month = re.search(r'/\d{4}/\d{2}/', url).group()
+            # Give undated links a chance ahead of older stories. This fallback
+            # only controls retrieval order and never sets publication time.
+            age = (now - listed[url]).total_seconds() if url in listed else 900
+            return month, -age
+
+        records.sort(key=priority, reverse=True)
         urls = dict.fromkeys(r.canonical_url for r in records if self.trusted_record(r))
         unseen = [url for url in urls if url not in self._article_cache]
         expired = sorted(
@@ -313,6 +322,9 @@ class WhiteHouseAdapter(HtmlOfficialAdapter):
         for record in records:
             if record.canonical_url not in urls:
                 continue
+            if record.canonical_url in listed:
+                record = replace(record, source_metadata={**record.source_metadata,
+                    'listing_time_hint': listed[record.canonical_url].isoformat()})
             cached = self._article_cache.get(record.canonical_url)
             if record.canonical_url in scheduled:
                 scheduled.remove(record.canonical_url)
