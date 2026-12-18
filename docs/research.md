@@ -1329,3 +1329,16 @@ Run `python -m finance_ai.form4_daily --watch` alongside the screen.
 The local archive under `research_runs/form4-daily-v1` links each quote
 record to its frozen screen. The dashboard shows results after close plus
 16 minutes, subject to data availability and the watcher running.
+
+### Reporting owners and quote failures
+
+Run `python -m finance_ai.form4_diagnostics` to recover missing reporting owner
+IDs for the latest screen. Recovery requires a matching SEC document hash and
+parsed fields. The dashboard only reads local records. Keep recovered IDs
+separate from the original timestamped decisions. Distinct owners may still
+coordinate purchases or participate in one financing.
+
+For the December 18 screen, ASYS, KWY and NEPH each had two distinct owners.
+Across ten stocks and ten quote boundaries each, 68 spreads exceeded 15 bp,
+25 stock quotes were unavailable or invalid and seven passed. No stock met
+the three paired sessions rule. These observations do not establish returns.

@@ -525,6 +525,9 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Review requires fractional trading and valid paired stock and SPY quotes at both boundaries on at least three of the prior five sessions. This screen cannot submit orders.')
                 if screened['rows']:
                     st.dataframe(screened['rows'],hide_index=True)
+                    from .form4_diagnostics import explain
+                    st.caption('Buyers count distinct reporting owner IDs, including later verified IDs. Unknown IDs count unresolved filings. The ten quote checks per stock cover entry and exit separately over five sessions. These diagnostics cannot change frozen picks.')
+                    st.dataframe(explain(Path(project_root), screened), hide_index=True)
                 else:
                     st.caption('No matching purchase disclosures for this session.')
             except (OSError, ValueError, KeyError, TypeError):
