@@ -16,13 +16,12 @@ binds loopback only, records its process and logs in `logs/dashboard-session.jso
 and refuses to replace an unrelated process on the requested port. Pass
 `-PythonExecutable` and `-Port` for another local environment or unused port.
 
-The current local environment is `%USERPROFILE%\.codex\runtimes\finance-ai-dashboard`.
-It uses Streamlit 1.62, outside OneDrive: the project's existing Streamlit files were
-cloud placeholders and failed to import. Both the dashboard and the upgraded worker
-use this working interpreter, with the project source on `PYTHONPATH`. No credentials
-were copied into the dashboard code. Tested package versions are recorded in
-`ui_checks/requirements-tested.txt`. A different environment needs the project
-requirements and this compatible Streamlit version.
+The existing local services use the original finance-ai-dashboard environment
+with Streamlit 1.62 and Pillow 12.3. The review environment is separate.
+Its tested Windows Python 3.12 dependency set is in `ui_checks/requirements-tested.txt`.
+Use Streamlit 1.68 and Pillow 13 together for the reviewed setup. Check
+`python -m pip check` before switching services. Installing a new environment
+does not upgrade an already running worker. Avoid starting duplicate paper workers.
 
 UI checks run with `python ui_checks/test_trial_ui.py` from this directory in a working
 Streamlit environment. They use a temporary database and forbid Alpaca requests,

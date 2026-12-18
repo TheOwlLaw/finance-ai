@@ -7,8 +7,8 @@ name = "finance-ai-rapid-events"
 version = "0.1.0"
 description = "Public-event market research and auditable Alpaca paper trading"
 readme = "README.md"
-requires-python = ">=3.10"
-dependencies = ["numpy>=1.23", "streamlit>=1.57,<2"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.23", "streamlit>=1.68,<2", "pillow>=13.0.0"]
 
 [project.scripts]
 finance-events = "finance_ai.cli:main"

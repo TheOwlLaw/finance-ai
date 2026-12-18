@@ -132,7 +132,7 @@ class TrialUiTests(unittest.TestCase):
             symbols=['AMD'],url='https://example.org/news',source='fixture')])
         collect(market,{'AMD'},self.db.path)
         app = self.app()
-        frame = next(table.value for table in app.dataframe if 'Headline' in table.value.columns)
+        frame = next(table.value for table in app.dataframe if {'Headline','Symbols'}.issubset(table.value.columns))
         self.assertEqual(frame.iloc[0]['Symbols'],'AMD')
         self.assertEqual(frame.iloc[0]['Headline'],'Synthetic earnings release')
         self.calls.assert_not_called()
