@@ -166,13 +166,33 @@ class ProspectivePaperTrial:
         trial_orders = self.orders()
         initial_notional = self._entry_notional(self.plan['initial_cash_each_leg'])
         largest_symbol_notional = max(legs.count(symbol) for symbol in symbols) * initial_notional
+        with self.database.connect() as connection:
+            hold = connection.execute(
+                'SELECT frozen, reason FROM execution_control WHERE id=1'
+            ).fetchone()
+        frozen = bool(hold and hold['frozen'])
+        hold_type = None
+        if frozen:
+            hold_type = ('provider_health' if hold['reason']=='official provider health failure'
+                         else 'other_execution_hold')
+        def account_value(field):
+            try:
+                return float(account[field])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                return math.nan
+
+        equity = account_value('equity')
+        prior_equity = account_value('last_equity')
+        buying_power = account_value('buying_power')
         checks = {
             'account_matches': hashlib.sha256(str(account['id']).encode()).hexdigest() == state['account_hash'],
             'account_active': account['status'] == 'ACTIVE' and not (
                 account.get('account_blocked') or account.get('trading_blocked')),
-            'execution_enabled': self.executor.armed and not self.executor.kill_switch and
-                                 not self.database.execution_frozen(),
-            'buying_power_sufficient': float(account.get('buying_power', 0)) >= len(legs) * initial_notional,
+            'execution_enabled': self.executor.armed and not self.executor.kill_switch and not frozen,
+            'account_usd': account.get('currency') == 'USD',
+            'within_daily_loss_limit': (math.isfinite(equity) and math.isfinite(prior_equity) and
+                                        equity-prior_equity > -self.executor.limits.max_daily_loss),
+            'buying_power_sufficient': math.isfinite(buying_power) and buying_power >= len(legs) * initial_notional,
             'order_and_position_limits_sufficient': (
                 initial_notional <= self.executor.limits.max_order_notional
                 and largest_symbol_notional <= self.executor.limits.max_position_notional
@@ -184,6 +204,8 @@ class ProspectivePaperTrial:
         }
         return {'status': 'preflight_passed' if all(checks.values()) else 'preflight_blocked',
                 'next_open': isoformat(next_open), 'target': target, 'signal_session': preview['signal_session'],
+                'execution': {'armed': self.executor.armed, 'kill_switch': self.executor.kill_switch,
+                              'hold': hold_type},
                 'checks': checks, 'live_quote_check': 'pending_entry_window'}
 
     def _entry_notional(self, cash):

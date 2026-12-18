@@ -50,6 +50,13 @@ At initial publication the maintainer's trial was armed but had no fills. A fres
 
 Run `finance-events trial-preflight` after the previous regular-session close has settled to check readiness for the first paper entry. The command uses the next session from the broker calendar to preview the signal, checks account identity, capacity, and candidate assets, and leaves trial signals and orders untouched. The first live cycle performs the quote and spread checks during the frozen entry window.
 
+The preflight also checks USD denomination, finite buying power and the
+account's current daily loss against the configured limit. The execution
+section distinguishes the local arming flag, kill switch, provider-health
+freeze and other execution holds. A provider freeze can persist until the
+worker completes its next healthy cycle. The preflight never clears holds.
+Its after-hours result is a snapshot and cannot guarantee an opening fill.
+
 ## New hypotheses
 
 ### Earnings reaction continuation

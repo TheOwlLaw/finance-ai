@@ -155,6 +155,35 @@ class PaperTrialTests(unittest.TestCase):
         with self.db.connect() as connection:
             self.assertEqual(connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0], before)
 
+    def test_preflight_identifies_hold_without_clearing_it(self):
+        self.arm()
+        clock = dict(is_open=False, timestamp=NOW.replace(hour=22).isoformat(),
+                     next_open=(NOW+timedelta(days=1)).replace(minute=30).isoformat())
+        with patch.object(self.broker, 'clock', return_value=clock):
+            for reason, code in [('official provider health failure','provider_health'),
+                                 ('private diagnostic','other_execution_hold')]:
+                self.db.set_execution_frozen(True,reason)
+                result = self.trial.entry_preflight()
+                self.assertEqual(result['status'],'preflight_blocked')
+                self.assertEqual(result['execution']['hold'],code)
+                self.assertTrue(self.db.execution_frozen())
+                self.assertNotIn('private diagnostic',str(result))
+        self.assertEqual(self.broker.submit_calls,0)
+
+    def test_preflight_rejects_daily_loss_and_nonfinite_power(self):
+        self.arm()
+        clock = dict(is_open=False, timestamp=NOW.replace(hour=22).isoformat(),
+                     next_open=(NOW+timedelta(days=1)).replace(minute=30).isoformat())
+        account = dict(self.broker.account(),buying_power='inf',currency='CAD',
+                       equity=10000-self.trial.executor.limits.max_daily_loss)
+        with patch.object(self.broker, 'clock', return_value=clock), patch.object(
+                self.broker,'account',return_value=account):
+            result = self.trial.entry_preflight()
+        self.assertEqual(result['status'],'preflight_blocked')
+        for key in ('buying_power_sufficient','within_daily_loss_limit','account_usd'):
+            self.assertFalse(result['checks'][key])
+        self.assertEqual(self.broker.submit_calls,0)
+
     def test_elapsed_window_and_grouped_quote_restrictions(self):
         from finance_ai.trial_ledger import read_trial_snapshot
         self.arm()
