@@ -222,6 +222,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.caption(f"SPY {dollar['returns']['SPY']:+.2%} / DBC {dollar['returns']['DBC']:+.2%}")
                 if dollar.get('next_check'):
                     st.caption('Next eligible update at '+local_time(dollar['next_check']))
+    from .open_comparison import ROOT as comparison_root, history as quote_history
+    if (Path(project_root)/comparison_root/'registration.json').exists():
+        with st.expander('Opening quotes | 21 sessions vs SPY'):
+            st.caption('Dec 18, 2026 to Jan 21, 2027 at 09:35 Eastern. Simulated price returns (%) from the entry ask to each bid, less 10 bp per side. The 50/50 portfolio starts equally in SPY and QQQ. Excludes dividends and split adjustments. No orders.')
+            try:
+                comparison = quote_history(Path(project_root))
+                if comparison:
+                    st.dataframe(comparison[::-1], hide_index=True)
+                else:
+                    st.caption('Waiting for the first delayed quote check.')
+            except (ValueError, KeyError, TypeError, OSError):
+                st.warning('Unable to verify the scheduled quote comparison.')
     leadership = cycle.get('leadership')
     if leadership:
         with st.expander('Fixed allocations vs SPY'):

@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = (Resolve-Path -LiteralPath $PythonExecutable).Path
 $jobs = [ordered]@{
+    'open-comparison' = 'open_comparison'
     official = 'official_watch'
     attention = 'official_attention'
     replay = 'noon_checks'
@@ -26,6 +27,7 @@ try {
     $logs = Join-Path $root 'logs'
     if (-not $InspectOnly) { New-Item -ItemType Directory -Force -Path $logs | Out-Null }
     foreach ($key in $jobs.Keys) {
+        if ($key -eq 'open-comparison' -and !(Test-Path (Join-Path $root 'research_runs/open-comparison-v1/registration.json'))) { continue }
         $module = 'finance_ai.' + $jobs[$key]
         $pattern = '\s-m\s+' + [regex]::Escape($module) + '(?:\s|$)'
         $existing = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
@@ -33,7 +35,7 @@ try {
         if ($existing) { Write-Output "$module already present"; continue }
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
-        if ($key -in @('attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
+        if ($key -in @('open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {

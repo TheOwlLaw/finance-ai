@@ -1478,3 +1478,26 @@ The December 17 forecast was +0.268 percentage points against a training
 mean of +0.429. Moving the last training exit back zero through 20 sessions
 gave +0.151 to +0.968 points. This range measures sensitivity to training
 dates, with no probability interpretation. Reject for paper execution.
+
+### Opening comparison for December 17 signals
+
+The local registration under `research_runs/open-comparison-v1` has digest
+`bfc819635832420be29f7a088f365d709b73f6b0f3da6eb83ce650bf6263d8d8`.
+Run `python -m finance_ai.open_comparison --watch` with that archive. The
+Windows research launcher includes the job when registration exists.
+
+Use the December 18, 2026 ask and January 21, 2027 bid at five minutes
+after each open, 21 sessions apart. Compare DBC (paper target), IEF
+(cross-market alternative), QQQ (regression selection), SPY and an initially
+equal QQQ/SPY allocation. The fixed comparison charges 10 bp per side
+in addition to crossing spreads. Each interim bid is a hypothetical
+liquidation, with no rebalancing. Use delayed SIP quotes strictly before
+each boundary, at most 15 seconds old, 15 bp wide and 10 seconds apart.
+An invalid entry invalidates the whole study. Missing marks stay missing.
+Transport failures retry. The watcher can recover earlier observations
+after sleep while historical quotes remain available.
+
+This is a price-only comparison. Flag any split or distribution before
+interpreting gaps. It cannot recover missed broker fills or make orders.
+The local observer uses a separate archive from the 63-session allocation
+study. Preserve it separately during any future host migration.
