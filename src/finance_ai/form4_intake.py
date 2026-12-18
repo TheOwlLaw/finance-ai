@@ -25,6 +25,16 @@ ROOT = Path('research_runs/form4-intake')
 LIMIT = 2000000
 
 
+def transaction_day(value):
+    """Keep the reported calendar day for XML dates with optional timezone."""
+    match = re.fullmatch(
+        r'([0-9]{4}-[0-9]{2}-[0-9]{2})(?:Z|[+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00))?',
+        value or '')
+    if not match:
+        raise ValueError('Invalid Form 4 transaction date')
+    return date.fromisoformat(match[1]).isoformat()
+
+
 def parse(raw, cik):
     if len(raw)>LIMIT or b'<!DOCTYPE' in raw.upper() or b'\x00' in raw:
         raise ValueError('Unsupported document')
@@ -48,7 +58,7 @@ def parse(raw, cik):
         price = number(tx.findtext('transactionAmounts/transactionPricePerShare/value',''))
         if min(qty,price)<=0:
             raise ValueError('Nonpositive purchase')
-        amounts.append(dict(day=date.fromisoformat(tx.findtext('transactionDate/value')).isoformat(),
+        amounts.append(dict(day=transaction_day(tx.findtext('transactionDate/value')),
                             shares=str(qty),price=str(price),
                             direct=tx.findtext('ownershipNature/directOrIndirectOwnership/value')=='D',
                             security=tx.findtext('securityTitle/value','')))
