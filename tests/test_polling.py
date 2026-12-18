@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
@@ -13,6 +14,7 @@ class PollingTests(unittest.TestCase):
         source.fetch.return_value = []
         source.fetch_schedule.side_effect = [TimeoutError(), [], ['release'], ['refresh'], ['forced']]
         database = Mock()
+        database.ingestion_session.side_effect = nullcontext
         database.store_scheduled_releases.return_value = 1
         database.refresh_decision_analytics.return_value = {'traces': 0, 'new_shadows': 0}
         service = ObserverService(database, [source], Mock())
@@ -28,6 +30,7 @@ class PollingTests(unittest.TestCase):
             service.run_once(force=True)
         self.assertEqual(source.fetch_schedule.call_count, 5)
         self.assertEqual(source.fetch.call_count, 6)
+        self.assertEqual(database.ingestion_session.call_count, 6)
 
     def test_feed_retry_budget(self):
         for code, expected in [(404, 1), (429, 1), (408, 3), (503, 3)]:

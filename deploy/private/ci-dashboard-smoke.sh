@@ -7,17 +7,19 @@ if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_ENVIRONMENT:-}" != github-hoste
 fi
 
 unit='finance-ai@dashboard.service'
+worker='finance-ai@worker.service'
+intake='finance-ai@form4.service'
 root='/srv/finance-ai'
 status_file="$root/logs/dashboard-session.json"
 
 cleanup() {
   outcome=$?
   if (( outcome != 0 )); then
-    sudo systemctl status "$unit" --no-pager || true
+    sudo systemctl status "$unit" "$worker" "$intake" --no-pager || true
     sudo journalctl -u "$unit" --no-pager -n 50 || true
-    sudo find "$root/logs" -maxdepth 1 -name 'dashboard-*.err.log' -exec tail -n 30 {} + || true
+    sudo find "$root/logs" -maxdepth 1 -name '*.err.log' -exec tail -n 30 {} + || true
   fi
-  sudo systemctl stop "$unit" || true
+  sudo systemctl stop "$unit" "$worker" "$intake" || true
   sudo rm -f /etc/finance-ai/ready
 }
 trap cleanup EXIT
@@ -33,6 +35,14 @@ sudo "$root/.venv/bin/python" -m pip install -e "$root" pillow==13.0.0
 sudo install -m 600 deploy/private/host.env.example /etc/finance-ai/host.env
 sudo install -m 644 deploy/private/finance-ai@.service /etc/systemd/system/
 sudo systemd-analyze verify /etc/systemd/system/finance-ai@.service
+sudo install -D -m 644 deploy/private/finance-ai@form4.service.d/10-research.conf /etc/systemd/system/finance-ai@form4.service.d/10-research.conf
+# No broker secrets or external connections in the worker/collector test.
+for role in "$worker" "$intake"; do
+  sudo mkdir -p "/run/systemd/system/$role.d"
+  printf '%s\n' '[Service]' 'PrivateNetwork=yes' 'Restart=no' \
+    'UnsetEnvironment=ALPACA_API_KEY ALPACA_SECRET_KEY' | \
+    sudo tee "/run/systemd/system/$role.d/90-ci.conf" >/dev/null
+done
 sudo systemctl daemon-reload
 
 # The ready marker is a manual act on a real host. Here it is scoped to CI.
@@ -67,3 +77,30 @@ second_pid="$(sudo "$root/.venv/bin/python" -c 'import json,sys; print(json.load
 test "$first_pid" != "$second_pid"
 sudo systemctl stop "$unit"
 test -z "$(ss -H -ltn '( sport = :8501 )')"
+
+# Exercise the actual worker and the read-only intake against the same empty ledger.
+sudo systemctl start "$worker"
+for attempt in {1..60}; do
+  worker_log="$(sudo find "$root/logs" -name 'worker-*.err.log' -print -quit)"
+  sudo systemctl is-active --quiet "$worker"
+  if sudo grep -q 'cycle_complete' "$worker_log" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+sudo grep -q 'cycle_complete' "$worker_log"
+sudo systemctl start "$intake"
+state="$root/research_runs/form4-intake/coverage.state"
+for attempt in {1..20}; do
+  sudo systemctl is-active --quiet "$intake"
+  if sudo test -s "$state"; then break; fi
+  sleep 1
+done
+sudo "$root/.venv/bin/python" - "$state" <<'PY'
+import json
+import sys
+from pathlib import Path
+state = json.loads(Path(sys.argv[1]).read_bytes())
+assert state['eligible'] == state['pending'] == state['invalid'] == 0
+PY
+sudo systemctl stop "$intake" "$worker"
