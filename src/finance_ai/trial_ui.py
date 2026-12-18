@@ -230,6 +230,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 comparison = quote_history(Path(project_root))
                 if comparison:
                     st.dataframe(comparison[::-1], hide_index=True)
+                    if comparison[-1]['Status'] in ('Interim','Final'):
+                        from .open_distributions import display as distributions
+                        try:
+                            checked, estimates = distributions(Path(project_root),comparison)
+                            st.caption('Supplemental estimate through '+comparison[-1]['Date']+
+                                       '. Includes gross ordinary cash distributions after entry, without reinvestment. Provider data can arrive late. Checked '+checked)
+                            st.dataframe(estimates,hide_index=True)
+                        except (ValueError, KeyError, OSError, TypeError):
+                            st.warning('Distribution estimate pending or requires review. Check corporate actions before comparing price returns.')
                 else:
                     st.caption('Waiting for the first delayed quote check.')
             except (ValueError, KeyError, TypeError, OSError):

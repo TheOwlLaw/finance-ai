@@ -120,6 +120,8 @@ if __name__=='__main__':
         while True:
             try:
                 done = cycle()
+                from .open_distributions import refresh
+                refresh(Path('.'),clients()[1])
                 print(utc_now().isoformat(),history(Path('.'))[-1:] or 'Waiting for entry',flush=True)
                 if done or '--watch' not in sys.argv:
                     break

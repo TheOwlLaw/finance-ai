@@ -1501,3 +1501,19 @@ This is a price-only comparison. Flag any split or distribution before
 interpreting gaps. It cannot recover missed broker fills or make orders.
 The local observer uses a separate archive from the 63-session allocation
 study. Preserve it separately during any future host migration.
+
+#### Supplemental cash distributions
+
+The opening comparison watcher checks corporate actions on new observations
+and at six-hour intervals while active. The separate `actions.json` cache
+covers a 90-day buffer on each side to capture delayed processing. The
+primary price-return series remains unchanged.
+
+Count ordinary cash dividends only when entry date < ex-date <= mark date.
+Divide the gross per-share cash amount by the entry ask including modeled
+buy costs. Average the two component accruals for the equal split. Do not
+reinvest or credit the paper account. Hold the supplement for manual
+review if events are duplicated, special, or noncash. Late corrections
+can change the estimate. After the watcher finishes, run
+`python -m finance_ai.open_distributions` to refresh the cache when due.
+See the [SEC ex-dividend date explanation](https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and).
