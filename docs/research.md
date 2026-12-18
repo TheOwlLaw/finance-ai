@@ -1626,3 +1626,15 @@ Run `python -m finance_ai.opening_quotes --through 2026-12-18`. For each start, 
 | 18 | -9.293 | -10.966 |
 
 December 18 had zero local poll starts in the window. Historical IEX quotes passed together on 583 of 600 seconds. DBC had 17 invalid or stale observations. Both passed twice on 568 of 595 possible starts. These are overlapping samples of displayed prices, with no simulated fills or trial credit. Five days cannot establish a timing advantage. Keep the trial schedule fixed and record actual start delays when comparing results.
+
+### Can one sector flip the afternoon choice?
+
+Run `python -m analysis.afternoon_margin` from the project root after preparing the 63-session afternoon archive above. The alternative buys SPY whenever exactly five or six sectors beat SPY in the morning. On these days a single sector could reverse the original selection. All other choices and the 13:00 ask to 15:50 bid convention stay fixed.
+
+| 2026 period | Switches | Improved | Original mean (bp) | Alternative mean (bp) | Alternative minus SPY (bp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sep 17 to Nov 16 | 8 | 3 | 2.653 | 1.733 | 4.107 |
+| Nov 17 to Dec 16 | 4 | 3 | -12.748 | -11.520 | -3.509 |
+| All 63 afternoons | 12 | 6 | -2.236 | -2.474 | 1.689 |
+
+Means include unchanged afternoons. The fallback lost 0.238 bp per session relative to the original. Removing its single most favorable switch left a loss of 0.634 bp per remaining session. Both periods had already been examined during earlier research, so this is exploratory. The recent improvement rests on four switches. Keep the original observation rule and leave the paper portfolio unchanged.
