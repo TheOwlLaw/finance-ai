@@ -96,7 +96,7 @@ def read(root, name):
     return data
 
 
-def simulate(assets, entry, exit_quotes=None):
+def simulate(assets, entry, exit_quotes=None, *, allocation=25):
     # No reallocations. A failed stock entry stays in cash for the full period.
     if not inspect(entry['SPY'],entry['SPY'])[1]:
         return dict(status='No valid benchmark entry')
@@ -104,7 +104,7 @@ def simulate(assets, entry, exit_quotes=None):
     for s, asset in assets.items():
         if s=='SPY' or not asset['tradable'] or not inspect(entry[s],entry['SPY'])[1]:
             continue
-        units = 25 / entry[s]['ask']
+        units = allocation / entry[s]['ask']
         qty = units if asset['fractionable'] else int(units)
         if qty:
             positions[s] = qty

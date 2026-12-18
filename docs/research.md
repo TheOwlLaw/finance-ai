@@ -1310,3 +1310,22 @@ Of the original 100 observations, 46 lacked usable quotes, 50 exceeded the sprea
 Run `python -m finance_ai.form4_screen --watch` with the Form 4 collector and local SEC ticker mapping. During the overnight interval starting 16 minutes after the regular close, the screen checks for new filings every 15 minutes until 15 minutes before the next open. Each filing must be published from 15 minutes before the previous session open and screened before the next cutoff. Combine accessions by issuer ticker and require an unambiguous CIK match.
 
 A review candidate must be tradable and fractional at the asset check. Require both the stock and SPY to pass the spread, age and timing tests at five minutes after open and five seconds before close on at least three of the preceding five sessions. This exploratory threshold follows inspection of earlier liquidity failures. It does not authorize orders or change registered portfolios. Ten companies entered the first December 18 screen, all with zero paired passes. The latest report is a snapshot and may change as notices arrive.
+
+### Daily Form 4 comparison
+
+The first complete screen captured by the daily watcher before open minus
+15 minutes is final. Later updates remain visible for research. Sessions
+without a captured screen are missing observations. The first session
+(December 18, 2026) was registered after seeing the empty shortlist.
+
+Each session starts with a simulated $100 split equally among qualifying
+stocks. Buy at the SIP ask five minutes after open and sell at the bid five
+seconds before close. SPY follows the same schedule. The replay includes
+spread costs only and assumes fractional fills. Invalid entries leave that
+allocation in cash. Missing held exits or benchmark quotes leave the session
+unmeasured. Report cash days separately from invested days. No orders are sent.
+
+Run `python -m finance_ai.form4_daily --watch` alongside the screen.
+The local archive under `research_runs/form4-daily-v1` links each quote
+record to its frozen screen. The dashboard shows results after close plus
+16 minutes, subject to data availability and the watcher running.
