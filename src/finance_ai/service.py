@@ -105,7 +105,9 @@ class ObserverService:
                     except Exception as exc:
                         schedule_error = f"schedule: {type(exc).__name__}: {exc}"
                 try:
+                    fetch_started = utc_now()
                     records = source.fetch()
+                    fetched_at = utc_now()
                 finally:
                     search_kind = getattr(source,'search_kind',None)
                 for record in records:
@@ -143,10 +145,19 @@ class ObserverService:
                         totals["theses"] += self._classify(event_id, self.database.event_version(event_id), event, estimate.score)
                     created += int(is_created)
                     versions += int(is_version)
+                # Resume can occur mid-request or after retrieval. Preserve the
+                # evidence, but require a new poll after a full entry-window gap.
+                processed_at = utc_now()
+                interrupted = (not fetch_started <= fetched_at <= processed_at or
+                               (processed_at - fetch_started).total_seconds() >= 600)
+                if interrupted:
+                    schedule_error = 'poll interrupted or clock changed' + (
+                        f' | {schedule_error}' if schedule_error else '')
                 status = "degraded" if schedule_error else "ok"
                 self.database.finish_ingestion(run_id, status, seen, created, schedule_error, search_kind=search_kind)
                 cursor = source.cursor(records) if hasattr(source, "cursor") else None
-                self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, True, cursor)
+                self.database.mark_provider_poll(source.name, min(fetched_at, processed_at),
+                                                 polling_seconds, not interrupted, cursor)
             except Exception as exc:
                 self.database.finish_ingestion(run_id, "error", seen, created, f"{type(exc).__name__}: {exc}", search_kind=search_kind)
                 self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, False)
