@@ -1612,3 +1612,17 @@ can achieve.
 The [news listing](https://www.whitehouse.gov/news/) supplied ten timestamps that matched archived article publication times to the second. The listing was already ordered, so this sample demonstrates agreement only. It cannot establish faster detection or better returns.
 
 Within each URL month the collector checks recent announcements first, treating unknown times as 15 minutes old for sorting only. The two-article budget and cache rotation remain in place. Only article metadata can set publication time. A standalone poll returned 11 links, ten hints and two verified publication times. Measure first observation delay on future releases before changing any trading threshold.
+
+### Opening delay sensitivity, December 14 through 18
+
+Run `python -m finance_ai.opening_quotes --through 2026-12-18`. For each start, scan forward one second at a time until both quotes pass at that second and five seconds later. Compare DBC ask divided by SPY ask at the recheck against the same ratio at the first qualifying recheck from 09:35 Eastern. Positive values mean DBC became relatively more expensive. All three starts passed immediately on each day.
+
+| December | One minute later (bp) | Five minutes later (bp) |
+| --- | ---: | ---: |
+| 14 | -14.128 | -14.031 |
+| 15 | 4.998 | 3.998 |
+| 16 | -9.596 | -24.378 |
+| 17 | -2.319 | -15.850 |
+| 18 | -9.293 | -10.966 |
+
+December 18 had zero local poll starts in the window. Historical IEX quotes passed together on 583 of 600 seconds. DBC had 17 invalid or stale observations. Both passed twice on 568 of 595 possible starts. These are overlapping samples of displayed prices, with no simulated fills or trial credit. Five days cannot establish a timing advantage. Keep the trial schedule fixed and record actual start delays when comparing results.

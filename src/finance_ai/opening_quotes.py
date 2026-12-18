@@ -88,6 +88,31 @@ def delayed_buys(legs, lag=5, budget_bps=10):
     return dict(valid=stats['both_twice'],budget_bps=budget_bps,cost_bps=costs)
 
 
+def relative_entry_delay(legs, delays=(60, 300), lag=5):
+    """Change in DBC/SPY ask ratio versus the first passing recheck, in bp."""
+    left, right = (legs[s] for s in ('DBC', 'SPY'))
+    size = len(left['status'])
+    if any(len(leg[k]) != size for leg in (left, right) for k in ('status', 'observations')):
+        raise ValueError('Misaligned quote observations')
+    if not 0 < lag < size or any(d < 0 for d in delays):
+        raise ValueError('Invalid timing grid')
+
+    def entry(start):
+        for i in range(start, size - lag):
+            if all(leg['status'][j] == 'ok' for leg in (left, right) for j in (i, i + lag)):
+                j = i + lag
+                return j, left['observations'][j][1] / right['observations'][j][1]
+        return None
+
+    base = entry(0)
+    results = {}
+    for delay in delays:
+        later = entry(delay)
+        results[delay] = None if later is None else dict(
+            second=later[0], change_bps=round(10000 * (later[1] / base[1] - 1), 3))
+    return dict(first_second=base[0] if base else None, delays=results)
+
+
 def require_elapsed(end, now):
     if now < end + timedelta(minutes=16):
         raise ValueError('Wait for the completed opening window and data delay')
@@ -119,7 +144,7 @@ def main():
         legs = {s:sample(quotes(market,s,start,end),times,s,plan) for s in ('DBC','SPY')}
         stats = paired(legs['DBC']['status'],legs['SPY']['status'])
         report['days'][row['date']] = dict(first=first.isoformat(),legs=legs,stats=stats,delayed=delayed_buys(legs))
-        print(row['date'],stats['both'],report['days'][row['date']]['delayed'],flush=True)
+        print(row['date'],stats['both'],relative_entry_delay(legs),report['days'][row['date']]['delayed'],flush=True)
     path = Path('research_runs')/('opening-quotes-'+digest(report)[:16]+'.json')
     if not path.exists():
         with path.open('x') as f:
