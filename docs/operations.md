@@ -385,3 +385,17 @@ This feed is isolated from order submission, forecast selection and external cla
 The trial claims a planned order in SQLite immediately before sending it. A crash between the claim and the network call, a lost reply or a delayed broker lookup can leave a submission unresolved. The worker keeps looking up the original client order ID and does not repeat the submission. This can leave an order waiting indefinitely even when no request reached the broker.
 
 For a persistent unresolved order, compare the original ID in the local trial journal against the paper broker's complete order history, including closed orders, fills and current positions. An empty open-orders list alone is insufficient. Keep the trial on hold if the histories disagree. Do not delete the journal, force the status to planned or submit a replacement. If broker history never resolves the original ID, manual reconciliation is required before resuming that trial.
+
+## Measuring missed entry windows on Windows
+
+From the project root with the editable environment active, run
+`./scripts/measure-entry-sleep.ps1 -PythonExecutable (Get-Command python).Source`.
+This read-only diagnostic compares Windows Power-Troubleshooter events with the
+last 30 completed broker sessions and the configured trial window. It passes
+sleep times through memory and prints only summary counts and the last three
+trial classifications. It does not change power settings or place orders.
+
+The two comparison windows begin at noon Eastern and 15 minutes before
+the session close. The sample may include dates before the trial started.
+Sleep counts describe hosting availability. Absence of a sleep record cannot
+establish uptime, network access or order eligibility.
