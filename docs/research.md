@@ -1417,3 +1417,31 @@ averaged +0.50%. These event averages do not decompose compound returns.
 At the December 17 close, SPY had lost 5.59% and IEF had gained 1.44%
 over 63 sessions with daily correlation -0.339. The rule selected IEF.
 Reject for the paper strategy given the persistent shortfall versus SPY.
+
+### Semiconductor leadership as a signal for QQQ versus SPY
+
+Run `python -m finance_ai.chip_leadership` with Alpaca SIP access. A rise
+in SOXX relative to XLK over 63 sessions using adjusted closes selects QQQ.
+Otherwise hold SPY. Use the following open, carry unchanged positions and
+rebalance every 21 sessions. Sell at the last complete block's closing price.
+Data end December 17, 2026. Partial trailing blocks are excluded, so dates
+vary by schedule. Figures are median cumulative returns across 21 overlapping
+start offsets, with 10 bp per side unless specified.
+
+| Period | Rule | SPY | QQQ | Drifting 50/50 | Wins vs SPY | Wins vs 50/50 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2017–2026 | 315.43% | 267.08% | 462.52% | 364.03% | 21 | 1 |
+| 2017–2023 | 164.07% | 131.83% | 244.36% | 187.77% | 21 | 0 |
+| 2024–2026 | 53.89% | 54.93% | 59.08% | 57.37% | 10 | 3 |
+| 2017–2026 at 30 bp | 268.32% | 265.61% | 460.28% | 362.18% | 12 | 0 |
+
+Two hindsight controls examine timing. Set the starting QQQ weight to the
+fraction of blocks spent in QQQ and let both holdings drift. The rule lost
+all 21 full-period comparisons. Separately rotate the sequence of decisions
+by each nonzero block offset, preserving block counts and recomputing costs
+because the endpoint switch can change. The rule beat a median 35.04% of
+rotations. These are descriptive controls on reused history.
+
+The December 17 SOXX/XLK ratio was down 4.03% over 63 sessions, indicating
+SPY. The full-period premium over SPY is consistent with exposure to QQQ.
+Reject the timing rule for paper execution.
