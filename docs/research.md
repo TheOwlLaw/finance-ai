@@ -1382,3 +1382,38 @@ Mean excess was +1.25 pp with a mean investment return of -3.13%.
 Both DBC observations came from the same two-month period. This sample
 cannot justify changing the paper strategy. The replay uses opening prices
 and cannot establish actual fills in the paper entry window.
+
+### Does negative stock and Treasury correlation improve defensive timing?
+
+Run `python -m finance_ai.bond_hedge` after building the dollar-filter panel.
+Every 21 sessions, hold SPY if its 63-session return is positive. Otherwise
+hold IEF only if its return over that window is positive and the Pearson
+correlation of its 63 daily returns with SPY is negative. Hold idle cash
+otherwise. Compare with using cash on every exit and with dropping the
+correlation condition. Signals use prior adjusted closes and simulated fills
+use next opens. Include liquidation and 10 bp per side unless specified.
+
+The table reports median cumulative returns across 21 starting schedules.
+Schedules overlap. The two shorter samples restart from cash. All samples
+are exploratory and end no later than December 16, 2026.
+
+| Sample | Correlation rule | Cash on exit | Rising IEF only | Existing momentum | SPY |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017–2026 | 132.61% | 125.80% | 125.81% | 148.77% | 255.45% |
+| 2017–2023 | 64.23% | 63.46% | 62.46% | 61.67% | 134.99% |
+| 2024–2026 | 37.60% | 39.05% | 38.03% | 55.71% | 50.24% |
+| 2017–2026 at 30 bp | 119.07% | 117.82% | 109.52% | 110.55% | 254.03% |
+
+The rule trailed SPY on all 21 schedules in every comparison. Median maximum
+drawdown from 2024 was 10.04% versus 18.75% for SPY. The cash alternative
+also had a 10.04% median maximum drawdown.
+
+Separately take the first signal of each defensive type and skip the next
+20 sessions within that type. Measure next open to the 21st close after
+10 bp each side. Different types may overlap. IEF won 5 of 17 comparisons,
+averaging +0.18% versus +1.71% for SPY. Cash won 12 of 26, while SPY
+averaged +0.50%. These event averages do not decompose compound returns.
+
+At the December 17 close, SPY had lost 5.59% and IEF had gained 1.44%
+over 63 sessions with daily correlation -0.339. The rule selected IEF.
+Reject for the paper strategy given the persistent shortfall versus SPY.
