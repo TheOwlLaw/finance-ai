@@ -1357,3 +1357,28 @@ Recovered context never rewrites earlier decisions.
 Both KWY filings in the December 18 screen describe an employee purchase plan.
 ASYS had no linked notes and NEPH had price explanations. Neither observation
 establishes independent discretion. No eligibility thresholds changed.
+
+### Momentum that expires by the next rebalance
+
+Run `python -m finance_ai.expiring_momentum` with the dollar-filter cache.
+At the December 17 close, DBC led over 126 sessions but every fund was flat
+or down over 105. The comparison close in 21 sessions is the close 105 sessions
+ago. Relative to December 17, IEF needed about +0.603%, DBC +1.302% and
+SPY +3.795% to reach zero momentum. Crossing zero alone cannot guarantee
+selection. These are conditional thresholds using adjusted prices.
+
+The exploratory replay from 2017 through December 16, 2026 used the first
+matching close, then skipped 20 sessions. Enter next open and exit at the
+21st close, with 10 bp each side on both legs. Of 32 matching dates, three
+non-overlapping outcomes were complete and December 11 remained pending.
+
+| Signal | Leader | Net return | Difference vs SPY | Cash signal at exit |
+| --- | --- | ---: | ---: | --- |
+| 2018-10-26 | QQQ | -3.57% | -3.18 pp | Yes |
+| 2022-08-02 | DBC | +0.07% | +3.95 pp | No |
+| 2022-08-31 | DBC | -5.90% | +3.00 pp | Yes |
+
+Mean excess was +1.25 pp with a mean investment return of -3.13%.
+Both DBC observations came from the same two-month period. This sample
+cannot justify changing the paper strategy. The replay uses opening prices
+and cannot establish actual fills in the paper entry window.

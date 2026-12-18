@@ -369,6 +369,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                             st.caption('Alternatives by count  ' + ', '.join(f'{k} ({v})' for k,v in gaps['changes'].items()))
                         st.caption('Each scenario applies one historical night across all funds while holding the starting prices fixed. The paper trial still uses closing prices.')
                         change = context['first_change']
+                        if context.get('hurdles') and context['original'] and context['flat'][-1] is None:
+                            st.write('Return needed to cross zero momentum in 21 sessions')
+                            st.dataframe([{'Fund': symbol, 'Break-even return (%)': round(rate*100, 3)}
+                                          for symbol, rate in sorted(context['hurdles'].items(), key=lambda x:x[1])],
+                                         hide_index=True)
+                            st.caption('Each fund must exceed its threshold to be eligible. The highest positive momentum wins. These thresholds use adjusted closes and assume the full 21-session holding period starts next session.')
                         if change:
                             st.write(f"With unchanged closes, the first ranking change occurs after {change} sessions. The leader then becomes {context['flat'][change-1] or 'cash'}.")
                         else:

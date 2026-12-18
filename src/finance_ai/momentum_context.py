@@ -28,6 +28,14 @@ def sensitivity(history, strategy):
     return changes
 
 
+def hurdles(history, strategy):
+    # At t+21, the 126-session comparison price is the close at t-105.
+    offset = strategy['lookback'] - strategy['rebalance_sessions']
+    if offset < 0 or any(len(history[s]) <= offset for s in strategy['symbols']):
+        raise ValueError('Missing comparison close')
+    return {s: history[s][-offset-1]/history[s][-1]-1 for s in strategy['symbols']}
+
+
 def explain(history, strategy):
     symbols = strategy['symbols']
     if strategy['lookback'] != 126 or any(len(v) < 127 for v in history.values()):
@@ -62,6 +70,7 @@ def load_context(root, day, expected_sha):
     result = explain({s:[bars[s][d]['c'] for d in days] for s in symbols},p['strategy'])
     if result['original'] != p['result']['original']:
         raise ValueError('Momentum choice did not reproduce')
+    result['hurdles'] = hurdles({s:[bars[s][d]['c'] for d in days] for s in p['strategy']['symbols']}, p['strategy'])
     result['overnight'] = stress(days,bars,p['strategy'])
     for change in result['changes']:
         change['day'] = days[change['offset']]
