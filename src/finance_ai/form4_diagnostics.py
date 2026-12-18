@@ -3,6 +3,7 @@ import re
 
 from .form4_intake import ROOT as INTAKE, LINK, screen
 from .form4_liquidity import inspect
+from .form4_notes import context, review
 from .form4_screen import ROOT, assess, load
 
 
@@ -34,6 +35,8 @@ def explain(root, snapshot, *, fetch=False):
     for row in snapshot['rows']:
         symbol = row['Symbol']
         ids = []
+        remaining = []
+        labels = set()
         issuers = set()
         for key, checked in snapshot['picks'][symbol].items():
             if not re.fullmatch('[0-9]{18}', key):
@@ -45,10 +48,15 @@ def explain(root, snapshot, *, fetch=False):
                 raise ValueError('Different disclosure')
             issuers.add(int(link[1]))
             ids.append(owner_id(root, key, item, fetch))
+            label = context(review(root, {'SEC': item['url'], 'Symbol': symbol}))
+            labels.add(label)
+            if label not in ('Employee plan mentioned', 'Financing mentioned', 'Pending review'):
+                remaining.append(ids[-1])
         if len(issuers) != 1 or len(ids) != row['Filings']:
             raise ValueError('Different issuer or count')
         count, missing = owners(ids)
-        detail = dict(Symbol=symbol, Buyers=count, **{'Unknown IDs': missing})
+        detail = dict(Symbol=symbol, Buyers=count, **{'Unknown IDs': missing,
+                      'Unflagged buyers': owners(remaining)[0], 'Purchase notes': ', '.join(sorted(labels))})
         if row['Passes'] is not None:
             data = load(root/ROOT/snapshot['session']/(symbol+'.json'))
             if any(row[k] != v for k,v in assess(symbol, **data).items()):

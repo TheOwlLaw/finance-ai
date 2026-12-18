@@ -1342,3 +1342,18 @@ For the December 18 screen, ASYS, KWY and NEPH each had two distinct owners.
 Across ten stocks and ten quote boundaries each, 68 spreads exceeded 15 bp,
 25 stock quotes were unavailable or invalid and seven passed. No stock met
 the three paired sessions rule. These observations do not establish returns.
+
+### Form 4 footnote context
+
+New matched filings retain notes from the original download. Run
+`python -m finance_ai.form4_notes` to recover older notes against each archived
+document hash. The dashboard reads only local evidence. It counts owners with
+at least one reviewed filing free of the selected employee plan and financing
+phrases. Pending lookups do not count. A note linked anywhere in a direct
+purchase row can flag the entire filing. Unlinked notes and remarks are
+archived separately. Keyword flags can miss arrangements or misread negation.
+Recovered context never rewrites earlier decisions.
+
+Both KWY filings in the December 18 screen describe an employee purchase plan.
+ASYS had no linked notes and NEPH had price explanations. Neither observation
+establishes independent discretion. No eligibility thresholds changed.

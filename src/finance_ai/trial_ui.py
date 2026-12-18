@@ -526,7 +526,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 if screened['rows']:
                     st.dataframe(screened['rows'],hide_index=True)
                     from .form4_diagnostics import explain
-                    st.caption('Buyers count distinct reporting owner IDs, including later verified IDs. Unknown IDs count unresolved filings. The ten quote checks per stock cover entry and exit separately over five sessions. These diagnostics cannot change frozen picks.')
+                    st.caption('Buyers count distinct reporting owner IDs, including later verified IDs. Unknown IDs count unresolved filings. Unflagged buyers exclude pending reviews and direct purchase notes mentioning employee plans or financing. This does not establish independent buying. The ten quote checks per stock cover entry and exit separately over five sessions. These diagnostics cannot change frozen picks.')
                     st.dataframe(explain(Path(project_root), screened), hide_index=True)
                 else:
                     st.caption('No matching purchase disclosures for this session.')

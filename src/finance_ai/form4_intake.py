@@ -133,6 +133,12 @@ def collect(limit=40):
             result = parse(raw,cik)
             value = screen(result,pub)
             item = dict(result=result,url=url,published=pub,seen=seen,checked=utc_now().isoformat(),value=str(value))
+            if value:
+                from .form4_notes import extract
+                try:
+                    item['notes'] = extract(raw, cik, result['document'])
+                except (KeyError, ValueError, ET.ParseError):
+                    print('Unresolved notes', key, flush=True)
             temp = path.with_suffix('.'+uuid4().hex+'.tmp')
             with temp.open('x') as f:
                 json.dump(dict(payload=item,sha=digest(item)),f)
