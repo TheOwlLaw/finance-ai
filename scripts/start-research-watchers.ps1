@@ -8,6 +8,7 @@ $jobs = [ordered]@{
     replay = 'noon_checks'
     ownership = 'ownership_review'
     form4 = 'form4_intake'
+    'form4-screen' = 'form4_screen'
     'form4-forward' = 'form4_forward'
     'form4-liquidity' = 'form4_liquidity'
     'ownership-quotes' = 'ownership_quotes'
@@ -31,7 +32,7 @@ try {
         if ($existing) { Write-Output "$module already present"; continue }
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
-        if ($key -in @('attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity')) { $arguments += '--watch' }
+        if ($key -in @('attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {

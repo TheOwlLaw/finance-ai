@@ -1304,3 +1304,9 @@ Run `python -m finance_ai.form4_times` with the two archived Form 4 reviews. The
 | 15:59:55 | 3/20 | 2/20 | 10/10 |
 
 Of the original 100 observations, 46 lacked usable quotes, 50 exceeded the spread cap and one failed timestamp alignment. The only three passes came five seconds before the close. PFE and DIS were chosen for comparison after earlier liquidity checks. Their pass rate is descriptive. These observations are dependent and cover only five days. Keep the entry rule unchanged. The study measures quote availability and quoted spreads, without assuming fills.
+
+### Next-session insider liquidity screen
+
+Run `python -m finance_ai.form4_screen --watch` with the Form 4 collector and local SEC ticker mapping. During the overnight interval starting 16 minutes after the regular close, the screen checks for new filings every 15 minutes until 15 minutes before the next open. Each filing must be published from 15 minutes before the previous session open and screened before the next cutoff. Combine accessions by issuer ticker and require an unambiguous CIK match.
+
+A review candidate must be tradable and fractional at the asset check. Require both the stock and SPY to pass the spread, age and timing tests at five minutes after open and five seconds before close on at least three of the preceding five sessions. This exploratory threshold follows inspection of earlier liquidity failures. It does not authorize orders or change registered portfolios. Ten companies entered the first December 18 screen, all with zero paired passes. The latest report is a snapshot and may change as notices arrive.

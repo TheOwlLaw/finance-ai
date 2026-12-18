@@ -507,6 +507,23 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.caption('Screened from 22:20 to 22:30 UTC on December 17. Quote counts show available observations out of five. Paired passes require both the stock and SPY to pass at entry and exit on the same date.')
                     st.dataframe(later, hide_index=True)
 
+    with st.expander('Form 4 | Next-session liquidity screen'):
+        from .form4_screen import ROOT as screen_root, load as load_screen
+        screen_path = Path(project_root)/screen_root/'latest.json'
+        if screen_path.exists():
+            try:
+                screened = load_screen(screen_path)
+                st.caption(f"Session {screened['session']} · Checked {screened['checked']}")
+                st.caption('Review requires fractional trading and valid paired stock and SPY quotes at both boundaries on at least three of the prior five sessions. This screen cannot submit orders.')
+                if screened['rows']:
+                    st.dataframe(screened['rows'],hide_index=True)
+                else:
+                    st.caption('No matching purchase disclosures for this session.')
+            except (OSError, ValueError, KeyError, TypeError):
+                st.warning('Could not verify the latest liquidity screen.')
+        else:
+            st.caption('Waiting for a completed premarket screen.')
+
     with st.expander('Form 4 | Recent direct purchases'):
         from .form4_intake import report as form4_report, coverage
         from statistics import median
