@@ -1,0 +1,54 @@
+param([Parameter(Mandatory)][string]$PythonExecutable, [switch]$InspectOnly)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$python = (Resolve-Path -LiteralPath $PythonExecutable).Path
+$jobs = [ordered]@{
+    'open-comparison' = 'open_comparison'
+    official = 'official_watch'
+    attention = 'official_attention'
+    replay = 'noon_checks'
+    ownership = 'ownership_review'
+    form4 = 'form4_intake'
+    'form4-daily' = 'form4_daily'
+    'form4-screen' = 'form4_screen'
+    'form4-forward' = 'form4_forward'
+    'form4-liquidity' = 'form4_liquidity'
+    'ownership-quotes' = 'ownership_quotes'
+    afternoon = 'afternoon_breadth'
+    'headline-quote' = 'headline_quote_watch'
+}
+$mutex = [Threading.Mutex]::new($false, 'Local\FinanceAIResearchStart')
+$locked = $false
+$priorPath = $env:PYTHONPATH
+try {
+    $locked = $mutex.WaitOne(0)
+    if (-not $locked) { throw 'Another research startup is in progress.' }
+    $env:PYTHONPATH = Join-Path $root 'src'
+    $logs = Join-Path $root 'logs'
+    if (-not $InspectOnly) { New-Item -ItemType Directory -Force -Path $logs | Out-Null }
+    foreach ($key in $jobs.Keys) {
+        if ($key -eq 'open-comparison' -and !(Test-Path (Join-Path $root 'research_runs/open-comparison-v1/registration.json'))) { continue }
+        $module = 'finance_ai.' + $jobs[$key]
+        $pattern = '\s-m\s+' + [regex]::Escape($module) + '(?:\s|$)'
+        $existing = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+            Where-Object { $_.CommandLine -match $pattern }
+        if ($existing) { Write-Output "$module already present"; continue }
+        if ($InspectOnly) { Write-Output "$module absent"; continue }
+        $arguments = @('-m',$module)
+        if ($key -in @('open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
+        $out = Join-Path $logs "$key-watch.log"
+        $err = Join-Path $logs "$key-watch.err"
+        foreach ($file in @($out,$err)) {
+            if (Test-Path -LiteralPath $file) {
+                Copy-Item -LiteralPath $file -Destination ($file + '.' + [guid]::NewGuid().ToString('N'))
+            }
+        }
+        $proc = Start-Process -FilePath $python -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+        if ($proc.WaitForExit(2000)) { throw "$module exited during startup. Inspect its local log." }
+        Write-Output "$module launched with process ID $($proc.Id)"
+    }
+} finally {
+    $env:PYTHONPATH = $priorPath
+    if ($locked) { $mutex.ReleaseMutex() }
+    $mutex.Dispose()
+}

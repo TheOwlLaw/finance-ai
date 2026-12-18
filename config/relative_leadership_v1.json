@@ -1,0 +1,10 @@
+{
+  "name": "relative_leadership_v1",
+  "symbols": ["SPY", "QQQ"],
+  "lookback": 63,
+  "rebalance_sessions": 21,
+  "cost_bps": 10,
+  "rule": "Own QQQ only if it beat SPY over the preceding 63 close-to-close sessions. Otherwise own SPY. Reconsider every 21 sessions and trade at the next open.",
+  "controls": "Buy and hold SPY, QQQ, an initially equal dollar mix, and an initial mix matching the fraction of sessions in QQQ computed after the fact for attribution only. All liquidate on the final close.",
+  "screen": "For 2017 through October 2026, 2017 through 2023 and 2024 through October 2026 require positive median paired net excess over SPY and both mixes, and median maximum drawdown no worse than the equal mix. Report QQQ separately. Use all 21 staggered starts. Exploratory research only."
+}

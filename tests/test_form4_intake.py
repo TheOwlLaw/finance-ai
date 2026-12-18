@@ -1,0 +1,88 @@
+import unittest
+from finance_ai.form4_intake import parse, screen
+
+DOC = b"""<ownershipDocument><documentType>4</documentType>
+<issuer><issuerCik>123</issuerCik><issuerTradingSymbol>ABC</issuerTradingSymbol></issuer>
+<reportingOwner><reportingOwnerRelationship><isDirector>1</isDirector></reportingOwnerRelationship></reportingOwner>
+<nonDerivativeTable><nonDerivativeTransaction>
+<securityTitle><value>Class A Common Stock</value></securityTitle>
+<transactionDate><value>2026-12-14</value></transactionDate>
+<transactionCoding><transactionCode>P</transactionCode></transactionCoding>
+<transactionAmounts><transactionShares><value>1200</value></transactionShares>
+<transactionPricePerShare><value>10.25</value></transactionPricePerShare>
+<transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode></transactionAmounts>
+<ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature>
+</nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"""
+
+
+class IntakeTests(unittest.TestCase):
+    def test_issuer_and_document(self):
+        for raw in [DOC+DOC,DOC.replace(b'>123<',b'>999<'),DOC.replace(b'>4<',b'>4/A<'),
+                    DOC.replace(b'10.25',b'NaN')]:
+            with self.assertRaises(ValueError):
+                parse(raw,123)
+
+    def test_filter(self):
+        pub = '2026-12-18T01:00:00Z'
+        self.assertEqual(screen(parse(DOC,'0000000123'),pub),12300)
+        for before,after in [(b'>P<',b'>G<'),(b'>D<',b'>I<'),(b'>A<',b'>D<'),
+                             (b'12-14',b'12-13'),(b'12-14',b'12-18'),
+                             (b'Common Stock',b'Preferred Stock'),(b'>1<',b'>0<')]:
+            self.assertEqual(screen(parse(DOC.replace(before,after),123),pub),0)
+        for key in ('sales','plan'):
+            self.assertEqual(screen(dict(parse(DOC,123),**{key:True}),pub),0)
+
+    def test_interleaves_oldest_and_retries(self):
+        from finance_ai.form4_intake import schedule, defer, parse_timestamp, timedelta
+        now = parse_timestamp('2026-12-17T22:00:00Z')
+        pending = list('abcdefghij')
+        retry = {}
+        defer(retry,'a','504',now)
+        self.assertEqual(list(schedule(pending,retry,now)),list('bcdjefgih'))
+        self.assertEqual(list(schedule(pending,retry,now+timedelta(minutes=10)))[:4],list('abcj'))
+        defer(retry,'a','504',now+timedelta(minutes=10))
+        self.assertNotIn('a',schedule(pending,retry,now+timedelta(minutes=29)))
+        self.assertIn('a',schedule(pending,retry,now+timedelta(minutes=30)))
+
+    def test_rate_limit_survives_next_cycle(self):
+        import sqlite3
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch, Mock
+        from urllib.error import HTTPError
+        from finance_ai import form4_intake as intake
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            db = sqlite3.connect(folder/'db')
+            db.executescript("""CREATE TABLE events(id,provider,canonical_url);
+                CREATE TABLE event_versions(event_id,title,published_at,retrieved_at,version,authority);""")
+            now = intake.utc_now()
+            for n in (1,2):
+                url = f'https://www.sec.gov/Archives/edgar/data/123/00000001232600000{n}/0000000123-26-00000{n}-index.htm'
+                db.execute("INSERT INTO events VALUES (?,'SEC',?)",(n,url))
+                db.execute("INSERT INTO event_versions VALUES (?,?,?,?,1,'primary_official')",
+                           (n,'4 - Example (0000000123) (Issuer)',now.isoformat(),now.isoformat()))
+            db.commit()
+            db.close()
+            cfg = Mock(database_path=folder/'db',user_agent='test')
+            with patch.object(intake,'ROOT',folder/'archive'), patch.object(intake.Settings,'from_env',return_value=cfg), patch.object(intake,'sleep'), patch.object(intake,'urlopen',side_effect=HTTPError(url,429,'slow',{},None)) as request:
+                self.assertEqual(intake.collect(),900)
+                self.assertEqual(request.call_count,1)
+                state = intake.coverage(folder)
+                self.assertEqual(state['pending'],2)
+                self.assertEqual(len(state['retries']),1)
+                intake.collect()
+                self.assertNotEqual(request.call_args_list[0].args[0].full_url,request.call_args_list[1].args[0].full_url)
+
+class TransactionDateTests(unittest.TestCase):
+    def test_preserves_filing_day(self):
+        for suffix in (b'', b'-05:00', b'Z', b'+14:00', b'-13:59'):
+            result = parse(DOC.replace(b'2026-12-14', b'2026-12-14' + suffix), 123)
+            self.assertEqual(result['purchases'][0]['day'], '2026-12-14')
+            self.assertEqual(screen(result, '2026-12-18T01:00:00Z'), 12300)
+
+    def test_rejects_invalid_dates(self):
+        for day in (b'', b'2026-02-29Z', b'2026-12-14+14:01', b'2026-12-14-05:60',
+                    b'2026-12-14T00:00:00Z', b'2026-12-14ZZ', b'2026-12-14+15:00'):
+            with self.assertRaises(ValueError):
+                parse(DOC.replace(b'2026-12-14', day), 123)

@@ -28,7 +28,7 @@ Finance AI investigates whether public events and disclosures contain useful tra
 
 | Capability | What it does |
 | --- | --- |
-| **Public event intelligence** | Six official-source adapters, optional GDELT news, deduplication, source health, and event version history. |
+| **Public event intelligence** | Seven official-source adapters including NASA procurement notices, optional GDELT news, deduplication, source health, and event version history. |
 | **Company and asset mapping** | Deterministic relationships connect events to candidate securities and causal explanations. |
 | **Auditable predictions** | Rule-based classification, optional model classification, decision traces, availability timestamps, and exact-horizon outcome capture. |
 | **Disclosure research** | A reproducible SEC Form 4 purchase study with declared filters, delayed entries, costs, and missing-price accounting. |

@@ -1,0 +1,13 @@
+{
+  "id": "dollar-forward-v1",
+  "first": "2026-12-17",
+  "last": "2027-01-19",
+  "sessions": 21,
+  "feed": "sip",
+  "orders": false,
+  "bps": 10,
+  "signal": "2026-12-16",
+  "rule": "UUP rose over 21 sessions. Compare SPY minus DBC from first adjusted open through final adjusted close.",
+  "filtered": "SPY",
+  "original": "DBC"
+}

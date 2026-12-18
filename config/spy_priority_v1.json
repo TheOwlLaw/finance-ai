@@ -1,0 +1,7 @@
+{
+  "id": "spy-priority-v1",
+  "rule": "Use the existing challenger eligibility rules unchanged. Prefer SPY whenever eligible, otherwise use the challenger selection including cash.",
+  "hypothesis": "Preserving SPY exposure in sustained rallies may reduce missed upside while retaining protection during declines.",
+  "history": "Exploratory after reviewing attribution. Start 2017 and split at 2024. Test all 21 starts with 10 bp per fill including terminal liquidation.",
+  "screen": "Require positive median paired net excess over SPY, smaller median maximum drawdown than SPY, and positive median paired excess over challenger in the full sample and each subperiod. No parameter search or broker orders."
+}

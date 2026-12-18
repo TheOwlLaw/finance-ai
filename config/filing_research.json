@@ -1,5 +1,6 @@
 {
   "purpose": "Prospective corporate information capture; no direction or trading eligibility is inferred from an item code.",
+  "claim_parser_version": "explicit-guidance-statements-v2",
   "issuers": [
     {"symbol": "AAPL", "cik": "0000320193"},
     {"symbol": "MSFT", "cik": "0000789019"},
@@ -8,7 +9,21 @@
     {"symbol": "XOM", "cik": "0002115436", "identity_source": "https://www.sec.gov/edgar/browse/?CIK=0002115436&owner=include", "identity_note": "Current holding-company issuer following the July 2026 reorganization; this is a prospective watchlist, not a historical security master."},
     {"symbol": "WMT", "cik": "0000104169"},
     {"symbol": "JPM", "cik": "0000019617"},
-    {"symbol": "LMT", "cik": "0000936468"}
+    {"symbol": "LMT", "cik": "0000936468"},
+    {"symbol": "ABBV", "cik": "0001551152"},
+    {"symbol": "AMZN", "cik": "0001018724"},
+    {"symbol": "CAT", "cik": "0000018230"},
+    {"symbol": "COST", "cik": "0000909832"},
+    {"symbol": "CVX", "cik": "0000093410"},
+    {"symbol": "DIS", "cik": "0001744489"},
+    {"symbol": "HD", "cik": "0000354950"},
+    {"symbol": "KO", "cik": "0000021344"},
+    {"symbol": "MA", "cik": "0001141391"},
+    {"symbol": "PEP", "cik": "0000077476"},
+    {"symbol": "PFE", "cik": "0000078003"},
+    {"symbol": "UNH", "cik": "0000731766"},
+    {"symbol": "UPS", "cik": "0001090727"},
+    {"symbol": "V", "cik": "0001403161"}
   ],
   "lookback_days": 30,
   "max_documents_per_scan": 8,

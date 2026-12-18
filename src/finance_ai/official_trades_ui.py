@@ -1,14 +1,132 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
+import sqlite3
+from .official_statements import receipt_timing, successful_purchase_searches, suffix_purchase
+from .official_statements import reports, coverage_audit, purchase, purchase_audit, search_history
 from pathlib import Path
 import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
 
 
-def render(root: Path):
+def render(database: Path):
+    root = database.parent
     st.title("Public official trade monitor")
     st.caption("Public disclosures • Documented connections • Evidence-led review")
-    st.info("Import-based monitoring · Live collection is not connected. Coverage is limited to the records you supply.")
+    st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
+    with st.expander("News search activity"):
+        try:
+            history = search_history(database)
+        except (OSError,sqlite3.Error):
+            st.warning("Search history unavailable.")
+        else:
+            if history:
+                st.dataframe([{'Search':r['search_kind'].capitalize(),'Last attempt finished (UTC)':r['completed_at'],
+                               'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
+                              for r in history],hide_index=True)
+            st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
+    with st.expander("Trump trading coverage"):
+        from .official_watch import recent
+        from .official_attention import eligibility, results, utc_now
+        now = utc_now()
+        try:
+            latest, stories = recent()
+        except (OSError, ValueError, sqlite3.Error):
+            st.caption("Local review history unavailable.")
+        else:
+            st.caption(f"Last successful scan (UTC) {latest}. First 100 most recently discovered links. Mentions can include sales or comparisons. These reports never trigger orders.")
+            if stories:
+                st.dataframe([{'First seen (UTC)':r['observed'], 'Published':r['published'],
+                               'Current intake':eligibility(r,now), 'Context':r['category'], 'Companies mentioned':', '.join(r['mentions']),
+                               'Original headline':r['title'], 'Source':r['url']} for r in stories],
+                             hide_index=True, column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+            else:
+                st.caption("No matching headlines yet.")
+        st.caption("Fresh single-company coverage predicts a larger absolute move versus SPY than the previous 20-session median. No direction is assumed. Only one observation per ticker in seven days.")
+        try:
+            calls = results()
+        except (OSError, ValueError, KeyError, TypeError):
+            st.warning("Unable to verify the attention study.")
+        else:
+            if calls:
+                st.dataframe(calls,hide_index=True)
+            else:
+                st.caption("No registered attention predictions yet.")
+    with st.expander("Reported stock purchases"):
+        st.caption("News headlines only. Verify the ticker, buyer, trade date and ownership independently. Amount ceilings are not actual purchase amounts. No orders are generated.")
+        st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")
+        try:
+            completed = successful_purchase_searches(database)
+            extra = reports(database,suffix_purchase)
+            candidates, bands = purchase_audit(database,reports(database,purchase))
+        except (OSError, ValueError, sqlite3.Error):
+            st.warning("News archive unavailable.")
+        else:
+            st.caption("Exploratory comparison by reported upper bound. A $100,000 ceiling can include much smaller purchases. Means use scored reports only and may share trading dates.")
+            st.dataframe([{'Reported ceiling':b['group'],'Registered':b['registered'],'Scored':b['scored'],
+                           'Mean excess vs SPY':f"{b['mean']*100:+.2f} pp" if b['mean'] is not None else 'No scores'}
+                          for b in bands],hide_index=True)
+            if candidates:
+                for row in candidates:
+                    row.update(receipt_timing(row,completed))
+                late = sum(r['late'] is True for r in candidates)
+                known = sum(r['late'] is not None for r in candidates)
+                st.caption(f"{late} of {known} timed reports arrived over six hours after publication. Search history only covers successful targeted purchase searches. Vendor indexing times are unknown.")
+                st.dataframe([{'Observed (UTC)':r['observed'],'Official as reported':r['speaker'],
+                               'Ticker':r['symbol'],'Reported ceiling':f"${r['ceiling']:,}" if r['ceiling'] else 'Unavailable',
+                               'Delay (min)':r['delay_minutes'],'Prior search':r['coverage'],
+                               'Study':r['state'],'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A',
+                               'Headline':r['headline'],'Source':r['url']}
+                              for r in candidates[:50]],hide_index=True,
+                             column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+            else:
+                st.caption("No matching purchase headlines in the local archive.")
+            if extra:
+                st.caption('Additional reports with name suffixes. Review only, excluded from registered results. Delays measure publication to receipt.')
+                st.dataframe([{'Reported buyer':r['speaker'],'Ticker':r['symbol'],
+                               'Delay (min)':receipt_timing(r,completed)['delay_minutes'],
+                               'Observed (UTC)':r['observed'],'Source':r['url']} for r in extra[:50]],
+                             hide_index=True,column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+    with st.expander("Reported support for companies and executives"):
+        st.caption("Headline matches only. Verify the speaker, context and original source. Backing an executive does not imply buying shares. Coverage is limited to selected names and phrases. No orders are generated.")
+        try:
+            statements = reports(database)
+            groups = coverage_audit(database, statements)
+        except (OSError, ValueError, sqlite3.Error):
+            st.warning("News archive unavailable.")
+        else:
+            if statements:
+                st.caption("First reports group the same speaker, ticker and subject for seven days from first observation. This may merge separate remarks. A later report cannot replace a missing first result.")
+                scores = [r['score'] for r in groups if r['score'] is not None]
+                with st.container(horizontal=True):
+                    st.metric('Reports',len(statements))
+                    st.metric('First reports',len(groups))
+                    st.metric('First reports scored',len(scores))
+                    st.metric('Mean excess vs SPY',f"{100*sum(scores)/len(scores):+.2f} pp" if scores else 'No scores')
+                st.dataframe([{'First observed (UTC)':r['observed'],'Speaker':r['speaker'],'Asset':r['symbol'],
+                               'Subject':r['subject'],'Reports':r['reports'],'Study status':r['state'],
+                               'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A'}
+                              for r in groups[:50]],hide_index=True)
+                st.caption("Individual source reports")
+                st.dataframe([{'Speaker as reported':r['speaker'],'Symbol':r['symbol'],'Subject':r['subject'],
+                               'Headline':r['headline'],'Recorded (UTC)':r['observed'],'Source':r['url']}
+                              for r in statements[:50]],hide_index=True,
+                             column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+            else:
+                st.caption("No matching headlines in the local archive.")
+    with st.expander("Energy Department financing"):
+        from .doe_financing import collect, recent
+        st.caption("Manual newsroom scan of up to five linked financing releases. Flags describe the first matching paragraph. Verify terms before interpreting amounts. Research only.")
+        if st.button("Scan DOE newsroom"):
+            try:
+                added = collect(root)
+                st.caption(f"{added} new release versions saved.")
+            except (OSError, ValueError, sqlite3.Error):
+                st.warning("Scan incomplete. Showing saved releases.")
+        for item in recent(root):
+            st.link_button(item['title'],item['url'])
+            st.write(item['flags'],item['amounts'])
+            st.caption(f"Published {item['published']} | First recorded {item['observed']}")
+            st.text(item['evidence'])
     st.caption("Flags identify patterns for human review. They do not establish insider trading, wrongdoing, or knowledge of nonpublic information.")
     monitor = TradeMonitor(root / "public_official_trades.sqlite3")
     demo = st.toggle("Explore a fictional example", value=False)

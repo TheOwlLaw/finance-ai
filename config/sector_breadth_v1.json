@@ -1,0 +1,19 @@
+{
+  "id": "sector-breadth-spy-cash-v1",
+  "market_data_start": "2016-01-04",
+  "market_data_end_exclusive": "2026-11-01",
+  "benchmark": "SPY",
+  "issuers": [
+    {"symbol": "XLB"}, {"symbol": "XLE"}, {"symbol": "XLF"},
+    {"symbol": "XLI"}, {"symbol": "XLK"}, {"symbol": "XLP"},
+    {"symbol": "XLU"}, {"symbol": "XLV"}, {"symbol": "XLY"}
+  ],
+  "lookback": 200,
+  "minimum_positive_sectors": 5,
+  "cost_bps_each_side": [10, 30],
+  "periods": {"2017-2019": ["2017-01-01", "2019-12-31"], "2020-2022": ["2020-01-01", "2022-12-31"], "2023-2026": ["2023-01-01", "2026-10-31"]},
+  "rule": "At the first open of each ISO week, hold SPY if at least five of nine fixed sector ETFs closed above their 200-session mean at the prior close. Otherwise hold cash. Each period starts in cash and initializes at its first session.",
+  "comparators": "Gross SPY and a weekly SPY-only 200-session trend rule at the same trading costs.",
+  "gate": "At every declared cost and period, breadth must finish ahead of both comparators with drawdown no worse than gross SPY. Any passing screen still requires prospective confirmation.",
+  "limitations": "The fixed ETF panel is a breadth proxy. It excludes real estate and communication services and ETF sector definitions can change. Adjusted bars approximate total returns. Cash earns zero and historical results are exploratory."
+}

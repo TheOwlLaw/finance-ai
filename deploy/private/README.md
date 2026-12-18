@@ -1,0 +1,137 @@
+# Private hosting review
+
+Status: proposed, not provisioned. No credentials or local trading state have been uploaded.
+
+## Proposed host and access
+
+One Ubuntu 24.04 LTS VM, 1 vCPU, 2 GiB RAM, 50 GiB SSD. DigitalOcean's regular Basic plan is currently $12 USD/month, excluding tax, optional backups and excess usage. Pricing checked 2026-12-15 against https://www.digitalocean.com/pricing/droplets. This size is a starting estimate; measure memory and disk use before arming. No paid resource is created by this package.
+
+Use a dedicated `finance-ai` system account, a single checkout at `/srv/finance-ai`, and its own virtual environment. Install editable (`.venv/bin/pip install -e .`) so the existing source-relative configuration paths remain valid. Retain data, logs, research_runs and backups on the VM's persistent disk. Do not use multiple replicas: the SQLite ledger and broker execution must have one active host.
+
+Only SSH is reachable from outside. Permit port 22 only from the owner's IP or private VPN; use SSH keys and disable password/root login. Dashboard binds to loopback. Access it with:
+
+```sh
+ssh -N -L 8501:127.0.0.1:8501 OWNER@HOST
+```
+
+Then open http://127.0.0.1:8501. No public dashboard, domain or TLS proxy is required. The cloud provider still controls the underlying host.
+
+## Review artifacts
+
+`finance-ai@.service` runs the worker, filing collector and dashboard as separate supervised services. `service.py` has a fixed command allowlist, a per-role process lock, session identity records and append-only process logs. systemd restarts exited processes; stale provider responses do not trigger restarts or bypass execution gates. No units are installed or enabled automatically.
+
+`host.env.example` contains no secrets and disables paper execution. Copy it to `/etc/finance-ai/host.env` only on an approved host, owned by root with mode 0600. systemd reads it before dropping privileges. Never commit credentials or put them into shell command arguments. The source checkout must have no `.env` file. Existing application paper-host restrictions and risk gates remain in force.
+
+Linux CI validates the unit and starts the dashboard as the service user on a disposable runner with the empty example environment. The smoke test checks the readiness marker, the loopback-only listener, HTTP health, process replacement on restart, and clean shutdown. The approved host still needs its own startup and reboot checks.
+
+`audit_migration.py` checks archive hashes and proposes path mappings read-only by default. Its optional `--review-copy NEW_FILE` uses SQLite backup to create a separate local snapshot, verifies the snapshot's referenced archives, and transactionally rewrites only its corporate filing paths. It refuses to overwrite an existing file. Keep its manifest and ledger copy in ignored local directories: both contain private paths or account state. A review copy made while the worker runs is a rehearsal, not the final handoff state. On validation failure retain the incomplete copy for diagnosis and choose a new output name when retrying.
+
+## Before deployment approval
+
+1. Review this cost, provider, SSH access and credential destination with the owner. Resolve the repository's reported dependency security alerts before deployment. GitHub attributed five critical alerts on the default branch to Pillow. The review branch requires Pillow 13 or newer alongside Streamlit 1.68 or newer. Check the remaining alerts separately. That archival environment list is not the runtime installer, which resolves dependencies from pyproject.toml. Verify the actual host dependency tree and rerun UI tests with a patched, pinned set. This proposal is not a production security certification.
+2. Verify the chosen commit passes Linux/Windows CI. On the approved host, run an unarmed smoke test and check time synchronization, disk headroom and reboot recovery.
+3. Create user and directories, install the selected reviewed commit and venv. Give the service user write access only to `data`, `logs`, `research_runs`, `backups`; source and environment stay administrator-owned. Install the unit in `/etc/systemd/system/`. Do not create the readiness marker or start services during review.
+
+## Verify the paper policy before handoff
+
+The generic example is for smoke testing. For an approved migration, use the installed project environment on the source host to generate a private template in an ignored directory. Choose an unused filename. The command refuses to overwrite a previous export.
+
+```sh
+python deploy/private/review_policy.py --export backups/policy-review.env
+```
+
+Keep the printed SHA-256 separately. It covers the frozen trial configuration and 14 effective settings including the quote feed, polling interval, news switch, risk limits and automated event policy. The trial uses SIP for historical bars independently of the live quote feed. The printed armed and automatic flags describe the invoking environment. The exported file always disables both switches, omits personal contact details and leaves credentials empty.
+
+On the approved host, install the reviewed template as the protected host environment and replace the contact placeholder. Before adding any keys, run the following using the same service account and environment file as the worker. Substitute the source digest for REVIEWED_HASH.
+
+```sh
+sudo systemd-run --wait --pipe --collect --uid=finance-ai --working-directory=/srv/finance-ai -p EnvironmentFile=/etc/finance-ai/host.env /srv/finance-ai/.venv/bin/python deploy/private/review_policy.py --expect REVIEWED_HASH
+```
+
+Require a successful comparison and both effective flags false before proceeding to unarmed checks. A mismatch requires investigation. The digest excludes credentials, activation switches and ledger state. Verify account identity, order reconciliation and single-host operation separately.
+
+## State handoff after approval
+
+1. Keep cloud unarmed. Record the local trial ID, frozen plan hash, broker account fingerprint, cash, orders and fills. Reconcile with the paper broker. Never reset or re-arm a new trial to manufacture a fresh record.
+2. Disable the local watchdog and all local auto-start mechanisms. Stop the verified local worker, filing collector, all research watchers and dashboard. Verify they remain stopped. Local and cloud must never both execute. Disable local paper flags and retain a local handoff record before enabling the cloud worker.
+3. With writers stopped, make a consistent SQLite backup and run `PRAGMA integrity_check`. Transfer it and the complete evidence archives, frozen trial files, research_runs and configuration over SSH. Preserve a separate immutable local backup. Do not blindly transfer `.env`, venv, process session files or the entire working directory.
+4. Run `audit_migration.py --review-copy NEW_FILE` against the quiesced source snapshot to rebase Windows archive paths for Linux. It verifies each referenced file's SHA-256, rewrites only archive paths on the copy, and emits a before/after mapping manifest. The local rehearsal verified 21 archive references. Repeat the check on the final handoff snapshot and confirm the referenced files resolve after transfer.
+5. Verify database integrity, evidence hashes and the exact frozen trial hash on the host. Archive old session records outside active `logs/*-session.json`. Provision paper-only keys through the root-owned environment file after approval; check account identity and reconcile while execution flags remain false.
+6. After validation, create `/etc/finance-ai/ready`, start `finance-ai@dashboard` and `finance-ai@filings`, then the unarmed worker. Confirm recent completed cycles and healthy sources. Enable execution only after matching the existing local trial/risk settings and confirming the old host is disabled. Preserve the original entry window; missed windows are not backfilled.
+7. Enable the three units for reboot only after restart checks pass. Establish off-host encrypted backups and test restore before calling the host unattended-ready. Optional backup storage is not included in the $12 estimate. Monitor source health, cycle age, disk use and broker reconciliation; a running process alone does not prove successful trading.
+
+## Rollback
+
+Stop and disable the cloud worker before any local restart. Reconcile broker orders and export a consistent cloud ledger/evidence snapshot back to the local host. Verify hashes and paths on a copy, then restore the same trial state. Never roll back to a stale ledger when orders may have been submitted. Keep both hosts unarmed if identity or reconciliation is uncertain.
+
+Approval requested only after the remaining validation/migration gates are resolved. This package prepares review; it does not deploy or arm trading.
+
+### Forward research rehearsal
+
+From the repository root, choose a fresh private directory for each rehearsal.
+
+```sh
+python deploy/private/forward_snapshot.py . --review-copy backups/forward-review
+python deploy/private/forward_snapshot.py backups/forward-review
+```
+
+The first command backs up the tagged news database through SQLite and copies dated cross-market forecasts, scores, indicative options, first-seen EIA releases, inventory scores and paired quote outcomes. Both EIA directories must exist. Quote outcomes can arrive before trade scores. When both exist they must reference the same release and identical signal. It checks database integrity, references to news versions, forecast hashes and links between observations. The second command compares the restored files with the resulting manifest. Keep a separate trusted copy of that manifest and compare it before verification on a destination host. Verify in staging before starting any writer.
+
+The snapshot also requires the original dollar, leadership, sector volume and Array Digital registrations. It checks all four against their pinned hashes and copies dated price archives after checking registration links, calendar membership and raw data hashes. Zero price archives are expected before the first eligible close. Restore the original registration files even then, since a new registration cannot be created after the first open. Use the corresponding reviewed source revision for verification.
+
+This supplements the ledger and corporate archive checks. It excludes other research directories, credentials and runtime state. A rehearsal with active writers can capture different instants across stores. Repeat with all writers stopped at the approved handoff, retain the original backup and transfer each dataset only once.
+
+### Standalone collector rehearsal
+
+After creating a fresh forward-review copy above, supplement it once and verify again without access to the source.
+
+~~~sh
+python deploy/private/watcher_snapshot.py backups/forward-review --add-from .
+python deploy/private/watcher_snapshot.py backups/forward-review
+~~~
+
+Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
+
+The systemd template accepts twelve optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
+
+```sh
+sudo install -D -m 0644 deploy/private/finance-ai@official.service.d/10-public.conf /etc/systemd/system/finance-ai@official.service.d/10-public.conf
+for role in ownership ownership-quotes form4 form4-forward form4-liquidity; do
+  file="finance-ai@${role}.service.d/10-research.conf"
+  sudo install -D -m 0644 "deploy/private/$file" "/etc/systemd/system/$file"
+done
+sudo systemctl daemon-reload
+sudo systemctl cat finance-ai@official.service finance-ai@ownership.service finance-ai@ownership-quotes.service
+sudo systemctl cat finance-ai@form4.service finance-ai@form4-forward.service finance-ai@form4-liquidity.service
+```
+
+Confirm the official override clears EnvironmentFile. All twelve collector children explicitly disable automatic paper trading. Only the nine market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+
+| Role | Purpose |
+| --- | --- |
+| official | Public news intake |
+| attention | Single-company move study, requires the official database |
+| afternoon | Sector breadth registration and scoring |
+| headline-quote | Opening liquidity replay, requires worker headline assignments |
+| replay | Noon and near-close comparisons for premarket picks |
+| ownership | SEC Item 3 review using the worker news ledger and configured contact |
+| ownership-quotes | Array Digital daily and quote comparison using the pinned registration |
+| form4 | SEC direct purchase intake using the worker ledger and SEC contact, with broker keys stripped |
+| form4-screen | Next-session screen using the ticker mapping and delayed SIP quotes |
+| form4-daily | First complete screen frozen per session and compared with SPY |
+| form4-forward | Fixed five-session basket, exits after scoring |
+| form4-liquidity | Fixed basket quote replay, exits after scoring |
+
+Before any approved cutover, stop local writers and preserve the five Form 4 archives separately.
+The watcher snapshot does not include them. Transfer only the reviewed data under
+`research_runs/{form4-intake,form4-screen-v1,form4-daily-v1,form4-forward-v1,form4-liquidity}`
+and `data/ownership_tickers.json` alongside the ledger. With writers stopped on both hosts, run
+`python deploy/private/form4_check.py` from each checkout with its project environment.
+Require the same file count and digest before starting collectors. This offline comparison
+covers the five directories and ticker mapping. Verify the database separately.
+Preserve the frozen calls even when the list is empty. Check the pinned forward registration
+and prior liquidity archive before starting either finite study. Both require the on-failure
+restart override. Check SEC contact configuration, then start intake, screen and daily
+in order. Verify the dated daily file against the last local call before retiring local backups.
+
+Start official intake before attention. Keep only one writer per role. Confirm the ownership override removes the Alpaca credentials and the ownership-quotes override restarts only on failure so the completed comparison stays stopped. The watcher snapshot includes prior headline reviews, closing checks, SEC reviews and Array quote evidence. The manual SEC XML audit cache stays on the source machine. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.

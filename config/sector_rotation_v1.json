@@ -1,0 +1,7 @@
+{
+  "source": "sector-breadth-spy-cash-v1/result-f7627177680cc9a3.json",
+  "lookback": 126,
+  "count": 3,
+  "rule": "Inherit the nine ETFs, dates, periods and costs from the pinned breadth panel. Each period starts fresh. At each first monthly open equal weight the three highest prior-close 126-session returns, ties alphabetical. Hold fractional units between resets. Charge per dollar bought or sold including initial purchases and final closing sales.",
+  "gate": "Beat both gross SPY and monthly equal weight of all nine after costs in every period at both costs with close drawdown no worse than SPY. Exploratory on reused data, no automatic promotion."
+}
