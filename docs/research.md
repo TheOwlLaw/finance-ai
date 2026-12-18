@@ -1638,3 +1638,14 @@ Run `python -m analysis.afternoon_margin` from the project root after preparing 
 | All 63 afternoons | 12 | 6 | -2.236 | -2.474 | 1.689 |
 
 Means include unchanged afternoons. The fallback lost 0.238 bp per session relative to the original. Removing its single most favorable switch left a loss of 0.634 bp per remaining session. Both periods had already been examined during earlier research, so this is exploratory. The recent improvement rests on four switches. Keep the original observation rule and leave the paper portfolio unchanged.
+
+### What excluded the December 18 insider basket?
+
+Run `python -m analysis.form4_constraints` from the repository root with the December 18 screen archive. For each of ten issuers and five prior sessions, compare the 09:35 and 15:59:55 Eastern SIP quotes with SPY. The audit verifies each stored file digest and checks timestamps and prices. It assigns the first applicable reason in this order — benchmark failure, unavailable stock quote, spread above 15 bp, then timestamp separation above five seconds.
+
+| Observation | Unavailable | Wide spread | Passed |
+| --- | ---: | ---: | ---: |
+| Opening | 22 | 28 | 0 |
+| Closing | 3 | 40 | 7 |
+
+Each row counts 50 stock-session observations. No benchmark failures or additional timing exclusions occurred. In 23 opening observations the recorded ask allowed at least one share at an illustrative $25 budget before fees. Twelve of those observations involved stocks without fractional support. Requiring both quotes to pass and one share to fit the budget on at least three of five days added zero stocks. These observations concern the ten screened names only. The later recovered SCWO filing was outside this sample. No basket or broker settings changed.
