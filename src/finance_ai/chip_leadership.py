@@ -50,7 +50,7 @@ def net(blocks, picks, bps):
     return prod(block[s] for block,s in zip(blocks,picks))*((1-fee)/(1+fee))**trades-1
 
 
-def replay(days, prices, start, end, offset, bps):
+def replay(days, prices, start, end, offset, bps, *, selector=signal):
     indices = [i for i,d in enumerate(days) if start<=d<end][offset:]
     indices = indices[:len(indices)//21*21]
     if not indices or not 0<=offset<21:
@@ -58,7 +58,7 @@ def replay(days, prices, start, end, offset, bps):
     picks, blocks = [], []
     for j in range(0,len(indices),21):
         i = indices[j]
-        picks.append(signal(days,prices,i-1)[0])
+        picks.append(selector(days,prices,i-1)[0])
         last = j+21 == len(indices)
         exit_day = days[i+20 if last else i+21]
         blocks.append({s:prices[s][exit_day]['c' if last else 'o']/prices[s][days[i]]['o']

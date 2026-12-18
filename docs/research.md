@@ -1445,3 +1445,36 @@ rotations. These are descriptive controls on reused history.
 The December 17 SOXX/XLK ratio was down 4.03% over 63 sessions, indicating
 SPY. The full-period premium over SPY is consistent with exposure to QQQ.
 Reject the timing rule for paper execution.
+
+### Can earlier relative returns predict QQQ minus SPY?
+
+Run `python -m finance_ai.chip_forecast`. Fit ridge regression to 21- and
+63-session changes in SOXX/XLK, XLK/SPY and QQQ/SPY. Use at least 36
+non-overlapping training blocks. Each target measures QQQ minus SPY from
+the next open to the open 21 sessions later. The last training exit is the
+forecast day's open. Scale inputs using training statistics only, center
+the target and penalize squared coefficients with the sample count.
+Select QQQ for a positive forecast and SPY otherwise.
+
+Use the preceding semiconductor replay conventions, including liquidation
+at the last complete block's close. Forecast scoring separately requires a
+completed open-to-open target. Daily evaluation windows overlap. Compare
+mean squared error with predicting the mean of the same training targets.
+Positive error changes mean worse accuracy. The 21 schedules share data.
+
+| Sample | Model | SPY | QQQ | Passive 50/50 | Error change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2020–2026 | 182.86% | 141.80% | 205.29% | 172.85% | +4.46% |
+| 2020–2023 | 81.17% | 51.22% | 86.59% | 68.70% | +4.07% |
+| 2024–2026 | 50.86% | 54.93% | 59.08% | 57.37% | +5.27% |
+
+Returns are cumulative medians at 10 bp per side. At 30 bp the full
+sample returned 175.05% versus 140.83% for SPY and 204.07% for QQQ.
+The median schedule spent 95.12% of blocks in QQQ. Only one of 21 beat
+holding QQQ at 10 bp. The model missed the passive split on 17 of 21
+recent schedules. The history was already explored in earlier studies.
+
+The December 17 forecast was +0.268 percentage points against a training
+mean of +0.429. Moving the last training exit back zero through 20 sessions
+gave +0.151 to +0.968 points. This range measures sensitivity to training
+dates, with no probability interpretation. Reject for paper execution.
