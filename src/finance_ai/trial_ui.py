@@ -795,6 +795,15 @@ def event_gate_panel(database_path):
         if counts['category']:
             st.caption(f"Highest potential score {report['highest_potential']:.4f}. This score is not a probability. "
                        f"Removing the estimated delay penalty would put {report['no_delay_estimate']} at or above the cutoff. Other checks still apply.")
+            if report['timing']:
+                st.caption('Cases that cross the score threshold only after removing the delay penalty. First sighting may be a listing. Later versions may contain new facts. Earlier successful polls cannot establish when an article became available.')
+                st.dataframe([{'Source':r['provider'],'First seen (UTC)':r['first'],
+                               'Publication to first (min)':r['before_minutes'],
+                               'First to latest (min)':r['later_minutes'],
+                               'Prior successful polls':r['polls'],
+                               'Meets score at first sighting*':r['meets_at_first']}
+                              for r in report['timing']],hide_index=True)
+                st.caption('*Hypothetical score using the latest content at first sighting. No earlier trade is assumed.')
             flags = report['category_flags']
             if flags:
                 st.dataframe([{'Reason':key,'Assessments':n} for key,n in sorted(flags.items(),key=lambda pair:-pair[1])],

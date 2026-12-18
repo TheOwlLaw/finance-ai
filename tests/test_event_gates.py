@@ -27,3 +27,16 @@ class TestEventGates(unittest.TestCase):
         self.assertEqual(result['no_delay_estimate'],1)
         self.assertEqual(result['original_flags_when_restored'],dict(stale=1,quotes=1))
         self.assertEqual(result['blockers'],{})
+
+    def test_initial_delay_vs_later_versions(self):
+        row = dict(record(80),provider='Example',event_id=1,
+                   first_seen='2026-12-18T14:01:00Z')
+        later = dict(row,event_id=2,first_seen='2026-12-18T14:45:00Z')
+        reverse = dict(row,event_id=3,first_seen='2026-12-18T13:00:00Z')
+        current = dict(row,event_id=4,score=98)
+        data = summarize([row,later,reverse,current],['test'],.65)
+        self.assertEqual([t['event'] for t in data['timing']],[1,2])
+        first, second = data['timing']
+        self.assertEqual((first['before_minutes'],first['later_minutes']),(1.,59.))
+        self.assertTrue(first['meets_at_first'])
+        self.assertFalse(second['meets_at_first'])

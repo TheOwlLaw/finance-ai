@@ -1587,3 +1587,22 @@ enabled categories. The highest potential score was 0.63125. Removing
 estimated latency put two above threshold. Both had stale-event and quote
 restrictions at actual receipt, and one lacked confirmation. This cannot
 establish whether either would have qualified earlier.
+
+#### First sighting versus later versions
+
+For cases below the cutoff that cross it under zero delay, the audit now
+uses the first stored event version as an intermediate checkpoint. It
+recomputes the delay penalty at that time, holding the latest content
+fixed. This hypothetical is for diagnosis only. An earlier listing can
+lack the later article body or publication timestamp. Count only successful
+polls of that provider begun after publication and completed before first
+receipt. Poll counts cannot identify when a publisher indexed a page.
+
+On December 18 both apparent opportunities were third versions of White
+House pages. Doral Declaration was first recorded 256.7 minutes after
+publication, with no intervening successful polls. Its third version
+followed 26.9 minutes later. The January page titled 365 Days of Wins
+was more than 329 days old on first receipt. Neither would have reached
+the 0.65 cutoff by eliminating the interval between the first and third
+versions. Removing all latency overstates what article processing alone
+can achieve.
