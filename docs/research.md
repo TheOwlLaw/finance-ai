@@ -1290,3 +1290,17 @@ A separate exploratory review of filings screened after 22:20 through 22:30 UTC 
 | REI | 1 | 3 | 1 | 0 | 0 |
 
 The two ASYS reporting owners disclosed a combined 4,810 shares. No follow-up name enters the frozen basket. The dashboard reads the pinned local evidence via `finance_ai.form4_followup.archived`.
+
+### Is the opening time the problem?
+
+Run `python -m finance_ai.form4_times` with the two archived Form 4 reviews. The replay samples December 11–17 at five fixed Eastern times. Require a positive two-sided quote from the preceding 15 seconds, a spread of at most 15 bp, and at most five seconds of timestamp difference from SPY. Each cell counts successful symbol-day checks, including unavailable quotes in the denominator.
+
+| Eastern time | Original basket | Later group | PFE and DIS |
+| --- | ---: | ---: | ---: |
+| 09:35 | 0/20 | 1/20 | 10/10 |
+| 10:30 | 0/20 | 2/20 | 10/10 |
+| 13:00 | 0/20 | 1/20 | 10/10 |
+| 15:30 | 0/20 | 4/20 | 10/10 |
+| 15:59:55 | 3/20 | 2/20 | 10/10 |
+
+Of the original 100 observations, 46 lacked usable quotes, 50 exceeded the spread cap and one failed timestamp alignment. The only three passes came five seconds before the close. PFE and DIS were chosen for comparison after earlier liquidity checks. Their pass rate is descriptive. These observations are dependent and cover only five days. Keep the entry rule unchanged. The study measures quote availability and quoted spreads, without assuming fills.
