@@ -1565,3 +1565,25 @@ For the separate Form 4 basket at 09:35, full spreads were 194.2 bp for
 ELUT, 655.7 bp for SMBK and 950.4 bp for VIDA. NEPH lacked a fresh quote.
 SPY passed at 0.28 bp. The screened simulation kept all four allocations
 in cash. The original daily-bar basket continues independently.
+
+### Why event assessments stop before paper execution
+
+Run `python -m finance_ai.event_gates` for a read-only audit using the current
+environment's category list and score threshold. Count v5 assessments only
+when the event version still matches the latest impact estimate. Multiple
+symbol assessments can refer to the same event. The dashboard caches the
+summary for five minutes.
+
+The deterministic score before vetoes is capped at 0.82 and equals 0.38
+plus impact divided by 400 plus 0.08 for surprise language or 0.03 otherwise.
+A 0.65 threshold thus requires 76 or 96 impact points respectively. The
+hypothetical immediate-receipt count adds back the estimated freshness
+penalty, capped at 20 impact points. Stored scores are rounded and clipped.
+This estimate holds other inputs fixed, does not reconstruct historical
+quotes, and never changes recorded decisions.
+
+During the December 18 morning audit, 211 latest-version assessments matched
+enabled categories. The highest potential score was 0.63125. Removing
+estimated latency put two above threshold. Both had stale-event and quote
+restrictions at actual receipt, and one lacked confirmation. This cannot
+establish whether either would have qualified earlier.

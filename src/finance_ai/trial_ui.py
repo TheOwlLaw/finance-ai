@@ -770,8 +770,41 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            file_name='paper-trial-snapshot.json',mime='application/json',icon=':material/download:')
 
 
+@st.cache_data(ttl=300,show_spinner=False)
+def event_gate_snapshot(database_path):
+    from .config import Settings
+    from .event_gates import audit
+    settings = Settings.from_env()
+    return audit(database_path,settings.auto_categories,settings.auto_min_confidence)
+
+
+def event_gate_panel(database_path):
+    with st.expander('Event pilot | Why signals stop'):
+        st.caption('Separate from the momentum trial. Latest event versions assessed by rules v5, using the dashboard configuration. Refreshes every five minutes.')
+        try:
+            report = event_gate_snapshot(str(database_path))
+        except (ValueError, KeyError, OSError, sqlite3.Error):
+            st.caption('Event history unavailable.')
+            return
+        counts = report['counts']
+        if not counts['assessments']:
+            st.caption('No matching assessments yet.')
+            return
+        st.write(f"{counts['category']:,} of {counts['assessments']:,} assessments matched enabled categories. "
+                 f"{counts['potential_confidence']:,} could reach the {report['threshold']:.3f} cutoff before other checks.")
+        if counts['category']:
+            st.caption(f"Highest potential score {report['highest_potential']:.4f}. This score is not a probability. "
+                       f"Removing the estimated delay penalty would put {report['no_delay_estimate']} at or above the cutoff. Other checks still apply.")
+            flags = report['category_flags']
+            if flags:
+                st.dataframe([{'Reason':key,'Assessments':n} for key,n in sorted(flags.items(),key=lambda pair:-pair[1])],
+                             hide_index=True)
+                st.caption('Reasons overlap across enabled categories. These historical counts do not indicate open orders.')
+
+
 def render(database_path: Path, project_root: Path):
     st.title('Paper trial')
     st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
     Database(database_path).initialize()
     trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')
+    event_gate_panel(database_path)

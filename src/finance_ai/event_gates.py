@@ -1,0 +1,84 @@
+"""Explain the event pilot's selection gates without drafting orders."""
+from collections import Counter
+from contextlib import closing
+import json
+from pathlib import Path
+import sqlite3
+
+from .config import Settings
+from .timeutils import parse_timestamp
+
+
+def summarize(rows, categories, threshold):
+    counts = Counter(dict.fromkeys(('assessments','category','potential_confidence',
+                                    'passed_initial_gates','directional','eligible_score'),0))
+    blockers = Counter()
+    all_flags = Counter()
+    instant = 0
+    instant_flags = Counter()
+    top = 0.
+    for row in rows:
+        counts['assessments'] += 1
+        if row['category'] not in categories:
+            continue
+        counts['category'] += 1
+        reasons = json.loads(row['gate_reasons_json'])
+        text = (row['title']+'\n'+row['summary']).lower()
+        surprise = any(term in text for term in ('emergency','immediately','unexpected','surprise'))
+        # Mirror conservative-rules-v5 before vetoes. This is not a probability.
+        potential = min(.82,.38+row['score']/400+(.08 if surprise else .03))
+        top = max(top,potential)
+        published = parse_timestamp(row['published_at'] or row['provider_time'])
+        received = parse_timestamp(row['retrieved_at'])
+        restored_pass = False
+        if published and received and received>=published:
+            penalty = min(20.,(received-published).total_seconds()/180)
+            restored = min(100.,round(row['score']+penalty,2))
+            restored_pass = min(.82,.38+restored/400+(.08 if surprise else .03))>=threshold
+            instant += int(restored_pass)
+        flags = set()
+        for reason in reasons:
+            if reason.startswith('event is stale'):
+                flags.add('stale')
+            elif 'liquidity snapshot' in reason or 'quote is stale' in reason or 'spread exceeds' in reason:
+                flags.add('quotes')
+            elif reason.startswith('novelty'):
+                flags.add('novelty')
+            elif reason.startswith('event is not confirmed'):
+                flags.add('confirmation')
+            elif reason == 'direction remains ambiguous':
+                flags.add('direction')
+            else:
+                flags.add('other')
+        all_flags.update(flags)
+        if restored_pass:
+            instant_flags.update(flags)
+        if potential < threshold:
+            continue
+        counts['potential_confidence'] += 1
+        blockers.update(flags)
+        if flags - {'direction'}:
+            continue
+        counts['passed_initial_gates'] += 1
+        if row['label'] in ('LONG_CANDIDATE','SHORT_CANDIDATE'):
+            counts['directional'] += 1
+            counts['eligible_score'] += int(row['confidence']>=threshold)
+    return dict(counts=dict(counts), blockers=dict(blockers), highest_potential=top,
+                threshold=threshold, no_delay_estimate=instant, original_flags_when_restored=dict(instant_flags), category_flags=dict(all_flags))
+
+
+def audit(path, categories, threshold):
+    with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute("""SELECT t.category,t.gate_reasons_json,t.confidence,t.label,
+                             v.title,v.summary,i.score,v.published_at,v.provider_time,v.retrieved_at FROM research_theses t
+                             JOIN events e ON e.id=t.event_id AND e.latest_version=t.event_version
+                             JOIN event_versions v ON v.event_id=e.id AND v.version=e.latest_version
+                             JOIN impact_estimates i ON i.event_id=e.id
+                             WHERE t.classifier_version='conservative-rules-v5'""")
+        return summarize(rows,categories,threshold)
+
+
+if __name__ == '__main__':
+    settings = Settings.from_env()
+    print(json.dumps(audit(settings.database_path,settings.auto_categories,settings.auto_min_confidence)))
