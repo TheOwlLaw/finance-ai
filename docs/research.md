@@ -1544,3 +1544,24 @@ Three December 17 matches arrived after the six-hour limit. The TSLA and BE
 receipt-based outcomes trailed SPY by 1.028 and 2.696 percentage points.
 These reports shared one receipt time and were used to develop the parser.
 They do not provide independent forward evidence.
+
+### December 18 opening feed comparison
+
+Run `python -m finance_ai.open_feed_check` alongside the local opening
+registration and first quote archive. Compare DBC and SPY asks from
+historical IEX and SIP at each minute from 09:35 through 09:44 Eastern,
+then five seconds later. Each feed must meet the entry limits. Require
+all four timestamps within ten seconds. Report IEX ask divided by SIP
+ask minus one in basis points, and DBC minus SPY for the relative gap.
+
+All 20 checks matched. The median relative gap was -0.070 bp on the minute
+and -0.070 bp five seconds later. At 09:40 the SPY IEX ask was $717.26
+versus $716.75 on SIP, a 7.115 bp difference. That difference disappeared
+five seconds later. At 09:42 the DBC ask premium of about 3.43 bp persisted
+on the recheck. This was one session of sampled historical quotes, with
+no paper fills. Quoted prices can differ from execution prices.
+
+For the separate Form 4 basket at 09:35, full spreads were 194.2 bp for
+ELUT, 655.7 bp for SMBK and 950.4 bp for VIDA. NEPH lacked a fresh quote.
+SPY passed at 0.28 bp. The screened simulation kept all four allocations
+in cash. The original daily-bar basket continues independently.
