@@ -1,7 +1,7 @@
 """Disclosure review workspace, isolated from execution services."""
 import json
 import sqlite3
-from .official_statements import receipt_timing, successful_purchase_searches
+from .official_statements import receipt_timing, successful_purchase_searches, suffix_purchase
 from .official_statements import reports, coverage_audit, purchase, purchase_audit, search_history
 from pathlib import Path
 import streamlit as st
@@ -56,6 +56,7 @@ def render(database: Path):
         st.caption("The forward study accepts new first versions within six hours of publication, then skips the same ticker for seven days. The archive below also includes ineligible reports.")
         try:
             completed = successful_purchase_searches(database)
+            extra = reports(database,suffix_purchase)
             candidates, bands = purchase_audit(database,reports(database,purchase))
         except (OSError, ValueError, sqlite3.Error):
             st.warning("News archive unavailable.")
@@ -79,6 +80,12 @@ def render(database: Path):
                              column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
             else:
                 st.caption("No matching purchase headlines in the local archive.")
+            if extra:
+                st.caption('Additional reports with name suffixes. Review only, excluded from registered results. Delays measure publication to receipt.')
+                st.dataframe([{'Reported buyer':r['speaker'],'Ticker':r['symbol'],
+                               'Delay (min)':receipt_timing(r,completed)['delay_minutes'],
+                               'Observed (UTC)':r['observed'],'Source':r['url']} for r in extra[:50]],
+                             hide_index=True,column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
     with st.expander("Reported support for companies and executives"):
         st.caption("Headline matches only. Verify the speaker, context and original source. Backing an executive does not imply buying shares. Coverage is limited to selected names and phrases. No orders are generated.")
         try:

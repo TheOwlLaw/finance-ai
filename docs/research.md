@@ -1524,3 +1524,23 @@ review if events are duplicated, special, or noncash. Late corrections
 can change the estimate. After the watcher finishes, run
 `python -m finance_ai.open_distributions` to refresh the cache when due.
 See the [SEC ex-dividend date explanation](https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and).
+
+### Supplemental review of public officials with name suffixes
+
+The Public official trades workspace separately checks reports with a comma
+and Jr., Sr., II, III or IV after the official's name. The original policy
+and registered cohort stay unchanged. A secondary report does not establish
+who owned the shares or when a trade took place.
+
+Run `python -m finance_ai.official_suffix_timing` for a retrospective check.
+For premarket reports received during the regular session, compare an
+infeasible entry five minutes after opening with an entry one minute after
+local receipt. Exit five minutes before close. Require paired SIP quotes
+within 15 seconds, spreads at most 15 bp and timestamps within five seconds.
+Use the ask for entry and bid for exit with another 10 bp each side for
+both the stock and SPY. An invalid boundary leaves the comparison unmeasured.
+
+Three December 17 matches arrived after the six-hour limit. The TSLA and BE
+receipt-based outcomes trailed SPY by 1.028 and 2.696 percentage points.
+These reports shared one receipt time and were used to develop the parser.
+They do not provide independent forward evidence.

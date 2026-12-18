@@ -93,6 +93,27 @@ def purchase(title):
             return dict(**match.groupdict(),subject='Stock purchase')
 
 
+# Keep the registered V2 matcher unchanged. These extra reports are review-only.
+SUFFIX = re.compile(r", (?:Jr\.|Sr\.|III|II|IV)(?= |$)")
+
+
+def suffix_purchase(title):
+    title = ' '.join(title.split())
+    suffixes = list(SUFFIX.finditer(title))
+    if len(suffixes) != 1 or purchase(title):
+        return None
+    suffix = suffixes[0]
+    shorter = title[:suffix.start()] + title[suffix.end():]
+    result = purchase(shorter)
+    if not result or not result['speaker'].startswith(('Rep. ', 'Sen. ', 'Representative ', 'Senator ')):
+        return None
+    # The removed text must immediately follow the reported official, never the company.
+    if not title[:suffix.start()].endswith(result['speaker']):
+        return None
+    result['speaker'] += suffix.group()
+    return result
+
+
 def capture_purchases(db,database,clock):
     return _capture(db,database,clock,PURCHASE_POLICY,purchase)
 
