@@ -103,6 +103,45 @@ def show_openings(database_path, root, trial_id):
         st.caption(f"Local calendar through {through} · Updates every minute while open")
 
 
+@st.cache_data(ttl=60)
+def commodity_snapshot(project_root):
+    from analysis.commodity_forward import refresh
+    return refresh(read_only_root=project_root)
+
+
+@st.fragment(run_every=60)
+def commodity_panel(project_root):
+    try:
+        data = commodity_snapshot(project_root)
+        rows = []
+        if data["completed"]:
+            for fee in ("10", "30"):
+                scores = data["scores"][fee]
+                gap = 100 * (scores["challenger"] - scores["spy"])
+                rows.append({"Cost per trade": f"{int(fee)/100:.1f}%",
+                             "Commodity switch": f"{scores['challenger']:+.2%}",
+                             "Rotation": f"{scores['rotation']:+.2%}", "SPY": f"{scores['spy']:+.2%}",
+                             "Switch vs SPY": f"{gap:+.2f} pp"})
+    except (ImportError, OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        st.warning("Commodity comparison unavailable. Check the registration and local results.")
+        return
+    with st.expander(f"Commodity switch simulation | {data['completed']} of {data['total']} sessions"):
+        st.caption(f"{data['start']} to {data['end']} | Initial selection {data['initial']}. "
+                   "Simulated returns use adjusted opening and closing prices. No orders are sent.")
+        if data.get("missing_since"):
+            st.warning(f"Waiting for local results from {data['missing_since']}. The tracker checks every 15 minutes.")
+        if data.get("late_inputs"):
+            st.warning("Ineligible for a prospective pass. Late inputs for " + ", ".join(data["late_inputs"]))
+        if rows:
+            st.write(f"Cumulative returns through {data['through']}")
+            st.dataframe(rows, hide_index=True)
+        elif not data.get("missing_since"):
+            st.info("Waiting for the first session. Results are due 30 minutes after the close.")
+        st.caption("The switch must beat both rotation and SPY at both cost levels with all inputs on time.")
+        if data["status"] == "complete":
+            st.write("Final result exceeded both benchmarks." if data["passed"] else "Final result did not meet all criteria.")
+
+
 @st.fragment(run_every=15)
 def trial_panel(database_path: str, project_root: str, trial_id: str):
     try:
@@ -863,4 +902,5 @@ def render(database_path: Path, project_root: Path):
     st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
     Database(database_path).initialize()
     trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')
+    commodity_panel(project_root)
     event_gate_panel(database_path)

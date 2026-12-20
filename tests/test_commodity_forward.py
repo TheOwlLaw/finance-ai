@@ -36,3 +36,14 @@ class ForwardTests(TestCase):
             self.assertEqual(study.refresh(),result)
             clients.assert_called_once()
             self.assertEqual(result["through"],"2027-03-23")
+
+    def test_dashboard_does_not_fetch_missing_sessions(self):
+        day = study.load(study.FILE)["calendar"][127]
+        now = study.stamp(day,"close")+study.timedelta(hours=1)
+        with TemporaryDirectory() as folder, patch.object(study,"utc_now",return_value=now), \
+                patch.object(study,"clients") as clients:
+            result = study.refresh(read_only_root=folder)
+            clients.assert_not_called()
+            self.assertFalse((study.Path(folder)/study.ROOT).exists())
+            self.assertEqual(result["missing_since"], day["date"])
+            self.assertEqual(result["completed"], 0)

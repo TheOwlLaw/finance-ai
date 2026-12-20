@@ -80,7 +80,8 @@ def score(days, bars, calls):
     return results
 
 
-def refresh():
+def refresh(*, read_only_root=None):
+    archive = ROOT if read_only_root is None else Path(read_only_root) / ROOT
     reg = load(FILE)
     if digest(reg) != PIN or reg["plan"] != PLAN:
         raise ValueError("Registration changed")
@@ -88,7 +89,8 @@ def refresh():
     trial = cal[127:]
     calls = [reg["initial"]]
     late = []
-    ROOT.mkdir(parents=True, exist_ok=True)
+    if read_only_root is None:
+        archive.mkdir(parents=True, exist_ok=True)
     now = utc_now()
     market = None
     result = dict(status="waiting", first=calls[0]["confirmed"], through=None)
@@ -96,8 +98,11 @@ def refresh():
         cutoff = stamp(session,"close") + timedelta(minutes=30)
         if now < cutoff:
             break
-        path = ROOT / (session["date"]+".json")
+        path = archive / (session["date"]+".json")
         if not path.exists():
+            if read_only_root is not None:
+                result["missing_since"] = session["date"]
+                break
             if market is None:
                 broker, market = clients()
                 clock = parse_timestamp(broker.clock()["timestamp"])
@@ -122,6 +127,8 @@ def refresh():
     if len(calls) == len(trial)+1:
         result.update(status="complete", passed=not late and all(
             r["challenger"] > max(r["spy"],r["rotation"]) for r in result["scores"].values()))
+    result.update(completed=len(calls)-1, total=len(trial), start=trial[0]["date"],
+                  end=trial[-1]["date"], initial=reg["initial"]["confirmed"])
     return result
 
 
