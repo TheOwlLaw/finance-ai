@@ -1727,3 +1727,17 @@ Run `python -m analysis.expiry_veto` with the dollar-filter SIP cache. Skip the 
 | 2017 through Dec 16, 2026 | 30 bp | 12 / 3 / 6 | +2.558 | 0 | -146.067 |
 
 The only affected entries since 2023 were December 14 and 16, 2026. Neither had a full holding period, so the first row ends before both. At 10 bp through December 16 the filter improved maximum drawdown on four schedules, tied on eleven and worsened six. These schedules share market history. They are not independent trials. The historical benchmark shortfall and lack of recent completed examples argue against changing the prospective trial. No broker fills were used.
+
+### Which holdings contributed to the momentum shortfall?
+
+Run `python -m analysis.holding_attribution` using the same multi-year dollar-filter cache as the cash filter above. Each overnight gap belongs to the holding before the opening trade. Each open-to-close move belongs to the new holding. Subtract SPY over matching intervals and account separately for extra round trips. All 63 schedule and period combinations reconcile to simulated relative terminal wealth. Values below are mean contributions to 100 times the natural log of the wealth ratio across 21 overlapping schedules. They are not cumulative percentage-point returns.
+
+| Period | Overnight | Open to close | Extra costs at 10 bp per fill |
+| --- | ---: | ---: | ---: |
+| 2017–2022 | +0.57 | -37.34 | -5.50 |
+| 2023–Dec 16, 2026 | +6.29 | +0.46 | -3.09 |
+| Full | +8.11 | -35.94 | -8.68 |
+
+TLT contributed -35.47 over the full period, including -30.35 overnight. The model never selected TLT in the later period. DBC contributed +15.85 in the earlier period and -11.39 in the later period, including -23.20 overnight and +11.80 during regular hours in the later period. Each period restarts with fresh schedules.
+
+After inspecting the results, remove TLT and rerank the other seven funds. At 10 bp per fill this improved 19 of 21 full-period schedules by a median 28.84 cumulative percentage points across all schedules. Only two beat SPY and the median paired gap to SPY was -75.47 percentage points. At 30 bp none beat SPY. Recent schedules were unchanged. This retrospective exclusion does not justify changing the prospective trial.
