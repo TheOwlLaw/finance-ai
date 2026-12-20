@@ -1777,3 +1777,9 @@ Run `python -m analysis.dbc_context`. DBC alone had a positive 126-session retur
 | Any DBC selection | 525 | 16/31 | 0.372 | -14.933 | -0.032 |
 
 All five earliest eligible non-overlapping matches occurred in 2022. Restarting the sampling rule at each of the first 21 matching signals moved the median from -1.472 to +8.659 percentage points. Across all 55 overlapping matches DBC beat SPY 34 times. These returns share price observations. Conditioning on the current signal is exploratory, and opening prices differ from paper execution five to fifteen minutes later. Keep the existing paper allocation unchanged.
+
+### Opening window replay for the five DBC matches
+
+Run `python -m analysis.dbc_quotes`. Sample historical SIP quotes just before 09:35, 09:40 and 09:44 Eastern on each entry and exit date. Require positive displayed size, age up to 15 seconds, at most 15 bp spread and at most 10 seconds between quotes. Cross both funds from ask to bid and apply the ratio of adjusted to raw open returns to account for corporate actions. All five windows had complete quotes.
+
+Median DBC excess over SPY in percentage points was 3.375, 3.558 and 3.451 respectively at matched times. Adding 20 bp per DBC fill and taking the least favorable of nine time combinations per period gave 7.089, 11.613, -14.138, 2.749 and 0.720 pp in chronological order. Median 2.749 pp. This deliberately adverse sensitivity check uses hindsight. It does not simulate fills, queue position or missed sessions. These are the same five 2022 periods, with no additional independent observations. Date selection remains a larger concern than minute selection.
