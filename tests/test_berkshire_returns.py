@@ -30,3 +30,30 @@ class PurchaseStudy(TestCase):
         self.assertEqual(parse(raw)[0], "other")
         self.assertEqual(parse(raw.replace(b"1067983", b"1", 1))[0], "other security")
         self.assertEqual(parse(raw.replace(b"1067983", b"1"))[0], "other")
+
+
+class HistoricalControls(TestCase):
+    def test_no_filing_or_future_bars_required(self):
+        from analysis.berkshire_controls import matches, momentum
+        days = list(range(300))
+        bars = {s: {i: {"c": 100} for i in range(270)} for s in ("SPY", "DAL")}
+        bars["DAL"][269]["c"] = 105
+        self.assertAlmostEqual(momentum(days, bars, 270, ("DAL",)), 5)
+        controls = matches(days, bars, 270, ("DAL",))
+        self.assertEqual(len(controls), 10)
+        occupied = set()
+        for start, end, _ in controls:
+            self.assertLess(end, 264)
+            self.assertEqual(end - start, 4)
+            occupied.update(range(start, end + 1))
+        self.assertEqual(len(occupied), 50)
+        with self.assertRaises(ValueError):
+            matches(days, bars, 100, ("DAL",))
+
+    def test_closest_match_uses_relative_move(self):
+        from analysis.berkshire_controls import matches
+        days = list(range(300))
+        bars = {s: {i: {"c": 100} for i in days} for s in ("SPY", "DAL")}
+        bars["SPY"][269]["c"] = 110
+        bars["SPY"][100]["c"] = 110
+        self.assertEqual(matches(days, bars, 270, ("DAL",), 1)[0][:2], (102, 106))

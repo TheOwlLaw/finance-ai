@@ -1939,3 +1939,17 @@ Enter at the first open after both filing day and New York acceptance day. Exit 
 | One session later | 50 bp | 4/7 | -0.453 | +0.353 |
 
 These are event averages across four issuers. Repeated issuers, retrospective selection and assumed fills limit inference. The cost and delay checks are exploratory. No market impact model or portfolio compounding is included. Keep the separate Delta forward observation unchanged.
+
+### Does prior momentum explain the result?
+
+Run `python -m analysis.berkshire_controls`. Each filing gets ten historical comparisons for the same stock or class basket. Rank proxy filing days in the preceding 252 sessions by distance in five-session performance relative to SPY, ending the day before disclosure. Use the closest nonoverlapping five-session holding periods ending before the momentum window. Charge both sides 10 bp per fill. Earlier filings may appear in these comparisons and matches may be distant during extreme moves.
+
+| Prior performance | Events | Mean gap vs SPY (pp) | Mean gap above matched history (pp) |
+| --- | ---: | ---: | ---: |
+| Ahead of SPY | 5 | +1.364 | +2.340 |
+| At or below SPY | 2 | -0.877 | +0.685 |
+| All | 7 | +0.724 | +1.867 |
+
+Five events exceeded their matched mean. Removing one issuer at a time left the average gap vs SPY between +0.174 pp (excluding SIRI) and +1.685 pp (excluding LEN). The comparison cannot isolate the effect of a disclosure. Controls share market history and do not match on volatility or news.
+
+Delta trailed SPY by 2.286 pp before December 18. Its ten historical comparisons averaged -0.686 pp vs SPY. This is descriptive context only. Delta has no outcome in this sample and the two earlier laggards provide too little evidence to change the forward protocol.

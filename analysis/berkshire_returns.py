@@ -47,7 +47,7 @@ def gap(bars,window,cost):
     return 100*(mean(value(s,cost) for s in symbols)-value("SPY",10))
 
 
-def main():
+def disclosures():
     rows = collect()
     meta=load(INDEX)["filings"]["recent"]
     accepted=dict(zip(meta["accessionNumber"],meta["acceptanceDateTime"]))
@@ -66,6 +66,11 @@ def main():
         if symbol in ("LEN","LEN, LEN.B"):
             symbols=("LEN","LEN.B")
         signals.append((date,key,symbols))
+    return signals
+
+
+def main():
+    signals = disclosures()
     days,bars=panel()
     measured=[]
     for key,status,window in windows(signals,days):
