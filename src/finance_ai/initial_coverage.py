@@ -32,7 +32,7 @@ def audit(db, state, calendar, now):
         polls = db.execute("SELECT count(*) FROM ingestion_runs WHERE started_at BETWEEN ? AND ?",
                            (isoformat(start), isoformat(end))).fetchone()[0]
         target = ("cash" if decision[0] is None else decision[0]) if decision else "no decision"
-        rows.append(dict(session=session, poll_starts=polls, target=target,
+        rows.append(dict(session=session, window_start=isoformat(start), window_end=isoformat(end), poll_starts=polls, target=target,
                          decision_status=decision[1] if decision else None, orders=orders,
                          orders_with_fills=fills, blocks=[r[0] for r in blocks]))
     return rows

@@ -69,7 +69,15 @@ def opening_coverage(database_path, path, trial_id):
     return local_rows(database_path, path, trial_id, utc_now())
 
 
+@st.cache_data(ttl=900)
+def local_sleep_history():
+    from .power_evidence import local_sleep
+    return local_sleep()
+
+
 def show_openings(database_path, root, trial_id):
+    from .power_evidence import overlap
+    from .timeutils import parse_timestamp
     calendar = root / "research_runs/initial-coverage-calendar.json"
     try:
         rows, through = opening_coverage(database_path, calendar, trial_id)
@@ -83,7 +91,11 @@ def show_openings(database_path, root, trial_id):
     gaps = sum(r["target"] == "no decision" for r in rows)
     with st.expander(f"Initial entry history | {gaps} of {len(rows)} windows without a recorded decision"):
         st.caption("Only completed windows through the first trial session. A missing decision differs from an explicit cash target. Poll counts measure collector activity. Partial fills count once per order.")
+        intervals = local_sleep_history()
+        st.caption("Sleep overlap uses the last 256 Windows wake records on this dashboard host. Missing records cannot establish uptime. Refreshes every 15 minutes.")
         st.dataframe([{"Session": r["session"], "Polls": r["poll_starts"],
+                       "Sleep overlap": overlap(intervals, parse_timestamp(r["window_start"]),
+                                                parse_timestamp(r["window_end"])),
                        "Target": r["target"], "Decision": r["decision_status"] or "—",
                        "Orders": r["orders"], "Orders with fills": r["orders_with_fills"],
                        "Session restrictions": ", ".join(r["blocks"]).replace("_", " ") or "—"}

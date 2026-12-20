@@ -1824,3 +1824,9 @@ The local research launcher starts `python -m finance_ai.purchase_context` every
 Run `python -m analysis.trial_latency` locally to measure elapsed time before the worker reaches the trial check. The report reads stage timestamps and completed provider intervals since launch. A check can occur while the market is closed and says nothing about submission or fills. Long gaps include suspend time and cannot establish why a poll was missed. Provider totals include other writers and should not be summed into a cycle duration.
 
 On December 20 the first 42 recorded checks had a median 23.89 seconds from cycle start and a maximum of 217.15 seconds. Two gaps between checks exceeded 600 seconds, the longest about 13.5 hours. No observed pre-check cycle duration alone explained those gaps. Keep the reconciliation and supervision checks in place.
+
+### Windows sleep evidence
+
+The Paper trial opening history compares each completed entry window with the 256 most recent Windows Power Troubleshooter wake records on the dashboard host. Only a single recorded interval covering the full window counts as full overlap. Missing evidence cannot establish uptime. When the dashboard and worker run on different machines, these records describe only the dashboard host. The read-only check caches time pairs in memory for 15 minutes and does not change sleep settings.
+
+December 14 through 18, 2026 each showed full overlap, zero poll starts and no decision. The local worker cannot submit during sleep. A later replay cannot restore those paper entries. Private hosting remains review-only.
