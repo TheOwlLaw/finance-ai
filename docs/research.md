@@ -1649,3 +1649,14 @@ Run `python -m analysis.form4_constraints` from the repository root with the Dec
 | Closing | 3 | 40 | 7 |
 
 Each row counts 50 stock-session observations. No benchmark failures or additional timing exclusions occurred. In 23 opening observations the recorded ask allowed at least one share at an illustrative $25 budget before fees. Twelve of those observations involved stocks without fractional support. Requiring both quotes to pass and one share to fit the budget on at least three of five days added zero stocks. These observations concern the ten screened names only. The later recovered SCWO filing was outside this sample. No basket or broker settings changed.
+
+### Later Form 4 quote windows
+
+Run `python -m analysis.form4_midmorning` with historical SIP access. The ten issuers above were sampled again at 10:30 and 15:50 Eastern on the same five days. The screen keeps the 15-second age limit, five-second maximum difference from SPY and 15 bp maximum full spread. Each batch stores the last quote before the boundary for each symbol in a separate local archive.
+
+| Time | Wide spread | Unavailable | Passed |
+| --- | ---: | ---: | ---: |
+| 10:30 | 28 | 21 | 1 |
+| 15:50 | 25 | 24 | 1 |
+
+Only PLUG on December 16 at 10:30 and NBBK on December 11 at 15:50 passed. Neither passed both boundaries. The separate December 18 morning sample had seven wide spreads and three unavailable quotes. Single-symbol queries reproduced both historical passes and the December 18 NEPH and PLUG failures. These fixed snapshots cannot rule out opportunities between samples. Keep the current schedule. This study uses historical observations only.
