@@ -1818,3 +1818,9 @@ A secondary check takes the earliest non-overlapping 21-session open-to-open DBC
 ### Supplemental purchase headlines
 
 The local research launcher starts `python -m finance_ai.purchase_context` every time it finds the collector absent. The process polls Google News every 15 minutes for secondary coverage over the previous 30 days. It looks for direct purchase wording and possessive forms naming a company from the existing 14-name list. See Public official trades > Additional purchase headlines. The separate purchase-context.sqlite3 archive preserves first observation by URL. An empty result does not establish absence of a trade. These unverified mentions never enter the registered attention study or order path.
+
+### Trial polling delays
+
+Run `python -m analysis.trial_latency` locally to measure elapsed time before the worker reaches the trial check. The report reads stage timestamps and completed provider intervals since launch. A check can occur while the market is closed and says nothing about submission or fills. Long gaps include suspend time and cannot establish why a poll was missed. Provider totals include other writers and should not be summed into a cycle duration.
+
+On December 20 the first 42 recorded checks had a median 23.89 seconds from cycle start and a maximum of 217.15 seconds. Two gaps between checks exceeded 600 seconds, the longest about 13.5 hours. No observed pre-check cycle duration alone explained those gaps. Keep the reconciliation and supervision checks in place.
