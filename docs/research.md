@@ -1707,3 +1707,11 @@ For the full index, count distinct reporting owner CIKs per issuer and transacti
 CLNE combines one live-intake accession with two later recoveries. All five accession numbers appear in the [frozen comparison](../analysis/owner_clusters_registration.json). The rule was selected after seeing FMAO and before the forecast window, so the comparison is exploratory. Measure equal initial dollars against both SPY and IWM from the December 21 adjusted open through the December 28 adjusted close, including 10 bp each side. Stress stock costs at 100 bp each side. Daily prices do not demonstrate tradability. Both stocks failed all five prior opening quote checks. This registration leaves the paper trial and original insider baskets unchanged.
 
 Run `python -m analysis.owner_clusters` to score available days with Alpaca historical access. Use `--watch` to check every 15 minutes. The first measurement is due December 21 at 16:16 Eastern. Orders are disabled for this comparison.
+
+### December 18 momentum sensitivity to the reference date
+
+Run `python -m analysis.momentum_roll` with the paper calendar and adjusted historical SIP bars. The archived 182-session input digest was `e590be28eb700469912d7a7e5f0bb8cd412e30f8c6625ae700b08e005bceb758`. Daily rankings use the frozen 126-session rule. They describe hypothetical fresh decisions, not actual rebalances.
+
+Across the last 21 completed sessions, DBC led 12 times, cash was selected eight times and EFA led once. DBC led on every close from December 8 through December 18. Friday's return from June 22 was +6.421% for DBC. IEF was second at -0.883%. Holding the reference prices and all other closes fixed, reducing DBC's final close by about 6.034% would eliminate its positive return and select cash. This threshold is neither a loss limit nor a forecast.
+
+Append 21 copies of Friday's closing prices for every fund. DBC remains selected for 19 additional sessions. At offsets 20 and 21 the reference dates become July 21 and July 22, and all eight returns are nonpositive. The frozen rule selects cash in both cases. Future prices will change these rankings. The paper trial still follows its registered schedule and requires live quote checks.
