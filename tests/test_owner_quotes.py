@@ -45,3 +45,10 @@ class QuoteTests(unittest.TestCase):
             self.assertEqual(study.refresh()["status"], "complete")
             self.assertEqual(latest.call_count, 2)
             self.assertTrue((study.OUT / "complete.json").exists())
+
+    def test_earnings_checks_every_benchmark(self):
+        end = dict(self.q, DRI=dict(self.q["DRI"], bid=101, ask=101.01))
+        self.assertEqual(set(report(self.q, end)["XLY"]["excess_bp"]), {"SPY","XLY","WGO"})
+        result = report(dict(self.q, WGO={"error":"unavailable"}),end)
+        self.assertNotIn("excess_bp", result["XLY"])
+        self.assertIn("excess_bp", result["JETS"])

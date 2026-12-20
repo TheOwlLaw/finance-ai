@@ -30,3 +30,24 @@ class WeeklyTests(TestCase):
                 patch.object(report.cluster_report,"snapshot",return_value=dict(ready=0,completed=0)):
             with self.assertRaisesRegex(ValueError,"benchmark"):
                 report.table(None,None)
+
+    def test_quote_failures_withhold_only_affected_group(self):
+        from tempfile import TemporaryDirectory
+        from shutil import copyfile
+        from finance_ai.afternoon_breadth import load, store
+        from finance_ai.strategy_experiment import digest
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = Path("analysis/revision_pair_registration.json")
+            (root/"analysis").mkdir()
+            copyfile(path,root/path)
+            out = root/"research_runs/filing-quotes-v2"
+            out.mkdir(parents=True)
+            clean = dict(failed=[],excess_bp={"SPY":12})
+            bad = dict(failed=[["entry","WGO",211]],excess_bp={"SPY":15})
+            store(out/"complete.json",dict(calendar=digest(load(path)["calendar"]),feed="sip",
+                  status="complete",comparison=dict(JETS=clean,IWM=clean,XLY=bad)))
+            stage,rows = report.quote_summary(root)
+            self.assertEqual(stage,"complete")
+            self.assertEqual(rows[0]["Ask to bid vs SPY"],"-")
+            self.assertEqual(rows[1]["Ask to bid vs SPY"],"+12.00 bp")

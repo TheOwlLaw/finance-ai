@@ -59,6 +59,33 @@ def table(root, now):
     return rows
 
 
+def quote_summary(root):
+    from .afternoon_breadth import load
+    from .strategy_experiment import digest
+    registration = load(root/"analysis/revision_pair_registration.json")
+    if digest(registration) != PIN:
+        raise ValueError("Registration mismatch")
+    for stage in ("complete", "entered"):
+        path = root/"research_runs/filing-quotes-v2"/(stage+".json")
+        if not path.exists():
+            continue
+        record = load(path)
+        if (record["status"] != stage or record["feed"] != "sip" or
+                record["calendar"] != digest(registration["calendar"])):
+            raise ValueError("Invalid quote comparison")
+        rows = []
+        for key, name in (("XLY","DRI"), ("JETS","DAL"), ("IWM","CLNE + FMAO")):
+            result = record["comparison"][key]
+            failed = ", ".join(f"{ticker} {side}" for side,ticker,_ in result["failed"])
+            gap = "-"
+            if stage == "complete" and not failed:
+                gap = f"{result['excess_bp']['SPY']:+.2f} bp"
+            rows.append({"Selection": name, "Quote screen": failed or "Passed",
+                         "Ask to bid vs SPY": gap})
+        return stage, rows
+    return "waiting", []
+
+
 def render_week(root):
     import streamlit as st
     with st.expander("Filing studies | December 21 to 28, 2026"):
@@ -73,3 +100,16 @@ def render_week(root):
         st.write("Darden raised the low end of its earnings outlook while Winnebago cut its range. "
                  "DRI must beat WGO, XLY and SPY. DAL is compared with JETS and SPY. "
                  "The equal-weight insider basket is compared with IWM and SPY.")
+
+        st.caption("Separate bid and ask check at 9:35 a.m. Eastern on entry and five minutes before closing on exit. "
+                   "DRI and WGO exceeded the 0.15% spread limit on all five prior opening samples.")
+        try:
+            stage, checks = quote_summary(root)
+            if checks:
+                st.write("Entry quotes only" if stage == "entered" else "Entry and exit quotes")
+                st.dataframe(checks, hide_index=True)
+                st.caption("Named legs failed the quote screen. Raw price differences omit distributions and additional costs.")
+            else:
+                st.caption("Waiting for entry quotes.")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
+            st.warning("Unable to verify the quote comparison.")

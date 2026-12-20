@@ -1762,7 +1762,7 @@ For December 14–18, 2026, all five openings had zero recorded ingestion starts
 
 ### Owner study quote check
 
-Run `python -m analysis.owner_quotes` with the research environment after the 16-minute data delay. The local research launcher runs this with `--watch` every 15 minutes until complete. It can recover both historical snapshots after downtime. Check `research_runs/owner-quotes/complete.json` for final results. This secondary check uses December 21 at 09:35 and December 28 at 15:55 Eastern. It compares equal initial dollars at displayed asks then bids against each benchmark. Missing quotes suppress the whole affected comparison. Spreads over 15 bp or timestamps more than five seconds from SPY flag diagnostic results. Only quotes within the prior 15 seconds qualify. Raw quotes omit dividends, corporate actions, depth and fill uncertainty. Keep the original adjusted bar studies unchanged.
+Run `python -m analysis.owner_quotes` with the research environment after the 16-minute data delay. The local research launcher runs this with `--watch` every 15 minutes until complete. It can recover both historical snapshots after downtime. Check `research_runs/filing-quotes-v2/complete.json` for final results. This secondary check uses December 21 at 09:35 and December 28 at 15:55 Eastern. It compares equal initial dollars at displayed asks then bids against each benchmark. Missing quotes suppress the whole affected comparison. Spreads over 15 bp or timestamps more than five seconds from SPY flag diagnostic results. Only quotes within the prior 15 seconds qualify. Raw quotes omit dividends, corporate actions, depth and fill uncertainty. Keep the original adjusted bar studies unchanged.
 
 The December 18 same-day rehearsal (`--rehearsal`) predates selection and cannot measure predictive performance. DAL and both benchmarks passed at both samples. CLNE spreads exceeded 80 bp at both samples and FMAO lacked a usable entry quote.
 
@@ -1881,3 +1881,10 @@ Run `python -m analysis.revision_pair` to score a fixed five-session comparison.
 Darden raised the low end of its fiscal 2027 continuing-operations diluted EPS range from $11.10 to $11.20 and kept the high end at $11.35 ([September](https://www.sec.gov/Archives/edgar/data/940944/0000940944-26-000032.txt), [December](https://www.sec.gov/Archives/edgar/data/940944/0000940944-26-000079.txt)). Winnebago lowered its reported EPS range. Carnival's September and December annual outlooks covered different years, so no revision was inferred.
 
 The hypothesis is that DRI beats WGO, SPY and XLY from the first adjusted open through the fifth close. Apply 10 bp per fill to each, then 50 bp to DRI alone. Require all three stressed differences to be positive. The stocks are in different industries and the releases were selected after Friday's moves. This one comparison excludes Friday and cannot establish a general effect. No orders or short positions.
+
+
+### Filing comparison quote screen
+
+Run `python -m analysis.owner_quotes --prior-week` to inspect December 14 through 18 at 09:35 Eastern. The updated tracker checks DRI against WGO, XLY and SPY alongside the two ownership studies. The DRI spreads ranged from 44.25 to 134.31 bp and WGO from 162.53 to 401.91 bp. Both exceeded 15 bp on all five samples. One sample per day cannot establish conditions throughout the window.
+
+The dashboard hides the raw ask-to-bid comparison for a group if any required leg fails. The adjusted daily bar tests remain unchanged. The v2 quote archive keeps these checks separate from the earlier rehearsal.
