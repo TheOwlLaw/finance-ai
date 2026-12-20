@@ -16,8 +16,8 @@ DAYS = ("11", "14", "15", "16", "17")
 OUT = Path("research_runs/form4-midmorning")
 
 
-def latest(market, when):
-    symbols = NAMES + ["SPY"]
+def latest(market, when, names=NAMES):
+    symbols = list(names) + ["SPY"]
     if market.feed != "sip" or utc_now() < when + timedelta(minutes=16):
         raise ValueError("Need elapsed SIP interval")
     start = when - timedelta(seconds=15)

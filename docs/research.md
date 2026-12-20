@@ -1686,3 +1686,9 @@ Use a completed Eastern calendar date. The first command checks distinct accessi
 Multiple index rows can refer to one filing. The recovery checks the header accession and requires the XML issuer to appear in the index group. Only unique ticker-to-issuer matches qualify for direct purchase review. The reported amounts for rows without direct purchases sum the non-derivative code P acquisitions, which may include securities other than common shares. A missing note does not establish an open-market purchase. SEC acceptance dates are used for transaction age. The actual later review timestamp controls when the evidence became available to this project.
 
 This research archive is separate from live intake. Never count a recovered filing as a prior observation or revise a frozen forecast with it. The recovery does not submit orders.
+
+### Liquidity of December 18 recovered insider purchases
+
+Run `python -m analysis.recovered_liquidity` with the local recovery archive, ticker mapping and Alpaca paper and historical data access. This separate review accepts unique direct-screen filings from 09:15 Eastern on December 18 observed before 09:15 Eastern on December 21. It uses the same five prior sessions as the regular screen. A stock needs three sessions where both the opening and closing quotes pass the spread, age and SPY synchronization checks. New evidence collection closes at the cutoff. A later replay uses cached quotes only.
+
+The first eight companies reviewed were ASTI, AWRE, DFH, FMAO, GLXZ, LAC, SCM and THM. None of the 40 opening observations passed. Only DFH had passing closing observations, three of five. Two separate FMAO owners reported purchases totaling $55,837.78. That agreement did not overcome the lack of qualifying quotes. This is an interim sample while the index is being recovered. No order or change to the frozen Monday basket follows from this analysis.
