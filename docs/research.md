@@ -1922,3 +1922,20 @@ The Form 3 balance of 65,791,238 exceeds the prior snapshot by 1,341,238 shares.
 Run `python -m analysis.dal_context`. From December 15 close to December 18 close, adjusted SIP returns were DAL +1.593%, SPY +5.983%, JETS +0.036% and an equal initial investment in UAL, AAL, LUV and ALK -1.168%. The Form 4 purchases amounted to 11.54%, 10.43% and 17.97% of reported raw DAL daily volume on December 16, 17 and 18 respectively. Those ratios do not establish execution venues or price impact.
 
 As an exploratory baseline, select the earliest three-session close-to-close period when DAL beat both airline comparisons but trailed SPY. Measure from next open through the fifth close, then allow another signal at that close. Exclude the three December purchase dates from historical outcomes. The 2016 onward sample had 187 non-overlapping holdings. At 10 bp per fill DAL beat SPY and JETS together 71 times (38.0%), versus 198 of 550 (36.0%) for an unconditional five-session schedule. Median excess was -0.275 percentage points versus SPY, +0.242 versus JETS and +0.136 versus the four peers. Charging DAL 50 bp per fill reduced joint wins to 48 of 187. The peer list was chosen retrospectively and the two samples overlap. These are price patterns without a requirement for an ownership filing. They cannot estimate the effect of Berkshire purchases or support changing the registered forecast.
+
+## December 20 update | Berkshire purchase disclosures
+
+Run `python -m analysis.berkshire_returns` with the project installed and SEC and Alpaca SIP access configured. The study fingerprints the reviewed filings and uses locally cached adjusted daily prices.
+
+Of 56 original Form 4 filings in the [Berkshire SEC index](https://data.sec.gov/submissions/CIK0001067983.json) from January 2025 through December 18, 2026, ten showed qualifying common share purchases without sales. Two Lennar disclosures overlapped prior holdings and Delta was pending. The four reviewed Lennar purchases included both classes, modeled at equal weights.
+
+Enter at the first open after both filing day and New York acceptance day. Exit at the fifth session close. Compare each event with SPY over identical dates, charging SPY 10 basis points per side. The delay shifts both endpoints by one session for the same seven events.
+
+| Entry | Stock cost per side | Beat SPY | Mean gap (pp) | Median gap (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| First open | 10 bp | 5/7 | +0.724 | +2.354 |
+| First open | 50 bp | 5/7 | -0.078 | +1.560 |
+| One session later | 10 bp | 4/7 | +0.345 | +1.137 |
+| One session later | 50 bp | 4/7 | -0.453 | +0.353 |
+
+These are event averages across four issuers. Repeated issuers, retrospective selection and assumed fills limit inference. The cost and delay checks are exploratory. No market impact model or portfolio compounding is included. Keep the separate Delta forward observation unchanged.
