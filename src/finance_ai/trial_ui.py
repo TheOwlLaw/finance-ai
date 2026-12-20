@@ -483,6 +483,9 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('Waiting for the first review.')
 
+    from .dal_report import render_comparison
+    render_comparison(Path(project_root))
+
     with st.expander('Form 4 | Five-session basket versus SPY'):
         from .form4_forward import latest as form4_latest
         try:

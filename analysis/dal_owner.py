@@ -10,19 +10,7 @@ from finance_ai.form4_forward import clients
 from finance_ai.leadership_forward import evaluate, refresh_registered
 from finance_ai.timeutils import utc_now, parse_timestamp
 
-NAME = "dal-owner-20261218"
-KEY = "000119312526503585"
-DOCUMENT = "10b341da1c3d9d18cb0e20e157b7c3583674479a1370c62ec50e0d3b402333a4"
-PIN = "4890ac9568edefdada1434e4f8e54497e7ade38235cf4cab14f26f1dea34a6c6"
-FUNDS = ["DAL", "SPY", "JETS"]
-
-
-def score(days, prices, bps):
-    gross = {s: prices[s][days[-1]]["c"] / prices[s][days[0]]["o"] for s in FUNDS}
-    net = {s: g * (10000 - bps) / (10000 + bps) - 1 for s, g in gross.items()}
-    stress = gross["DAL"] * 9950 / 10050 - 1
-    return dict(returns=net, excess={s: net["DAL"] - net[s] for s in FUNDS[1:]},
-                stress_excess={s: stress - net[s] for s in FUNDS[1:]})
+from finance_ai.dal_report import NAME, KEY, DOCUMENT, PIN, FUNDS, score
 
 
 def register():
