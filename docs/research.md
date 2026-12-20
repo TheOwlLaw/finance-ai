@@ -1692,3 +1692,18 @@ This research archive is separate from live intake. Never count a recovered fili
 Run `python -m analysis.recovered_liquidity` with the local recovery archive, ticker mapping and Alpaca paper and historical data access. This separate review accepts unique direct-screen filings from 09:15 Eastern on December 18 observed before 09:15 Eastern on December 21. It uses the same five prior sessions as the regular screen. A stock needs three sessions where both the opening and closing quotes pass the spread, age and SPY synchronization checks. New evidence collection closes at the cutoff. A later replay uses cached quotes only.
 
 The first eight companies reviewed were ASTI, AWRE, DFH, FMAO, GLXZ, LAC, SCM and THM. None of the 40 opening observations passed. Only DFH had passing closing observations, three of five. Two separate FMAO owners reported purchases totaling $55,837.78. That agreement did not overcome the lack of qualifying quotes. This is an interim sample while the index is being recovered. No order or change to the frozen Monday basket follows from this analysis.
+
+### Same-day purchases by distinct reporting owners
+
+All 662 distinct Form 4 accessions in the [December 18 SEC index](https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/master.20261218.idx) were accounted for, including 26 from regular intake and 636 recovered later. The purchase screen produced 29 filings across 26 issuers. The separate recovered liquidity screen begins at 09:15 Eastern, excluding earlier ELUT and LIS filings. None of its 24 issuers passed a paired session out of five.
+
+For the full index, count distinct reporting owner CIKs per issuer and transaction date after applying the direct purchase screen separately to each transaction. Distinct identifiers cannot prove independent decisions. Exclude ambiguous ticker mappings. Two issuers had multiple buyers.
+
+| Issuer | Purchase date | Owners | Shares | Reported value |
+| --- | --- | ---: | ---: | ---: |
+| CLNE | Dec 18 | 3 | 75,000 | $85,525.50 |
+| FMAO | Dec 17 | 2 | 1,808 | $55,837.78 |
+
+CLNE combines one live-intake accession with two later recoveries. All five accession numbers appear in the [frozen comparison](../analysis/owner_clusters_registration.json). The rule was selected after seeing FMAO and before the forecast window, so the comparison is exploratory. Measure equal initial dollars against both SPY and IWM from the December 21 adjusted open through the December 28 adjusted close, including 10 bp each side. Stress stock costs at 100 bp each side. Daily prices do not demonstrate tradability. Both stocks failed all five prior opening quote checks. This registration leaves the paper trial and original insider baskets unchanged.
+
+Run `python -m analysis.owner_clusters` to score available days with Alpaca historical access. Use `--watch` to check every 15 minutes. The first measurement is due December 21 at 16:16 Eastern. Orders are disabled for this comparison.
