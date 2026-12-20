@@ -1888,3 +1888,17 @@ The hypothesis is that DRI beats WGO, SPY and XLY from the first adjusted open t
 Run `python -m analysis.owner_quotes --prior-week` to inspect December 14 through 18 at 09:35 Eastern. The updated tracker checks DRI against WGO, XLY and SPY alongside the two ownership studies. The DRI spreads ranged from 44.25 to 134.31 bp and WGO from 162.53 to 401.91 bp. Both exceeded 15 bp on all five samples. One sample per day cannot establish conditions throughout the window.
 
 The dashboard hides the raw ask-to-bid comparison for a group if any required leg fails. The adjusted daily bar tests remain unchanged. The v2 quote archive keeps these checks separate from the earlier rehearsal.
+
+### Minute-by-minute opening liquidity
+
+Run `python -m analysis.filing_window` to check the latest SIP quote before each minute from 09:35 through 09:44 Eastern on December 14 to 18. The same 15-second age, 5-second alignment to SPY and 15 bp spread checks apply. Require every leg to pass at the same sample. No rule changes or orders.
+
+| Date | First DAL, JETS and SPY pass | Passing samples | DAL ask change less SPY ask change since 09:35 |
+| --- | --- | ---: | ---: |
+| Dec 14 | 09:36 | 7 | -3.79 bp |
+| Dec 15 | 09:39 | 3 | -22.34 bp |
+| Dec 16 | 09:37 | 6 | +20.18 bp |
+| Dec 17 | 09:36 | 7 | -18.87 bp |
+| Dec 18 | 09:35 | 10 | 0.00 bp |
+
+The first eligible sample captured all five days versus one at 09:35 alone. The reference asks are descriptive and may fail the screen. DRI passed individually twice, WGO, CLNE and FMAO never passed, and neither of those groups had a qualifying minute. These are pre-study liquidity observations from delayed data, with no evidence of achievable fills or predictive returns. Keep the December 21 fixed-time comparison separate.
