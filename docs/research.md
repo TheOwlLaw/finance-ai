@@ -1902,3 +1902,11 @@ Run `python -m analysis.filing_window` to check the latest SIP quote before each
 | Dec 18 | 09:35 | 10 | 0.00 bp |
 
 The first eligible sample captured all five days versus one at 09:35 alone. The reference asks are descriptive and may fail the screen. DRI passed individually twice, WGO, CLNE and FMAO never passed, and neither of those groups had a qualifying minute. These are pre-study liquidity observations from delayed data, with no evidence of achievable fills or predictive returns. Keep the December 21 fixed-time comparison separate.
+
+### Delta delayed confirmation
+
+The separate December 21 to 28 study is registered in `analysis/dal_window_registration.json`. Run `python -m analysis.dal_window --watch` for periodic checks or `--rehearse` to repeat the first five historical entry checks. The local launcher includes the watcher. Results are under `research_runs/dal-window-v1/study`. No orders.
+
+Use the first jointly eligible minute between 09:35 and 09:44 Eastern inclusive. Five seconds later require new DAL, SPY and JETS quotes after that minute, still meeting the 15 bp spread, 15-second age and five-second alignment to SPY limits. No retry after failed confirmation. Use these asks and December 28 bids five minutes before close. An invalid exit leaves the comparison unscored. DAL must exceed both benchmarks after 50 bp per DAL fill and 10 bp per benchmark fill. Also report 10 bp on all legs.
+
+All five December 14 to 18 rehearsals met the confirmation condition. This is a delayed SIP replay of a prespecified rule. Raw prices omit distributions, depth and actual order latency. The prior week informed the rule and is excluded from prospective results. The original fixed-time comparison remains separate.
