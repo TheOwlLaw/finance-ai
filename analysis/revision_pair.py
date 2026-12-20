@@ -12,9 +12,8 @@ from finance_ai.form4_forward import clients
 from finance_ai.leadership_forward import evaluate, refresh_registered
 from finance_ai.timeutils import utc_now, parse_timestamp
 
-NAME = "revision-pair-20261218"
-FUNDS = ("DRI", "WGO", "SPY", "XLY")
-PIN = "df132fe3ca14e7f83caa83964a013bee4459895206b385d43840a75169480a9e"
+from finance_ai.weekly_report import NAME, FUNDS, PIN, score
+
 DRI = ("0000940944-26-000032", "0000940944-26-000079")
 
 
@@ -30,16 +29,6 @@ def darden(text):
     if not 0 < low <= high:
         raise ValueError("Invalid range")
     return header[1], (low+high)/2
-
-
-def score(days, prices, bps):
-    def net(s, fee):
-        return prices[s][days[-1]]["c"]/prices[s][days[0]]["o"]*(10000-fee)/(10000+fee)-1
-    returns = {s:net(s,bps) for s in FUNDS}
-    gaps = {s:returns["DRI"]-returns[s] for s in FUNDS[1:]}
-    stress = {s:net("DRI",50)-returns[s] for s in FUNDS[1:]}
-    return dict(returns=returns, excess=gaps, stress_excess=stress,
-                passed=len(days)==5 and min(stress.values())>0)
 
 
 def register():
