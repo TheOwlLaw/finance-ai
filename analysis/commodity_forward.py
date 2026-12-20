@@ -2,6 +2,8 @@
 from datetime import timedelta
 from pathlib import Path
 import sys
+import os
+from uuid import uuid4
 from time import sleep
 
 from analysis.commodity_switch import choices
@@ -80,6 +82,27 @@ def score(days, bars, calls):
     return results
 
 
+def publish(path, record):
+    """Expose only complete records and never replace an earlier observation."""
+    temp = path.with_suffix("." + uuid4().hex + ".tmp")
+    try:
+        store(temp, record)
+        with temp.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        if load(temp) != record:
+            raise ValueError("Staged record mismatch")
+        try:
+            if os.name == "nt":
+                os.rename(temp, path)  # Windows rename refuses an existing destination.
+            else:
+                os.link(temp, path)
+        except FileExistsError:
+            # A concurrent writer won. The caller validates the archived winner.
+            pass
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def refresh(*, read_only_root=None):
     archive = ROOT if read_only_root is None else Path(read_only_root) / ROOT
     reg = load(FILE)
@@ -89,6 +112,7 @@ def refresh(*, read_only_root=None):
     trial = cal[127:]
     calls = [reg["initial"]]
     late = []
+    previous = parse_timestamp(reg["observed"])
     if read_only_root is None:
         archive.mkdir(parents=True, exist_ok=True)
     now = utc_now()
@@ -100,6 +124,8 @@ def refresh(*, read_only_root=None):
             break
         path = archive / (session["date"]+".json")
         if not path.exists():
+            if any((archive / (later["date"]+".json")).exists() for later in trial[i+1:]):
+                raise ValueError("Gap in saved session history")
             if read_only_root is not None:
                 result["missing_since"] = session["date"]
                 break
@@ -114,12 +140,13 @@ def refresh(*, read_only_root=None):
             record = dict(pin=PIN, day=session["date"], panel=digest(bars),
                           scores=score(days[127:],bars,calls), prior=digest(calls),
                           following=decide(days,bars,reg["strategy"]), observed=utc_now().isoformat())
-            store(path,record)
+            publish(path, record)
         record = load(path)
         observed = parse_timestamp(record["observed"])
         if (record["pin"] != PIN or record["day"] != session["date"] or
-                record["prior"] != digest(calls) or observed < cutoff or observed > utc_now()):
+                record["prior"] != digest(calls) or observed < cutoff or observed < previous or observed > utc_now()):
             raise ValueError("Archive mismatch")
+        previous = observed
         calls.append(record["following"])
         if i+1 < len(trial) and observed >= stamp(trial[i+1],"open"):
             late.append(trial[i+1]["date"])

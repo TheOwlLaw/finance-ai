@@ -47,3 +47,28 @@ class ForwardTests(TestCase):
             self.assertFalse((study.Path(folder)/study.ROOT).exists())
             self.assertEqual(result["missing_since"], day["date"])
             self.assertEqual(result["completed"], 0)
+
+    def test_interrupted_save_and_duplicate_writer(self):
+        with TemporaryDirectory() as folder:
+            path = study.Path(folder)/"day.json"
+            def crash(temp, record):
+                temp.write_text("{")
+                raise OSError("interrupted")
+            with patch.object(study, "store", side_effect=crash):
+                with self.assertRaises(OSError):
+                    study.publish(path, {"sequence": 1})
+            self.assertFalse(path.exists())
+            study.publish(path, {"sequence": 2})
+            study.publish(path, {"sequence": 3})
+            self.assertEqual(study.load(path), {"sequence": 2})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_missing_prior_record_is_not_regenerated(self):
+        trial = study.load(study.FILE)["calendar"][127:]
+        now = study.stamp(trial[1], "close")+study.timedelta(hours=1)
+        with TemporaryDirectory() as folder, patch.object(study, "ROOT", study.Path(folder)), \
+                patch.object(study, "utc_now", return_value=now), patch.object(study, "clients") as clients:
+            study.publish(study.ROOT/(trial[1]["date"]+".json"), {"existing": True})
+            with self.assertRaisesRegex(ValueError, "Gap"):
+                study.refresh()
+            clients.assert_not_called()
