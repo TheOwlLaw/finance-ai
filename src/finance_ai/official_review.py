@@ -32,8 +32,8 @@ def review(title):
     return dict(category=label, mentions=mentions)
 
 
-def fetch():
-    params = urlencode(dict(q=QUERY, hl='en-US', gl='US', ceid='US:en'))
+def fetch(query=QUERY, classifier=review):
+    params = urlencode(dict(q=query, hl='en-US', gl='US', ceid='US:en'))
     with urlopen('https://news.google.com/rss/search?' + params, timeout=15) as response:
         channel = ElementTree.fromstring(response.read()).find('channel')
         if channel is None:
@@ -43,9 +43,9 @@ def fetch():
     rows = {}
     for item in items:
         title, url = item.findtext('title'), item.findtext('link')
-        if title and url and (result := review(title)):
+        if title and url and (result := classifier(title)):
             rows[url] = dict(result, title=title, published=item.findtext('pubDate'), url=url)
-    return dict(query=QUERY, observed=observed, scanned=len(items), review=list(rows.values()))
+    return dict(query=query, observed=observed, scanned=len(items), review=list(rows.values()))
 
 
 def main():

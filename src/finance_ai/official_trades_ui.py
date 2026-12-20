@@ -24,6 +24,21 @@ def render(database: Path):
                                'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
                               for r in history],hide_index=True)
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
+    with st.expander("Additional purchase headlines"):
+        from .purchase_context import DB as context_db
+        from .official_watch import recent as context_history
+        try:
+            checked, items = context_history(context_db)
+        except (OSError, ValueError, sqlite3.Error):
+            st.caption("No supplemental scan available.")
+        else:
+            st.caption(f"Last scan (UTC) {checked}. Unverified reports only. Publication dates can be much later than transactions. Excluded from forecasts and orders.")
+            if items:
+                st.dataframe([{"First seen (UTC)": r["observed"], "Published": r["published"],
+                               "Headline": r["title"], "Source": r["url"]} for r in items],
+                             hide_index=True, column_config={"Source": st.column_config.LinkColumn(display_text="Review")})
+            else:
+                st.caption("No matching headlines yet.")
     with st.expander("Trump trading coverage"):
         from .official_watch import recent
         from .official_attention import eligibility, results, utc_now

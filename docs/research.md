@@ -1814,3 +1814,7 @@ Run `python -m analysis.weekly_credit`. Compare holding SPY unless its 126-sessi
 December 18 had SPY down 1.72% over 126 sessions and HYG/IEI up 0.70% over five. The credit rule would choose SPY. Reject this override given weak benchmark performance.
 
 A secondary check takes the earliest non-overlapping 21-session open-to-open DBC selections with SPY nonpositive and the weekly ratio flat or up. DBC won 4/5 in the older sample and 5/7 in the later sample, unchanged at 30 bp per DBC fill versus 10 bp for SPY. The stressed worst gap was -12.91 percentage points. Five entries came from 2008, six from 2022 and one from March 2026. This broader condition differs from requiring all seven other funds to be nonpositive. The concentration and retrospective selection limit inference.
+
+### Supplemental purchase headlines
+
+The local research launcher starts `python -m finance_ai.purchase_context` every time it finds the collector absent. The process polls Google News every 15 minutes for secondary coverage over the previous 30 days. It looks for direct purchase wording and possessive forms naming a company from the existing 14-name list. See Public official trades > Additional purchase headlines. The separate purchase-context.sqlite3 archive preserves first observation by URL. An empty result does not establish absence of a trade. These unverified mentions never enter the registered attention study or order path.

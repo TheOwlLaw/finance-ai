@@ -7,6 +7,7 @@ $jobs = [ordered]@{
     'owner-quotes' = 'analysis.owner_quotes'
     'dal-owner' = 'analysis.dal_owner'
     'owner-clusters' = 'analysis.owner_clusters'
+    'purchase-context' = 'purchase_context'
     official = 'official_watch'
     attention = 'official_attention'
     replay = 'noon_checks'
