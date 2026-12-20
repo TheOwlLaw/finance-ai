@@ -35,3 +35,28 @@ class CoverageTests(TestCase):
         self.state.update(first_session="2026-12-15", armed_at="2026-12-14T14:36:00Z")
         rows = audit(self.db, self.state, self.days, parse_timestamp("2026-12-17T00:00:00Z"))
         self.assertEqual([r["session"] for r in rows], ["2026-12-15"])
+
+    def test_calendar_is_bound_to_arming(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from finance_ai.initial_coverage import local_rows
+        from finance_ai.afternoon_breadth import store
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.db"
+            calendar = Path(tmp) / "calendar.json"
+            self.db.execute("CREATE TABLE paper_trials(trial_id, armed_at, plan_json, first_session, status)")
+            self.db.execute("INSERT INTO paper_trials VALUES (:trial_id,:armed_at,:plan_json,:first_session,'armed')", self.state)
+            self.db.commit()
+            dest = sqlite3.connect(path)
+            self.db.backup(dest)
+            dest.close()
+            store(calendar, dict(trial="trial", armed=self.state["armed_at"], sessions=self.days,
+                                 through="2026-12-16"))
+            args = path, calendar, "trial", parse_timestamp("2026-12-17T00:00:00Z")
+            self.assertEqual(len(local_rows(*args)[0]), 3)
+            changed = sqlite3.connect(path)
+            changed.execute("UPDATE paper_trials SET armed_at='2026-12-12T00:00:00Z'")
+            changed.commit()
+            changed.close()
+            with self.assertRaises(ValueError):
+                local_rows(*args)

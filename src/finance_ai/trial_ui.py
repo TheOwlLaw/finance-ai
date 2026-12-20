@@ -63,6 +63,34 @@ def entry_dates(snapshot):
     return sorted(dates)
 
 
+@st.cache_data(ttl=60, max_entries=4, show_spinner=False)
+def opening_coverage(database_path, path, trial_id):
+    from .initial_coverage import local_rows
+    return local_rows(database_path, path, trial_id, utc_now())
+
+
+def show_openings(database_path, root, trial_id):
+    calendar = root / "research_runs/initial-coverage-calendar.json"
+    try:
+        rows, through = opening_coverage(database_path, calendar, trial_id)
+    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+        st.caption("Opening history unavailable. Refresh the calendar with python -m analysis.initial_coverage.")
+        return
+    if utc_now().astimezone(LOCAL).date().isoformat() > through:
+        st.warning("Opening calendar expired. Run python -m analysis.initial_coverage to refresh it.")
+    if not rows:
+        return
+    gaps = sum(r["target"] == "no decision" for r in rows)
+    with st.expander(f"Initial entry history | {gaps} of {len(rows)} windows without a recorded decision"):
+        st.caption("Only completed windows through the first trial session. A missing decision differs from an explicit cash target. Poll counts measure collector activity. Partial fills count once per order.")
+        st.dataframe([{"Session": r["session"], "Polls": r["poll_starts"],
+                       "Target": r["target"], "Decision": r["decision_status"] or "—",
+                       "Orders": r["orders"], "Orders with fills": r["orders_with_fills"],
+                       "Session restrictions": ", ".join(r["blocks"]).replace("_", " ") or "—"}
+                      for r in rows], hide_index=True)
+        st.caption(f"Local calendar through {through} · Updates every minute while open")
+
+
 @st.fragment(run_every=15)
 def trial_panel(database_path: str, project_root: str, trial_id: str):
     try:
@@ -106,6 +134,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.warning('Worker action: '+step['status'].replace('_',' ')+'. '+str(step.get('reason') or step.get('error') or 'Review the order journal.'))
     elif step.get('status'):
         st.caption('Latest worker step: '+step['status'].replace('_',' ')+'.')
+    if report['status'] == 'armed' or report.get('first_session'):
+        show_openings(database_path, root, trial_id)
     if snapshot.get('blocks'):
         with st.expander('Recent paper trial restrictions'):
             st.caption('Up to 30 reasons grouped by observation date and status. Counts are worker checks. A later check may have succeeded. Offline periods leave no observations.')
