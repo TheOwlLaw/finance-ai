@@ -23,11 +23,11 @@ def score(days, prices, bps):
                 stress_excess={s: stress - net[s] for s in FUNDS[1:]})
 
 
-def snapshot(root, now):
-    registration = load(root / "analysis/dal_owner_registration.json")
-    folder = root / "research_runs" / NAME
+def comparison_snapshot(root, now, registration_file, name, pin, funds, scorer):
+    registration = load(root / registration_file)
+    folder = root / "research_runs" / name
     local = folder / "registration.json"
-    if digest(registration) != PIN or (local.exists() and load(local) != registration):
+    if digest(registration) != pin or (local.exists() and load(local) != registration):
         raise ValueError("Registration mismatch")
     calendar = registration["calendar"]
     dates = [day["date"] for day in calendar]
@@ -41,16 +41,20 @@ def snapshot(root, now):
             continue
         archive = json.loads(path.read_bytes())
         raw = archive["raw"]
-        if (archive["registration"] != PIN or digest(raw) != archive["sha"]
+        if (archive["registration"] != pin or digest(raw) != archive["sha"]
                 or not due[n-1] <= parse_timestamp(archive["checked"]) <= now):
             raise ValueError("Invalid price archive")
-        prices = {s: daily_prices(raw[s]) for s in FUNDS}
+        prices = {s: daily_prices(raw[s]) for s in funds}
         if any(sorted(bars) != dates[:n] for bars in prices.values()):
             raise ValueError("Unexpected dates")
-        results.update(score(dates[:n], prices, registration["plan"]["bps"]))
+        results.update(scorer(dates[:n], prices, registration["plan"]["bps"]))
         results.update(completed=n, through=dates[n-1])
         break
     return results
+
+
+def snapshot(root, now):
+    return comparison_snapshot(root, now, "analysis/dal_owner_registration.json", NAME, PIN, FUNDS, score)
 
 
 def render_comparison(root):

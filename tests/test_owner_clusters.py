@@ -42,3 +42,33 @@ class ClusterTests(TestCase):
         self.assertIs(reg["plan"]["orders"], False)
         self.assertEqual(set(reg["plan"]["issuers"]), {"FMAO", "CLNE"})
         self.assertEqual(reg["plan"]["issuers"]["CLNE"]["2026-12-18"]["owners"], 3)
+
+    def test_dashboard_early_close_and_mixed_result(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        import json
+        import shutil
+        from finance_ai.cluster_report import snapshot, NAME, PIN
+        from finance_ai.strategy_experiment import digest
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "analysis").mkdir()
+            shutil.copy("analysis/owner_clusters_registration.json", root / "analysis")
+            folder = root / "research_runs" / NAME
+            folder.mkdir(parents=True)
+            dates = ["21", "22", "23", "24"]
+            raw = {s: [dict(t=f"2026-12-{day}T05:00:00Z", o=100, c=close) for day in dates]
+                   for s, close in (("CLNE", 106), ("FMAO", 96), ("SPY", 100), ("IWM", 102))}
+            archive = dict(raw=raw, sha=digest(raw), registration=PIN, checked="2026-12-24T18:16:00Z")
+            path = folder / "2026-12-24.json"
+            path.write_text(json.dumps(archive))
+            before = snapshot(root, parse_timestamp("2026-12-24T18:15:59Z"))
+            self.assertEqual(before["completed"], 0)
+            result = snapshot(root, parse_timestamp(archive["checked"]))
+            self.assertEqual(result["completed"], 4)
+            self.assertGreater(result["excess"]["SPY"], 0)
+            self.assertLess(result["excess"]["IWM"], 0)
+            archive["registration"] = "other"
+            path.write_text(json.dumps(archive))
+            with self.assertRaises(ValueError):
+                snapshot(root, parse_timestamp(archive["checked"]))

@@ -3,7 +3,6 @@ from collections import defaultdict
 from datetime import date
 import json
 from pathlib import Path
-from statistics import fmean
 import sys
 from time import sleep
 
@@ -14,9 +13,7 @@ from finance_ai.leadership_forward import evaluate, refresh_registered
 from finance_ai.strategy_experiment import digest
 from finance_ai.timeutils import parse_timestamp, utc_now
 
-NAME = "owner-clusters-20261218"
-BENCH = ("SPY", "IWM")
-PIN = "43d65e92f847b2c3c08a719fb369861577c1d59955882f1db4e46a99f654e8e6"
+from finance_ai.cluster_report import NAME, PIN, BENCH, score
 
 
 def clusters(rows, mapping, now):
@@ -57,18 +54,6 @@ def filings(groups):
         if key in groups:
             item = load(path)
             yield key, item["cik"], item
-
-
-def score(days, prices, bps):
-    gross = {s: bars[days[-1]]["c"] / bars[days[0]]["o"] for s, bars in prices.items()}
-    stocks = sorted(set(gross) - set(BENCH))
-    def net(s, cost):
-        return gross[s] * (10000 - cost) / (10000 + cost) - 1
-    returns = {s: net(s, bps) for s in prices}
-    basket = fmean(returns[s] for s in stocks)
-    stress = fmean(net(s, 100) for s in stocks)
-    return dict(returns=returns, basket=basket, excess={s: basket - returns[s] for s in BENCH},
-                stress_excess={s: stress - returns[s] for s in BENCH})
 
 
 def register():
