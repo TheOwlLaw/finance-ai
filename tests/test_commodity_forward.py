@@ -1,0 +1,38 @@
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from analysis import commodity_forward as study
+
+
+class ForwardTests(TestCase):
+    def test_first_rebalance_and_costs(self):
+        days = list(range(22))
+        bars = {s: {d: {"o":1, "c":1} for d in days} for s in ("SPY","DBC")}
+        bars["DBC"][21] = {"o":1.1, "c":.7}
+        calls = [dict(rotation="DBC", confirmed="DBC" if i == 0 else "SPY") for i in days]
+        result = study.score(days,bars,calls)
+        self.assertAlmostEqual(result["10"]["challenger"], 1.1*(.999/1.001)**2-1)
+        self.assertAlmostEqual(result["10"]["rotation"], .7*.999/1.001-1)
+        self.assertLess(result["30"]["challenger"],result["10"]["challenger"])
+
+    def test_recovery_cannot_pass_and_reuses_archive(self):
+        reg = study.load(study.FILE)
+        calendar = reg["calendar"]
+        now = study.stamp(calendar[-1],"close")+study.timedelta(hours=1)
+        broker = Mock()
+        broker.calendar.return_value = calendar
+        broker.clock.return_value = {"timestamp":now.isoformat()}
+        def panel(market, cal, strategy):
+            days = [d["date"] for d in cal]
+            return days, {s:{d:dict(o=1,c=1) for d in days} for s in strategy["symbols"]+["HYG","IEI"]}
+        with TemporaryDirectory() as folder, patch.object(study,"ROOT",study.Path(folder)), \
+                patch.object(study,"utc_now",return_value=now), patch.object(study,"prices",side_effect=panel), \
+                patch.object(study,"clients",return_value=(broker,Mock())) as clients:
+            result = study.refresh()
+            self.assertEqual(result["status"],"complete")
+            self.assertEqual(len(result["late_inputs"]),62)
+            self.assertFalse(result["passed"])
+            self.assertEqual(study.refresh(),result)
+            clients.assert_called_once()
+            self.assertEqual(result["through"],"2027-03-23")

@@ -1859,3 +1859,9 @@ Run `python -m analysis.trial_windows`. Restart both strategies at every possibl
 | Later disjoint triggers | 4 | 1 | 2 | 0 |
 
 The two early disjoint triggers occurred in 2008, three later ones in 2022 and one in March 2026. At 30 bp per fill the switch won three of six disjoint comparisons. An additional loss-stop check on trigger starts uses the first closing mark at or below 75% of initial wealth and measures SPY through that close. At 10 bp it shortened seven early switch windows and one early rotation window, with no change in win counts. None of the disjoint starts stopped early. This approximation omits intraday stops, missed windows and broker fill uncertainty. Overlapping windows share outcomes. The evidence does not support changing the paper trial.
+
+### Prospective commodity comparison
+
+Registered December 20 before the December 21, 2026 open. The last of 63 scheduled sessions is March 23, 2027. The December 18 signal selected DBC for both strategies. Use `python -m analysis.commodity_forward` for a single refresh or the local research launcher for 15-minute polling. This is a separate simulation with no orders, account reads or dependence on a paper fill.
+
+The challenger starts fresh and follows the first-signal rule above. Compare against the original 21-session rotation and SPY using adjusted SIP opens and closing liquidation marks. Require strict outperformance of both at both 10 and 30 bp per fill. The worker waits 30 minutes after each close and saves the next call, observation time, panel digest and cumulative scores in `research_runs/commodity-forward-v1`. Previously recorded calls stay fixed even if the vendor revises adjusted prices. Missing days can be reconstructed. Any input first recorded at or after the next open disqualifies a prospective pass, even during a holding period. Results use theoretical fills and omit intraday paper stops. A single successful comparison cannot establish a persistent edge.
