@@ -1660,3 +1660,13 @@ Run `python -m analysis.form4_midmorning` with historical SIP access. The ten is
 | 15:50 | 25 | 24 | 1 |
 
 Only PLUG on December 16 at 10:30 and NBBK on December 11 at 15:50 passed. Neither passed both boundaries. The separate December 18 morning sample had seven wide spreads and three unavailable quotes. Single-symbol queries reproduced both historical passes and the December 18 NEPH and PLUG failures. These fixed snapshots cannot rule out opportunities between samples. Keep the current schedule. This study uses historical observations only.
+
+### December 18 SEC recovery and Delta comparison
+
+The [December 18 daily index](https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/master.20261218.idx) contained 662 distinct Form 4 accessions. Local intake covered 26. Run `python -m analysis.form4_index` to review missing filings linked to the first 500 records of the local SEC ticker file. This convenience sample depends on local file order and existing intake. It has no claim to represent all issuers. Check each issuer against its document because owners also appear in the index. Of 90 candidate pairs, 88 distinct filings across 39 issuers verified and two failed identity checks. None passed the direct-insider screen. The two archives together covered 114 of 662 accessions. Recovery uses actual check times and leaves frozen decisions unchanged.
+
+[Delta filing 0001193125-26-503585](https://www.sec.gov/Archives/edgar/data/27904/000119312526503585/0001193125-26-503585.txt) reports six indirect purchases totaling approximately $308.4 million at the reported prices. Berkshire Hathaway is the reporting owner. The filing identifies National Indemnity as the holder. The acceptance timestamp was December 18 at 20:54:04 Eastern, after Friday's trading session.
+
+This discretionary selection from the recovered set is exploratory. The [fixed registration](../analysis/dal_owner_registration.json) predicts DAL beats both SPY and JETS from the December 21 adjusted open through the December 28 adjusted close. Charge each instrument 10 bp per side and separately stress DAL at 50 bp per side. JETS provides an industry comparison and may include DAL. One case cannot establish a repeatable return or attribute a move to the filing.
+
+Run `python -m analysis.dal_owner` for the latest score with historical SIP and paper calendar access. Add `--watch` for updates every 15 minutes until completion. Missing daily observations can be retrieved on a later run. This comparison sends no orders and does not modify the Form 4 basket or the paper trial.
