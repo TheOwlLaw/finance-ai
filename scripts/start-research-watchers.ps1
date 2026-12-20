@@ -4,6 +4,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $python = (Resolve-Path -LiteralPath $PythonExecutable).Path
 $jobs = [ordered]@{
     'open-comparison' = 'open_comparison'
+    'owner-quotes' = 'analysis.owner_quotes'
     'dal-owner' = 'analysis.dal_owner'
     'owner-clusters' = 'analysis.owner_clusters'
     official = 'official_watch'
@@ -38,7 +39,7 @@ try {
         if ($existing) { Write-Output "$module already present"; continue }
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
-        if ($key -in @('dal-owner','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
+        if ($key -in @('owner-quotes','dal-owner','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {

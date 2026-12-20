@@ -16,6 +16,7 @@ WATCHERS = {'official':'official_watch', 'attention':'official_attention',
             'form4':'form4_intake', 'form4-screen':'form4_screen',
             'form4-forward':'form4_forward', 'form4-liquidity':'form4_liquidity',
             'form4-daily':'form4_daily',
+            'owner-quotes':'analysis.owner_quotes',
             'dal-owner':'analysis.dal_owner', 'owner-clusters':'analysis.owner_clusters',
             'ownership-quotes':'ownership_quotes',
             'afternoon':'afternoon_breadth', 'headline-quote':'headline_quote_watch'}
@@ -28,7 +29,7 @@ def child_environment(role, env):
                'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
     if role in {'attention', 'afternoon', 'headline-quote', 'replay', 'ownership-quotes',
                 'form4-screen', 'form4-forward', 'form4-liquidity', 'form4-daily',
-                'dal-owner', 'owner-clusters'}:
+                'dal-owner', 'owner-clusters', 'owner-quotes'}:
         allowed.update({'ALPACA_API_KEY', 'ALPACA_SECRET_KEY', 'ALPACA_DATA_FEED'})
     child = {key: env[key] for key in allowed if key in env}
     child.update(FINANCE_AI_PAPER_ARMED='false', FINANCE_AI_AUTO_PAPER_ENABLED='false')

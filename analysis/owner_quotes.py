@@ -1,7 +1,8 @@
 """Secondary raw quote diagnostic for the December owner studies. No orders."""
 from datetime import datetime, timedelta
 from pathlib import Path
-import sys
+import argparse
+from time import sleep
 
 from analysis.form4_midmorning import latest, normalize
 from finance_ai import cluster_report, dal_report
@@ -52,9 +53,9 @@ def snapshot(market, when):
     return data["quotes"]
 
 
-def main():
+def refresh(rehearsal=False):
     broker, market = clients()
-    if sys.argv[1:] == ["--rehearsal"]:
+    if rehearsal:
         calendar = broker.calendar("2026-12-18", "2026-12-18")
         print("Same-day rehearsal only")
     else:
@@ -73,7 +74,37 @@ def main():
 
     first = snapshot(market, at(calendar[0], "open") + timedelta(minutes=5))
     last = snapshot(market, at(calendar[-1], "close") - timedelta(minutes=5))
-    print(report(first, last) if first else "Awaiting entry")
+    status = "waiting" if first is None else "entered" if last is None else "complete"
+    result = dict(status=status, calendar=digest(calendar), feed="sip",
+                  comparison=report(first, last) if first else {})
+    if first and not rehearsal:
+        path = OUT / (status + ".json")
+        if not path.exists():
+            store(path, result)
+        if digest(load(path)) != digest(result):
+            raise ValueError("Archived comparison changed")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rehearsal", action="store_true")
+    mode.add_argument("--watch", action="store_true")
+    args = parser.parse_args()
+    while True:
+        try:
+            result = refresh(args.rehearsal)
+            print(utc_now().isoformat(), result, flush=True)
+            if result["status"] == "complete":
+                return
+        except Exception as exc:
+            if not args.watch:
+                raise
+            print(utc_now().isoformat(), type(exc).__name__, flush=True)
+        if not args.watch:
+            return
+        sleep(900)
 
 
 if __name__ == "__main__":
