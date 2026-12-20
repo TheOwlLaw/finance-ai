@@ -1753,3 +1753,9 @@ Run `python -m analysis.dual_session` after the dollar-filter cache and December
 | Full period | 4 | 0 | -155.58 | -6.08 |
 
 Each row uses 21 overlapping start schedules at 10 bp per fill. Negative drawdown improvements mean deeper losses. At 30 bp the rule never beat SPY in any period. On December 18 DBC still ranked first with +0.249% overnight and +6.157% during regular sessions. This exploratory rule failed both the full-period benchmark and median drawdown comparisons. Leave the registered trial unchanged.
+
+### Initial entry coverage
+
+Run `python -m analysis.initial_coverage` while the trial is armed. The read-only audit uses the broker calendar and clock, the saved trial window, and local decision, order and ingestion journals. It includes only full windows after arming through the first trial session. A missing decision differs from an explicit cash target. Orders with positive filled quantity include partial fills. Restrictions are grouped by session and may have occurred outside the window.
+
+For December 14–18, 2026, all five openings had zero recorded ingestion starts during the window and zero trial decisions, orders or fills. Only December 17 and 18 had recorded restrictions. The journal alone cannot determine the cause of a silent interval. Do not count these openings as intentional cash positions, investment returns or completed paper sessions.
