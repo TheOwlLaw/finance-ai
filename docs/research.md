@@ -1715,3 +1715,15 @@ Run `python -m analysis.momentum_roll` with the paper calendar and adjusted hist
 Across the last 21 completed sessions, DBC led 12 times, cash was selected eight times and EFA led once. DBC led on every close from December 8 through December 18. Friday's return from June 22 was +6.421% for DBC. IEF was second at -0.883%. Holding the reference prices and all other closes fixed, reducing DBC's final close by about 6.034% would eliminate its positive return and select cash. This threshold is neither a loss limit nor a forecast.
 
 Append 21 copies of Friday's closing prices for every fund. DBC remains selected for 19 additional sessions. At offsets 20 and 21 the reference dates become July 21 and July 22, and all eight returns are nonpositive. The frozen rule selects cash in both cases. Future prices will change these rankings. The paper trial still follows its registered schedule and requires live quote checks.
+
+### Portfolio test of skipping expiring momentum
+
+Run `python -m analysis.expiry_veto` with the dollar-filter SIP cache. Skip the positive 126-session winner when all eight funds have nonpositive 105-session returns. This is the cash decision implied by 21 unchanged closes. Compare the resulting strategy with the original and with buying SPY. Each of 21 overlapping schedules starts independently, trades at the next adjusted open every 21 sessions, retains unchanged positions and liquidates at the final close. Cash earns zero. Drawdowns use daily closes. Costs apply at each buy and sale.
+
+| Period | Cost per side | Wins / ties / losses vs original | Median cumulative gap vs original (pp) | Wins vs SPY | Median cumulative gap vs SPY (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017 through Dec 11, 2026 | 10 bp | 11 / 3 / 7 | +0.915 | 1 | -107.690 |
+| 2017 through Dec 16, 2026 | 10 bp | 12 / 3 / 6 | +1.618 | 2 | -104.056 |
+| 2017 through Dec 16, 2026 | 30 bp | 12 / 3 / 6 | +2.558 | 0 | -146.067 |
+
+The only affected entries since 2023 were December 14 and 16, 2026. Neither had a full holding period, so the first row ends before both. At 10 bp through December 16 the filter improved maximum drawdown on four schedules, tied on eleven and worsened six. These schedules share market history. They are not independent trials. The historical benchmark shortfall and lack of recent completed examples argue against changing the prospective trial. No broker fills were used.
