@@ -1765,3 +1765,15 @@ For December 14–18, 2026, all five openings had zero recorded ingestion starts
 Run `python -m analysis.owner_quotes` with the research environment after the 16-minute data delay. The local research launcher runs this with `--watch` every 15 minutes until complete. It can recover both historical snapshots after downtime. Check `research_runs/owner-quotes/complete.json` for final results. This secondary check uses December 21 at 09:35 and December 28 at 15:55 Eastern. It compares equal initial dollars at displayed asks then bids against each benchmark. Missing quotes suppress the whole affected comparison. Spreads over 15 bp or timestamps more than five seconds from SPY flag diagnostic results. Only quotes within the prior 15 seconds qualify. Raw quotes omit dividends, corporate actions, depth and fill uncertainty. Keep the original adjusted bar studies unchanged.
 
 The December 18 same-day rehearsal (`--rehearsal`) predates selection and cannot measure predictive performance. DAL and both benchmarks passed at both samples. CLNE spreads exceeded 80 bp at both samples and FMAO lacked a usable entry quote.
+
+### December 18 commodity momentum context
+
+Run `python -m analysis.dbc_context`. DBC alone had a positive 126-session return among the eight funds. Compare adjusted next-open to open 21 sessions later using the January 2016 through December 16, 2026 archive. Charge 10 bp each side for both funds and stress DBC at 30 bp. The earliest eligible trade starts each sample, skipping entries before its exit and repeating. Each row starts independently.
+
+| Condition | Overlapping signals | Non-overlapping wins | Median excess vs SPY (pp) | Worst excess (pp) | Stress median (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DBC alone positive | 55 | 4/5 | 3.317 | -13.768 | 2.914 |
+| DBC selected and SPY nonpositive | 134 | 6/9 | 7.153 | -19.123 | 6.704 |
+| Any DBC selection | 525 | 16/31 | 0.372 | -14.933 | -0.032 |
+
+All five earliest eligible non-overlapping matches occurred in 2022. Restarting the sampling rule at each of the first 21 matching signals moved the median from -1.472 to +8.659 percentage points. Across all 55 overlapping matches DBC beat SPY 34 times. These returns share price observations. Conditioning on the current signal is exploratory, and opening prices differ from paper execution five to fifteen minutes later. Keep the existing paper allocation unchanged.
