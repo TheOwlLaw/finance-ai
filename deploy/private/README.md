@@ -135,3 +135,9 @@ restart override. Check SEC contact configuration, then start intake, screen and
 in order. Verify the dated daily file against the last local call before retiring local backups.
 
 Start official intake before attention. Keep only one writer per role. Confirm the ownership override removes the Alpaca credentials and the ownership-quotes override restarts only on failure so the completed comparison stays stopped. The watcher snapshot includes prior headline reviews, closing checks, SEC reviews and Array quote evidence. The manual SEC XML audit cache stays on the source machine. The service launchers do not provision a machine, authorize transfers, or enable any service automatically.
+
+### Five-session owner comparisons
+
+The optional research roles `dal-owner` and `owner-clusters` use the committed registrations in `analysis/`. Keep this directory with the checkout. Each reads Alpaca calendar and historical prices, disables paper execution in its child environment and stores results under `research_runs/`. Preserve these archives during migration. On an approved host install each matching `finance-ai@ROLE.service.d/10-research.conf` alongside the service template so the final successful exit ends the study. Neither role is enabled by this review package.
+
+On Windows use `./scripts/start-research-watchers.ps1 -PythonExecutable (Get-Command python.exe).Source -InspectOnly` in the project environment to inspect existing processes. Omitting the inspection switch starts all missing research watchers. The launcher does not install a logon task or change power settings. Both comparisons can recover completed sessions from delayed historical bars after downtime. This cannot recover missed broker entries.

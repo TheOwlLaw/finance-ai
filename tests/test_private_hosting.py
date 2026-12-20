@@ -49,6 +49,12 @@ class PrivateHostingTests(unittest.TestCase):
                                  ['FINANCE_AI_USER_AGENT'], 'sec')
             if role in ('form4-forward','form4-liquidity'):
                 self.assertIn('Restart=on-failure', override.read_text().splitlines())
+        for role in ('dal-owner', 'owner-clusters'):
+            target = role.replace('-', '_')
+            self.assertEqual(module.command(role)[1:], ['-m', 'analysis.' + target, '--watch'])
+            self.assertTrue((ROOT / 'analysis' / (target + '_registration.json')).is_file())
+            override = ROOT / f'deploy/private/finance-ai@{role}.service.d/10-research.conf'
+            self.assertIn('Restart=on-failure', override.read_text().splitlines())
         host = dict(ALPACA_API_KEY='key', ALPACA_SECRET_KEY='secret', OTHER_TOKEN='private',
                     FINANCE_AI_PAPER_ARMED='true', FINANCE_AI_AUTO_PAPER_ENABLED='true')
         for role in module.WATCHERS:
