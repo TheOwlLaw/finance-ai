@@ -24,6 +24,24 @@ class SnapshotTests(TestCase):
         db.executescript('CREATE TABLE stories(id); CREATE TABLE polls(id);')
         db.close()
 
+    @patch.object(snapshot,'verify_forward')
+    def test_separate_purchase_archive(self,verify):
+        out = self.root/'snapshot'
+        (out/'research_runs').mkdir(parents=True)
+        source = sqlite3.connect(self.root/snapshot.SUPPLEMENT)
+        source.executescript('CREATE TABLE stories(id); CREATE TABLE polls(id); INSERT INTO polls VALUES(1);')
+        source.close()
+        snapshot.prepare(self.root,out)
+        saved = json.loads((out/snapshot.MANIFEST).read_bytes())
+        self.assertEqual(saved, snapshot.inspect(out))
+        self.assertEqual(saved['counts'], [0,0])
+        restored = sqlite3.connect(out/snapshot.SUPPLEMENT)
+        self.assertEqual(restored.execute('SELECT id FROM polls').fetchall(), [(1,)])
+        restored.execute('INSERT INTO polls VALUES(2)')
+        restored.commit()
+        restored.close()
+        self.assertNotEqual(saved, snapshot.inspect(out))
+
     def write(self,name,value):
         (self.root/'research_runs'/name).write_text(json.dumps(dict(payload=value,sha=snapshot.digest(value))))
 

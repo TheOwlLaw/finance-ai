@@ -10,6 +10,14 @@ import sqlite3
 from forward_snapshot import REGISTERED, digest, readonly, safe, verify as verify_forward
 
 DB = 'research_runs/official-review/history.sqlite3'
+SUPPLEMENT = 'research_runs/official-review/purchase-context.sqlite3'
+
+
+def databases(root):
+    yield DB
+    if (root/SUPPLEMENT).exists() or (root/SUPPLEMENT).is_symlink():
+        yield SUPPLEMENT
+
 MANIFEST = 'watcher-manifest.json'
 DAY = r'\d{4}-\d{2}-\d{2}'
 RULES = {'afternoon-breadth-v1': DAY+r'(?:\.score)?',
@@ -33,11 +41,15 @@ def files(root):
 
 def inspect(root):
     verify_forward(root)
-    with readonly(safe(root,DB)) as db:
-        if db.execute('PRAGMA integrity_check').fetchone()!=('ok',):
-            raise ValueError('Invalid collector history')
-        counts = [db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('stories','polls')]
-    hashes = {DB:hashlib.sha256(safe(root,DB).read_bytes()).hexdigest()}
+    hashes = {}
+    for name in databases(root):
+        with readonly(safe(root,name)) as db:
+            if db.execute('PRAGMA integrity_check').fetchone()!=('ok',):
+                raise ValueError('Invalid collector history')
+            totals = [db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in ('stories','polls')]
+            if name == DB:
+                counts = totals
+        hashes[name] = hashlib.sha256(safe(root,name).read_bytes()).hexdigest()
     def payload(name):
         data = json.loads(safe(root,name).read_bytes())
         if digest(data['payload'])!=data['sha']:
@@ -108,8 +120,9 @@ def prepare(root,out):
         raise ValueError('Use a new rehearsal')
     for folder in (*RULES,'official-review'):
         (out/'research_runs'/folder).mkdir()
-    with readonly(safe(root,DB)) as source, closing(sqlite3.connect(out/DB)) as target:
-        source.backup(target)
+    for name in databases(root):
+        with readonly(safe(root,name)) as source, closing(sqlite3.connect(out/name)) as target:
+            source.backup(target)
     for name in files(root):
         with (out/name).open('xb') as stream:
             stream.write(safe(root,name).read_bytes())

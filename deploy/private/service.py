@@ -11,7 +11,7 @@ import sys
 import uuid
 
 
-WATCHERS = {'official':'official_watch', 'attention':'official_attention',
+WATCHERS = {'purchase-context':'purchase_context', 'official':'official_watch', 'attention':'official_attention',
             'replay':'noon_checks', 'ownership':'ownership_review',
             'form4':'form4_intake', 'form4-screen':'form4_screen',
             'form4-forward':'form4_forward', 'form4-liquidity':'form4_liquidity',
@@ -23,7 +23,7 @@ WATCHERS = {'official':'official_watch', 'attention':'official_attention',
 
 
 def child_environment(role, env):
-    if role not in WATCHERS:
+    if role in ('worker', 'dashboard'):
         return dict(env)
     allowed = {'HOME', 'LANG', 'LC_ALL', 'PATH', 'TZ', 'PYTHONUNBUFFERED',
                'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
@@ -38,7 +38,7 @@ def child_environment(role, env):
 
 def command(role: str) -> list[str]:
     if role in WATCHERS:
-        flags = ['--watch'] if role not in ('official', 'headline-quote') else []
+        flags = ['--watch'] if role not in ('official', 'headline-quote', 'purchase-context') else []
         target = WATCHERS[role]
         if not target.startswith('analysis.'):
             target = 'finance_ai.' + target

@@ -58,11 +58,19 @@ class PrivateHostingTests(unittest.TestCase):
             self.assertIn('Restart=on-failure', override.read_text().splitlines())
         host = dict(ALPACA_API_KEY='key', ALPACA_SECRET_KEY='secret', OTHER_TOKEN='private',
                     FINANCE_AI_PAPER_ARMED='true', FINANCE_AI_AUTO_PAPER_ENABLED='true')
-        for role in module.WATCHERS:
+        self.assertEqual(module.command('purchase-context')[1:], ['-m', 'finance_ai.purchase_context'])
+        for name, filename in [('filings', '10-research.conf'), ('purchase-context', '10-public.conf')]:
+            override = ROOT / f'deploy/private/finance-ai@{name}.service.d' / filename
+            cleared = override.read_text().split('UnsetEnvironment=')[1].split()
+            self.assertTrue(set(host).difference({'OTHER_TOKEN'}) <= set(cleared))
+        filing_env = module.child_environment('filings', dict(host, FINANCE_AI_USER_AGENT='contact', FINANCE_AI_DB='db'))
+        self.assertEqual(filing_env['FINANCE_AI_USER_AGENT'], 'contact')
+        self.assertEqual(filing_env['FINANCE_AI_DB'], 'db')
+        for role in (*module.WATCHERS, 'filings'):
             env = module.child_environment(role, host)
             self.assertNotIn('OTHER_TOKEN', env)
             for key in ('ALPACA_API_KEY', 'ALPACA_SECRET_KEY'):
-                self.assertEqual(key in env, role not in ('official','ownership','form4'))
+                self.assertEqual(key in env, role not in ('official','ownership','form4','filings','purchase-context'))
             self.assertEqual(env['FINANCE_AI_PAPER_ARMED'], 'false')
             self.assertEqual(env['FINANCE_AI_AUTO_PAPER_ENABLED'], 'false')
         self.assertEqual(module.child_environment('worker', host), host)
