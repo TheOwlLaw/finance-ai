@@ -16,7 +16,7 @@ ROOT = Path("research_runs/early-cycles")
 START = "2006-02-06"
 
 
-def convert(symbol, row, days):
+def convert(symbol, row, days, start=START):
     if row["meta"]["symbol"] != symbol or row["meta"]["currency"] != "USD":
         raise ValueError(symbol)
     q, = row["indicators"]["quote"]
@@ -24,7 +24,7 @@ def convert(symbol, row, days):
     result = {}
     for t, o, c, a in zip(row["timestamp"], q["open"], q["close"], adj["adjclose"], strict=True):
         day = datetime.fromtimestamp(t, NY).date().isoformat()
-        if day < START:
+        if day < start:
             continue
         if day in result or not all(x and isfinite(x) and x > 0 for x in (o, c, a)):
             raise ValueError((symbol, day))

@@ -1799,3 +1799,18 @@ For the full rotation strategy, start each period afresh at 21 successive sessio
 | 2009 through 2015 | 30.02% | 173.89% | 0/21 | 0/21 |
 
 Returns use 10 bp per fill. An exploratory variation holds SPY whenever its previous close exceeds its trailing 200-session average at rebalance. At 10 bp it beat SPY on 16/21 schedules over 2007 through 2015, 0/21 over 2017 through 2022 and 7/21 over 2023 through December 16, 2026. Later windows use the Alpaca panel. Reject this variation for paper deployment. These retrospective comparisons provide no independent validation of the December signal.
+
+### Weekly credit recovery check
+
+Run `python -m analysis.weekly_credit`. Compare holding SPY unless its 126-session adjusted return is negative with requiring a simultaneous five-session decline in the HYG/IEI ratio before switching to the momentum selection. This ratio also reflects interest rates. Decisions use prior closes and rebalance every 21 sessions at the next open. The older Yahoo panel starts July 2007 for warmup. The Alpaca SIP panel starts January 2016 for warmup. Compare 21 staggered schedules after liquidation.
+
+| Evaluation | Credit rule wins vs equity rule at 10 bp | Wins vs SPY at 10 bp | Wins vs SPY at 30 bp |
+| --- | ---: | ---: | ---: |
+| 2008 after warmup | 0 | 21 | 20 |
+| 2009 through 2016 | 16 | 3 | 2 |
+| 2017 through 2022 | 19 | 1 | 0 |
+| 2023 through December 18, 2026 | 21 | 4 | 2 |
+
+December 18 had SPY down 1.72% over 126 sessions and HYG/IEI up 0.70% over five. The credit rule would choose SPY. Reject this override given weak benchmark performance.
+
+A secondary check takes the earliest non-overlapping 21-session open-to-open DBC selections with SPY nonpositive and the weekly ratio flat or up. DBC won 4/5 in the older sample and 5/7 in the later sample, unchanged at 30 bp per DBC fill versus 10 bp for SPY. The stressed worst gap was -12.91 percentage points. Five entries came from 2008, six from 2022 and one from March 2026. This broader condition differs from requiring all seven other funds to be nonpositive. The concentration and retrospective selection limit inference.
