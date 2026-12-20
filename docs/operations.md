@@ -19,6 +19,9 @@ and refuses to replace an unrelated process on the requested port. Pass
 The existing local services use the original finance-ai-dashboard environment
 with Streamlit 1.62 and Pillow 12.3. The review environment is separate.
 Its tested Windows Python 3.12 dependency set is in `ui_checks/requirements-tested.txt`.
+The Windows CI job installs the same set alongside the project using
+`python -m pip install -r ui_checks/requirements-tested.txt -e .` in a clean environment.
+Linux resolves project dependencies separately for the proposed host.
 Use Streamlit 1.68 and Pillow 13 together for the reviewed setup. Check
 `python -m pip check` before switching services. Installing a new environment
 does not upgrade an already running worker. Avoid starting duplicate paper workers.
