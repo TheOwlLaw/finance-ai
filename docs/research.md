@@ -1741,3 +1741,15 @@ Run `python -m analysis.holding_attribution` using the same multi-year dollar-fi
 TLT contributed -35.47 over the full period, including -30.35 overnight. The model never selected TLT in the later period. DBC contributed +15.85 in the earlier period and -11.39 in the later period, including -23.20 overnight and +11.80 during regular hours in the later period. Each period restarts with fresh schedules.
 
 After inspecting the results, remove TLT and rerank the other seven funds. At 10 bp per fill this improved 19 of 21 full-period schedules by a median 28.84 cumulative percentage points across all schedules. Only two beat SPY and the median paired gap to SPY was -75.47 percentage points. At 30 bp none beat SPY. Recent schedules were unchanged. This retrospective exclusion does not justify changing the prospective trial.
+
+### Require momentum in both trading sessions
+
+Run `python -m analysis.dual_session` after the dollar-filter cache and December 18 momentum roll archive are available. Rank the eight funds by the lower of their compounded overnight and regular-session returns over 126 completed trading days. Require both to exceed zero with a 1e-12 tolerance, otherwise hold cash. Resolve ties alphabetically. Hold across full days, trade at the next open every 21 sessions and liquidate at the final close.
+
+| Dates | Wins vs original | Wins vs SPY | Median cumulative gap vs SPY (pp) | Median maximum drawdown improvement vs SPY (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| 2017–2022 | 13 | 0 | -59.35 | -4.43 |
+| 2023–Dec 16, 2026 | 2 | 1 | -43.56 | -4.38 |
+| Full period | 4 | 0 | -155.58 | -6.08 |
+
+Each row uses 21 overlapping start schedules at 10 bp per fill. Negative drawdown improvements mean deeper losses. At 30 bp the rule never beat SPY in any period. On December 18 DBC still ranked first with +0.249% overnight and +6.157% during regular sessions. This exploratory rule failed both the full-period benchmark and median drawdown comparisons. Leave the registered trial unchanged.
