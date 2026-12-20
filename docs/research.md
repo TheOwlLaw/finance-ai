@@ -1830,3 +1830,17 @@ On December 20 the first 42 recorded checks had a median 23.89 seconds from cycl
 The Paper trial opening history compares each completed entry window with the 256 most recent Windows Power Troubleshooter wake records on the dashboard host. Only a single recorded interval covering the full window counts as full overlap. Missing evidence cannot establish uptime. When the dashboard and worker run on different machines, these records describe only the dashboard host. The read-only check caches time pairs in memory for 15 minutes and does not change sleep settings.
 
 December 14 through 18, 2026 each showed full overlap, zero poll starts and no decision. The local worker cannot submit during sleep. A later replay cannot restore those paper entries. Private hosting remains review-only.
+
+### SPY with a conditional commodity switch
+
+Run `python -m analysis.commodity_switch`. Hold SPY unless DBC leads the positive 126-session rotation, SPY is flat or down over that interval and the five-session HYG/IEI ratio is flat or rising. Use the weekly credit panels and previous close information. Compare 21 staggered schedules against acting at the first qualifying next open. The latter checks daily while holding SPY and locks each DBC selection for 21 sessions before reconsidering. Repeated selections extend the holding without another fill. Liquidate at the final close, including incomplete holdings.
+
+| Period | Scheduled wins over SPY out of 21 | First signal | SPY | First signal at 30 bp | SPY at 30 bp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2008 through 2016 | 20 | 100.85% | 84.07% | 93.75% | 83.33% |
+| 2009 through 2016 | 0 (21 ties) | 191.22% | 191.22% | 190.05% | 190.05% |
+| 2017 through 2022 | 10 | 149.87% | 87.48% | 137.21% | 86.73% |
+| 2023 through Dec 18, 2026 | 0 (12 ties) | 89.55% | 98.66% | 86.54% | 97.87% |
+| 2017 through Dec 18, 2026 | 8 | 376.98% | 275.08% | 347.41% | 273.59% |
+
+Cumulative simulated returns charge 10 bp per fill unless specified. These overlapping comparisons were chosen after inspecting historical results. First-signal switches and renewals occurred in only 2008, 2022 and 2026. The last began December 4 and was still incomplete at the cutoff. The 2008 through 2016 first-signal drawdown reached 54.62% versus 52.45% for SPY. Recent underperformance and sensitivity to start dates preclude promotion. No order or forecasting policy changed.
