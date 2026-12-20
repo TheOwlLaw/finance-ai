@@ -1844,3 +1844,18 @@ Run `python -m analysis.commodity_switch`. Hold SPY unless DBC leads the positiv
 | 2017 through Dec 18, 2026 | 8 | 376.98% | 275.08% | 347.41% | 273.59% |
 
 Cumulative simulated returns charge 10 bp per fill unless specified. These overlapping comparisons were chosen after inspecting historical results. First-signal switches and renewals occurred in only 2008, 2022 and 2026. The last began December 4 and was still incomplete at the cutoff. The 2008 through 2016 first-signal drawdown reached 54.62% versus 52.45% for SPY. Recent underperformance and sensitivity to start dates preclude promotion. No order or forecasting policy changed.
+
+### Fresh 63-session starts
+
+Run `python -m analysis.trial_windows`. Restart both strategies at every possible open with 63 complete sessions available. Rotation rebalances every 21 sessions. The challenger starts in SPY unless the prior close qualifies for the conditional commodity switch above. It checks daily while in SPY. Use adjusted opens and liquidate at the last close. Results below charge 10 bp per fill. A trigger means DBC qualified at entry. Disjoint rows take the earliest qualifying window then skip every start through its final session.
+
+| Sample | Windows | Rotation wins vs SPY | Switch wins vs SPY | Switch ties |
+| --- | ---: | ---: | ---: | ---: |
+| 2008 through 2016 | 2,205 | 881 | 102 | 2,047 |
+| Earlier triggers | 56 | 48 | 43 | 0 |
+| Earlier disjoint triggers | 2 | 2 | 2 | 0 |
+| 2017 through December 18, 2026 | 2,443 | 1,109 | 170 | 2,153 |
+| Later triggers | 56 | 29 | 35 | 0 |
+| Later disjoint triggers | 4 | 1 | 2 | 0 |
+
+The two early disjoint triggers occurred in 2008, three later ones in 2022 and one in March 2026. At 30 bp per fill the switch won three of six disjoint comparisons. An additional loss-stop check on trigger starts uses the first closing mark at or below 75% of initial wealth and measures SPY through that close. At 10 bp it shortened seven early switch windows and one early rotation window, with no change in win counts. None of the disjoint starts stopped early. This approximation omits intraday stops, missed windows and broker fill uncertainty. Overlapping windows share outcomes. The evidence does not support changing the paper trial.
