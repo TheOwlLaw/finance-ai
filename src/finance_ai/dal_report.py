@@ -64,6 +64,11 @@ def render_comparison(root):
         st.write("Will Delta beat both the broad market and the airline ETF over five sessions?")
         st.caption("December 21–28, 2026 · Adjusted open to close · 10 bp per side · Research only")
         st.markdown("[Berkshire Hathaway filing](https://www.sec.gov/Archives/edgar/data/27904/000119312526503585/0001193125-26-503585.txt) · Indirect purchases through National Indemnity")
+        st.caption("Existing holding. The November filing showed 64,450,000 shares as of September 30. "
+                   "The December Form 3 showed 65,791,238 before the six reported purchases. "
+                   "Those purchases added 3,815,762 shares (+5.8%), bringing the balance to 69,607,000.")
+        st.markdown("[Prior ownership report](https://www.sec.gov/Archives/edgar/data/27904/0001193125-26-464189.txt) "
+                    "· [Form 3 balance](https://www.sec.gov/Archives/edgar/data/27904/0001193125-26-503583.txt)")
         try:
             data = snapshot(root, utc_now())
         except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError):

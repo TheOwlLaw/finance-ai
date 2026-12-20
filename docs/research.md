@@ -1910,3 +1910,9 @@ The separate December 21 to 28 study is registered in `analysis/dal_window_regis
 Use the first jointly eligible minute between 09:35 and 09:44 Eastern inclusive. Five seconds later require new DAL, SPY and JETS quotes after that minute, still meeting the 15 bp spread, 15-second age and five-second alignment to SPY limits. No retry after failed confirmation. Use these asks and December 28 bids five minutes before close. An invalid exit leaves the comparison unscored. DAL must exceed both benchmarks after 50 bp per DAL fill and 10 bp per benchmark fill. Also report 10 bp on all legs.
 
 All five December 14 to 18 rehearsals met the confirmation condition. This is a delayed SIP replay of a prespecified rule. Raw prices omit distributions, depth and actual order latency. The prior week informed the rule and is excluded from prospective results. The original fixed-time comparison remains separate.
+
+### Delta ownership reconciliation
+
+Run `python -m analysis.dal_history` with an SEC contact configured. The November 16 Schedule 13G/A reported 64,450,000 shares as of September 30. The December 18 Form 3 and Form 4 were accepted at 20:48:39 and 20:54:04 Eastern. Acceptance times do not establish first public availability. Use the reporting group position once and do not sum related owners.
+
+The Form 3 balance of 65,791,238 exceeds the prior snapshot by 1,341,238 shares. These documents do not assign the intervening change to the six Form 4 purchases. Those rows add 740,290 shares on December 16, 665,654 on December 17 and 2,409,818 on December 18. Each running balance reconciles through 69,607,000 shares. Reported weighted prices imply about $308.42 million in purchases. Interpret the signal as an addition to an existing holding. The registered test and execution rules are unchanged.
