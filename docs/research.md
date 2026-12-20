@@ -1783,3 +1783,19 @@ All five earliest eligible non-overlapping matches occurred in 2022. Restarting 
 Run `python -m analysis.dbc_quotes`. Sample historical SIP quotes just before 09:35, 09:40 and 09:44 Eastern on each entry and exit date. Require positive displayed size, age up to 15 seconds, at most 15 bp spread and at most 10 seconds between quotes. Cross both funds from ask to bid and apply the ratio of adjusted to raw open returns to account for corporate actions. All five windows had complete quotes.
 
 Median DBC excess over SPY in percentage points was 3.375, 3.558 and 3.451 respectively at matched times. Adding 20 bp per DBC fill and taking the least favorable of nine time combinations per period gave 7.089, 11.613, -14.138, 2.749 and 0.720 pp in chronological order. Median 2.749 pp. This deliberately adverse sensitivity check uses hindsight. It does not simulate fills, queue position or missed sessions. These are the same five 2022 periods, with no additional independent observations. Date selection remains a larger concern than minute selection.
+
+### Earlier market cycles
+
+Run `python -m analysis.early_cycles`. The eight funds share 2,746 Alpaca calendar sessions from February 6, 2006 through 2016. Use Yahoo Finance daily chart data for this older period, scaling opens by adjusted close divided by raw close. The 2016 overlap check against Alpaca showed median absolute daily return differences of 0 to 2.58 bp across funds and a maximum of 51.45 bp for SPY. Keep the sources separate. Adjustments are retrospective and the universe was selected later.
+
+Through 2015, 231 DBC selections had complete 21-session outcomes. None matched the sole-positive condition. Of 16 non-overlapping DBC trades, 10 beat SPY with median excess 2.24 percentage points at 10 bp per fill.
+
+For the full rotation strategy, start each period afresh at 21 successive session offsets. Compare cumulative returns after liquidation with cash earning zero. Schedules overlap heavily.
+
+| Period | Median strategy return | Median SPY return | Wins at 10 bp | Wins at 30 bp |
+| --- | ---: | ---: | ---: | ---: |
+| Aug 2006 through 2015 | 102.76% | 90.57% | 13/21 | 7/21 |
+| Aug 2006 through 2008 | 65.19% | -27.02% | 21/21 | 21/21 |
+| 2009 through 2015 | 30.02% | 173.89% | 0/21 | 0/21 |
+
+Returns use 10 bp per fill. An exploratory variation holds SPY whenever its previous close exceeds its trailing 200-session average at rebalance. At 10 bp it beat SPY on 16/21 schedules over 2007 through 2015, 0/21 over 2017 through 2022 and 7/21 over 2023 through December 16, 2026. Later windows use the Alpaca panel. Reject this variation for paper deployment. These retrospective comparisons provide no independent validation of the December signal.
