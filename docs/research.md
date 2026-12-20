@@ -1670,3 +1670,19 @@ The [December 18 daily index](https://www.sec.gov/Archives/edgar/daily-index/202
 This discretionary selection from the recovered set is exploratory. The [fixed registration](../analysis/dal_owner_registration.json) predicts DAL beats both SPY and JETS from the December 21 adjusted open through the December 28 adjusted close. Charge each instrument 10 bp per side and separately stress DAL at 50 bp per side. JETS provides an industry comparison and may include DAL. One case cannot establish a repeatable return or attribute a move to the filing.
 
 Run `python -m analysis.dal_owner` for the latest score with historical SIP and paper calendar access. Add `--watch` for updates every 15 minutes until completion. Missing daily observations can be retrieved on a later run. This comparison sends no orders and does not modify the Form 4 basket or the paper trial.
+
+### Recovering missing Form 4 filings after a collection gap
+
+Run from the project root with an SEC contact configured and the local ticker mapping in place.
+
+```sh
+python -m analysis.form4_recover 2026-12-18 --limit 0
+python -m analysis.form4_recover 2026-12-18 --limit 40
+python -m analysis.form4_recovery_report 2026-12-18 --notes
+```
+
+Use a completed Eastern calendar date. The first command checks distinct accession coverage and can download the daily index. The second attempts at most 40 missing filings. Run one recovery at a time. Existing archives are checked before requesting more documents. A rate limit, access denial or three consecutive network failures stops the batch. Some filings may remain unresolved. The report reads both archives for coverage and classifies only the recovery archive. Omit --notes to skip fetching transaction-linked footnotes.
+
+Multiple index rows can refer to one filing. The recovery checks the header accession and requires the XML issuer to appear in the index group. Only unique ticker-to-issuer matches qualify for direct purchase review. The reported amounts for rows without direct purchases sum the non-derivative code P acquisitions, which may include securities other than common shares. A missing note does not establish an open-market purchase. SEC acceptance dates are used for transaction age. The actual later review timestamp controls when the evidence became available to this project.
+
+This research archive is separate from live intake. Never count a recovered filing as a prior observation or revise a frozen forecast with it. The recovery does not submit orders.
