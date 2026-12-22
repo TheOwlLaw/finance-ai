@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = (Resolve-Path -LiteralPath $PythonExecutable).Path
 $jobs = [ordered]@{
+    'chip-policy' = 'analysis.chip_policy'
     'open-comparison' = 'open_comparison'
     'dal-window' = 'analysis.dal_window'
     'revision-pair' = 'analysis.revision_pair'
@@ -50,7 +51,7 @@ try {
         if ($existing) { Write-Output "$module already present"; continue }
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
-        if ($key -in @('dal-window','revision-pair','commodity-forward','owner-quotes','dal-owner','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
+        if ($key -in @('chip-policy','dal-window','revision-pair','commodity-forward','owner-quotes','dal-owner','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {

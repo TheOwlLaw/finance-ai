@@ -1963,3 +1963,7 @@ For a smaller set of background jobs, run the following in PowerShell with the p
 ```
 
 Add `-InspectOnly` to check process presence. Inspect the corresponding logs for successful data retrieval. Omitting `-Only` retains the full startup list. Selection leaves other running collectors untouched.
+
+### Chip export coverage
+
+Run `python -m analysis.chip_policy --watch` for half-hourly Google News RSS snapshots. The separate research screen flags NVDA, AMD or INTC for review when two publisher labels remain after exact headline deduplication within six hours. It excludes future timestamps, missing dates and question headlines. Publisher labels can include syndication. The counts measure coverage, with no direction, policy verification or orders implied. For prospective evaluation use the first local observation time of a flag, never the earlier article timestamp. Repeated polls of a story are not independent observations.
