@@ -6,6 +6,7 @@ import urllib.parse
 from urllib.error import HTTPError, URLError
 from email.utils import parsedate_to_datetime
 from time import monotonic
+from math import ceil
 from datetime import datetime, timezone
 from dataclasses import replace
 
@@ -66,15 +67,24 @@ class GdeltNewsAdapter:
 
     def _download(self, url, **options):
         host = urllib.parse.urlsplit(url).hostname
-        if monotonic() < self.cooldowns.get(host, 0):
-            raise NewsCooldown(f'{host} retry delay active')
+        remaining = self.cooldowns.get(host, 0) - monotonic()
+        if remaining > 0:
+            raise NewsCooldown(f'{host} retry delay active ({ceil(remaining)}s remaining)')
+        streak = ("rate_limits", host)
         try:
-            return fetch_bytes(url, self.user_agent, **options)
+            response = fetch_bytes(url, self.user_agent, **options)
         except HTTPError as exc:
             if exc.code == 429:
-                delay = retry_seconds((exc.headers or {}).get('Retry-After'))
+                count = min(5, self.cooldowns.get(streak, 0) + 1)
+                self.cooldowns[streak] = count
+                advised = retry_seconds((exc.headers or {}).get('Retry-After'))
+                # Honor longer provider instructions even beyond the local cap.
+                delay = advised if count == 1 else max(advised, min(900, 60 * 2**(count-1)))
                 self.cooldowns[host] = monotonic() + delay
+                exc.msg = f'{host} rate limited, retry after {ceil(delay)}s'
             raise
+        self.cooldowns.pop(streak, None)
+        return response
 
     @property
     def source_url(self) -> str:

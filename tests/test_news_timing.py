@@ -259,3 +259,34 @@ class NewsTimingTests(TestCase):
         rows = stale+[item(-1),SimpleNamespace(retrieved_at=NOW,published_at=None)]+other+fresh
         self.assertEqual(rss_selection(rows),fresh+other+stale[:71])
         self.assertEqual(rss_selection(other+fresh),other+fresh)
+
+
+class RepeatedLimits(TestCase):
+    def test_shared_backoff_and_success_reset(self):
+        a, b = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic', return_value=100) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes',
+                side_effect=[limited('15'), RSS, limited('15'), RSS, RSS, DOC, limited('15')]) as fetch:
+            a.fetch()
+            tick.return_value = 115
+            b.fetch()
+            tick.return_value = 234
+            self.assertEqual(a.fetch()[0].source_metadata['primary_error'], 'NewsCooldown')
+            self.assertEqual(fetch.call_count, 5)
+            tick.return_value = 235
+            a.fetch()
+            with self.assertRaisesRegex(HTTPError, 'api.gdeltproject.org rate limited, retry after 15s'):
+                b._download(b.source_url)
+
+    def test_longer_server_instruction_preserved(self):
+        a, b = news_sources('test')
+        with patch('finance_ai.providers.news.monotonic', return_value=0) as tick, patch(
+                'finance_ai.providers.news.fetch_bytes', side_effect=[limited('60'), limited('2000')]):
+            with self.assertRaises(HTTPError):
+                a._download(a.source_url)
+            tick.return_value = 60
+            with self.assertRaisesRegex(HTTPError, '2000s'):
+                b._download(b.source_url)
+            tick.return_value = 2059
+            with self.assertRaises(NewsCooldown):
+                a._download(a.source_url)
