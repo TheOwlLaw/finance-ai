@@ -9,17 +9,7 @@ from finance_ai.leadership_forward import refresh_registered
 from finance_ai.strategy_experiment import digest
 from finance_ai.timeutils import utc_now
 
-PIN = "ccf419d125ec5a222f40011dfc6aa925783f9bec7a22934db18bccf5e010da31"
-NAME = "chip-policy-forward-v1"
-FUNDS = ("NVDA", "SOXX", "SPY")
-
-
-def score(days, prices, bps):
-    net = {s: prices[s][days[-1]]["c"] / prices[s][days[0]]["o"]
-           * (10000-bps)/(10000+bps) - 1 for s in FUNDS}
-    excess = {s: net["NVDA"] - net[s] for s in FUNDS[1:]}
-    return dict(returns=net, excess=excess,
-                trails_both=all(x < 0 for x in excess.values()) if len(days) == 5 else None)
+from finance_ai.chip_report import FUNDS, NAME, PIN, score
 
 
 def refresh():

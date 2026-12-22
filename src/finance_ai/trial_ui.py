@@ -564,6 +564,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('Waiting for the first review.')
 
+    from .chip_report import render_chip
+    render_chip(Path(project_root))
     from .weekly_report import render_week
     render_week(Path(project_root))
     from .dal_report import render_comparison
