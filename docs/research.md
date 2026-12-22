@@ -1989,3 +1989,11 @@ Run `python -m analysis.dbc_seconds` with Alpaca SIP access. Across December 14â
 Of 4,200 samples, 4,198 passed. DBC lacked a timely quote at the first sample on December 21 and exceeded the spread limit at the first sample on December 22. For each session, every integer starting offset within a fixed 60, 87 or 159 second polling interval encountered at least one passing sample. The latter intervals approximate the median and maximum gaps in a nine-check worker snapshot taken outside the entry window.
 
 This paired quote diagnostic assumes continuous uptime. It does not replay network delays, broker checks, actual strategy selections or orders. Samples share quotes and are not independent. There is no evidence in these windows that widening spreads or shortening the polling interval would recover an otherwise missed session.
+
+### Momentum lookback disagreement
+
+Run `python -m analysis.momentum_neighbors` with Alpaca SIP access. At the December 21, 2026 close, 126-session momentum selected DBC (+8.13%). Both 105 and 147 sessions selected cash. Only two earlier entry dates in the January 2017 onward history had a positive middle choice surrounded by cash, December 14 and 21, 2026. Neither has 21 sessions of follow-up.
+
+The replay compares the original rule, switching a positive choice to SPY when neither neighbor agrees, moving to cash only when both neighbors select cash, and holding SPY. Each portfolio starts at one dollar, enters at the following adjusted open, reviews every 21 sessions and liquidates at the last close. Cash earns zero. The simulation excludes intraday stops and live quote gates.
+
+Across 21 staggered starts in 2018 through December 21, 2026 with 10 bp per fill, median terminal values in that order were 1.902, 1.805, 1.902 and 2.981. For starts in 2022 they were 2.239, 2.155, 2.239 and 1.697. These overlapping periods show start-date dependence. The cash variant was explored after seeing the current disagreement. Neither incomplete episode establishes a reason to override the registered rule.
