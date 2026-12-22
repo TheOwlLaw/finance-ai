@@ -1953,3 +1953,13 @@ Run `python -m analysis.berkshire_controls`. Each filing gets ten historical com
 Five events exceeded their matched mean. Removing one issuer at a time left the average gap vs SPY between +0.174 pp (excluding SIRI) and +1.685 pp (excluding LEN). The comparison cannot isolate the effect of a disclosure. Controls share market history and do not match on volatility or news.
 
 Delta trailed SPY by 2.286 pp before December 18. Its ten historical comparisons averaged -0.686 pp vs SPY. This is descriptive context only. Delta has no outcome in this sample and the two earlier laggards provide too little evidence to change the forward protocol.
+
+### Selective local collection
+
+For a smaller set of background jobs, run the following in PowerShell with the project interpreter path in `$python`.
+
+```powershell
+./scripts/start-research-watchers.ps1 -PythonExecutable $python -Only official,attention,form4,dal-window,dal-owner,headline-quote
+```
+
+Add `-InspectOnly` to check process presence. Inspect the corresponding logs for successful data retrieval. Omitting `-Only` retains the full startup list. Selection leaves other running collectors untouched.

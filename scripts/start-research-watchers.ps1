@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$PythonExecutable, [switch]$InspectOnly)
+param([Parameter(Mandatory)][string]$PythonExecutable, [switch]$InspectOnly, [string[]]$Only)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = (Resolve-Path -LiteralPath $PythonExecutable).Path
@@ -24,6 +24,12 @@ $jobs = [ordered]@{
     afternoon = 'afternoon_breadth'
     'headline-quote' = 'headline_quote_watch'
 }
+if ($PSBoundParameters.ContainsKey("Only")) {
+    if (!$Only.Count) { throw "Select at least one research job." }
+    foreach ($name in $Only) {
+        if (!$name -or !$jobs.Contains($name)) { throw "Unknown research job: $name" }
+    }
+}
 $mutex = [Threading.Mutex]::new($false, 'Local\FinanceAIResearchStart')
 $locked = $false
 $priorPath = $env:PYTHONPATH
@@ -34,6 +40,7 @@ try {
     $logs = Join-Path $root 'logs'
     if (-not $InspectOnly) { New-Item -ItemType Directory -Force -Path $logs | Out-Null }
     foreach ($key in $jobs.Keys) {
+        if ($Only -and $key -notin $Only) { continue }
         if ($key -eq 'open-comparison' -and !(Test-Path (Join-Path $root 'research_runs/open-comparison-v1/registration.json'))) { continue }
         $module = $jobs[$key]
         if (!$module.StartsWith('analysis.')) { $module = 'finance_ai.' + $module }
