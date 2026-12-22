@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$PythonExecutable)
+param([Parameter(Mandatory)][string]$PythonExecutable, [switch]$Entries)
 $ErrorActionPreference = 'Stop'
 $events = Get-WinEvent -FilterHashtable @{
     LogName='System'
@@ -15,5 +15,7 @@ $spans = foreach ($event in $events) {
     if (!$fields.SleepTime -or !$fields.WakeTime) { throw 'Missing sleep boundaries' }
     ,@($fields.SleepTime, $fields.WakeTime)
 }
-ConvertTo-Json -InputObject $spans -Compress | & $PythonExecutable -m finance_ai.sleep_coverage
+$options = @()
+if ($Entries) { $options += "--entries" }
+ConvertTo-Json -InputObject $spans -Compress | & $PythonExecutable -m finance_ai.sleep_coverage @options
 if ($LASTEXITCODE -ne 0) { throw 'Could not measure sleep coverage.' }

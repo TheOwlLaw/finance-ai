@@ -47,6 +47,30 @@ def summarize(days, spans, plan):
     return result
 
 
+def trial_checks(paths):
+    checks = set()
+    for path in paths:
+        with path.open(encoding="utf-8-sig", errors="replace") as stream:
+            for line in stream:
+                try:
+                    row = json.loads(line)
+                    if row.get("runtime_stage") == "prospective_trial":
+                        t = parse_timestamp(row["observed_at"])
+                        if t and t.tzinfo:
+                            checks.add(t)
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue
+    return sorted(checks)
+
+
+def entry_audit(days, spans, plan, checks, now):
+    for day in days:
+        start, end = [stamp(day, "open") + timedelta(
+            minutes=plan["entry_window_"+key+"_minutes_after_open"]) for key in ("start", "end")]
+        if end <= now:
+            yield day["date"], coverage(start, end, spans), sum(start <= t < end for t in checks)
+
+
 def main():
     spans = [(parse_timestamp(a), parse_timestamp(b)) for a,b in json.load(sys.stdin)]
     if any(not a or not b for a,b in spans):
@@ -54,6 +78,16 @@ def main():
     now = utc_now().astimezone(NY)
     broker, _ = clients()
     calendar = broker.calendar((now.date()-timedelta(days=60)).isoformat(), now.date().isoformat())
+    if "--entries" in sys.argv:
+        plan = json.loads(Path("config/paper_trial_v1.json").read_bytes())
+        checks = trial_checks(Path("logs").glob("serve-*.err.log"))
+        if not checks or not spans:
+            raise ValueError("Missing runtime or power evidence")
+        print("Session / recorded sleep / logged trial stage starts")
+        for row in entry_audit(calendar, spans, plan, checks, now):
+            if row[0] >= "2026-12-14":
+                print(*row)
+        return
     days = [d for d in calendar if stamp(d,'close') <= now][-30:]
     if len(days) != 30:
         raise ValueError('Incomplete calendar')

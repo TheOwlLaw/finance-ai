@@ -23,3 +23,20 @@ class SleepTests(unittest.TestCase):
         self.assertEqual(row, dict(trial='fully_asleep',midday='no_sleep_recorded',near_close='fully_asleep'))
         with self.assertRaises(ValueError):
             summarize([day],spans[1:],plan)
+
+
+class EntryAuditTests(unittest.TestCase):
+    def test_window_boundaries_and_duplicate_logs(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from finance_ai.sleep_coverage import entry_audit, trial_checks
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "worker.log"
+            log.write_text('broken\n{"runtime_stage":"prospective_trial","observed_at":"2026-12-22T14:35:00Z"}\n'
+                           '{"runtime_stage":"prospective_trial","observed_at":"2026-12-22T14:45:00Z"}\n')
+            checks = trial_checks([log, log])
+        plan = dict(entry_window_start_minutes_after_open=5, entry_window_end_minutes_after_open=15)
+        days = [dict(date="2026-12-22", open="09:30")]
+        self.assertEqual(list(entry_audit(days, [], plan, checks, checks[0])), [])
+        self.assertEqual(list(entry_audit(days, [], plan, checks, checks[1])),
+                         [("2026-12-22", "no_sleep_recorded", 1)])
