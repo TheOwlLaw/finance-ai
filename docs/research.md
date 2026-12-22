@@ -1981,3 +1981,11 @@ These comparisons do not condition on actual export coverage and cannot establis
 Run `python -m analysis.chip_news_history` with the same adjusted price cache and Alpaca news access. The January 2025 through December 21, 2026 query returned 750 NVDA articles, all from fiscal.ai, beginning April 29, 2026. Coverage before that date is unknown. Eight headlines matched the policy classifier. No cross-publisher confirmation is possible in this sample.
 
 For this exploratory proxy, use the first session after the later creation or update date in New York. Measure five sessions with the registered scorer and ignore further events through the fifth close. Three articles overlapped and one window was pending at the cutoff. NVDA lagged both benchmarks in one of four completed windows. Median gaps were -1.13 percentage points against SOXX and +1.145 against SPY. Historical timestamps cannot verify actual receipt time. This tiny sample mixes different policy events and provides no basis to trade the alert.
+
+### December opening quote availability
+
+Run `python -m analysis.dbc_seconds` with Alpaca SIP access. Across December 14–22, 2026, sample each second from 09:35 through 09:44:59 New York time. Use the last quote strictly before each sample for DBC and SPY. Require positive prices and sizes, uncrossed quotes, age at most 15 seconds, spreads at most 15 basis points and timestamps within 10 seconds of each other.
+
+Of 4,200 samples, 4,198 passed. DBC lacked a timely quote at the first sample on December 21 and exceeded the spread limit at the first sample on December 22. For each session, every integer starting offset within a fixed 60, 87 or 159 second polling interval encountered at least one passing sample. The latter intervals approximate the median and maximum gaps in a nine-check worker snapshot taken outside the entry window.
+
+This paired quote diagnostic assumes continuous uptime. It does not replay network delays, broker checks, actual strategy selections or orders. Samples share quotes and are not independent. There is no evidence in these windows that widening spreads or shortening the polling interval would recover an otherwise missed session.
