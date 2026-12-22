@@ -1967,3 +1967,11 @@ Add `-InspectOnly` to check process presence. Inspect the corresponding logs for
 ### Chip export coverage
 
 Run `python -m analysis.chip_policy --watch` for half-hourly Google News RSS snapshots. The separate research screen flags NVDA, AMD or INTC for review when two publisher labels remain after exact headline deduplication within six hours. It excludes future timestamps, missing dates and question headlines. Publisher labels can include syndication. The counts measure coverage, with no direction, policy verification or orders implied. For prospective evaluation use the first local observation time of a flag, never the earlier article timestamp. Repeated polls of a story are not independent observations.
+
+### Nvidia downside forecast baseline
+
+Run `python -m analysis.chip_baseline` with Alpaca SIP access. The adjusted daily series runs from January 3, 2017 through December 21, 2026, before the alert. Using the forward scorer with 10 bp costs per side, NVDA trailed both SOXX and SPY in 185 of 501 disjoint five-session windows (36.93%). Moving the endpoint back one to four sessions yielded 33.40% to 35.80%. These schedules share data and should not be pooled.
+
+The latest 50 windows had 18 joint losses. An exploratory comparison also found 18 in 50 after matching the prior five-session return vector across the three instruments by squared distance. The match skips the proxy alert day before measuring five subsequent sessions. Greedy selection keeps all eleven sessions disjoint and excludes the current five-session input from historical examples. Matches are approximate. Median prior SOXX performance was +7.91% versus +13.08% in the alert setup.
+
+These comparisons do not condition on actual export coverage and cannot establish its predictive value. The December 23–30 forecast remains unchanged. A single successful forecast would still be consistent with ordinary price variation.
