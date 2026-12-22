@@ -1975,3 +1975,9 @@ Run `python -m analysis.chip_baseline` with Alpaca SIP access. The adjusted dail
 The latest 50 windows had 18 joint losses. An exploratory comparison also found 18 in 50 after matching the prior five-session return vector across the three instruments by squared distance. The match skips the proxy alert day before measuring five subsequent sessions. Greedy selection keeps all eleven sessions disjoint and excludes the current five-session input from historical examples. Matches are approximate. Median prior SOXX performance was +7.91% versus +13.08% in the alert setup.
 
 These comparisons do not condition on actual export coverage and cannot establish its predictive value. The December 23–30 forecast remains unchanged. A single successful forecast would still be consistent with ordinary price variation.
+
+### Historical single-publisher export headlines
+
+Run `python -m analysis.chip_news_history` with the same adjusted price cache and Alpaca news access. The January 2025 through December 21, 2026 query returned 750 NVDA articles, all from fiscal.ai, beginning April 29, 2026. Coverage before that date is unknown. Eight headlines matched the policy classifier. No cross-publisher confirmation is possible in this sample.
+
+For this exploratory proxy, use the first session after the later creation or update date in New York. Measure five sessions with the registered scorer and ignore further events through the fifth close. Three articles overlapped and one window was pending at the cutoff. NVDA lagged both benchmarks in one of four completed windows. Median gaps were -1.13 percentage points against SOXX and +1.145 against SPY. Historical timestamps cannot verify actual receipt time. This tiny sample mixes different policy events and provides no basis to trade the alert.
