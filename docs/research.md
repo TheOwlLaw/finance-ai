@@ -2005,3 +2005,9 @@ Run `python -m analysis.momentum_anchor` with the neighboring momentum dataset. 
 The output columns show cumulative percentage returns for original rotation, rotation on median momentum, SPY switching to DBC on a strict majority, and SPY alone. The last alternative was developed after inspecting the disagreement. Entries use next opens, fixed 21-session reviews and a final close. Calendar year comparisons restart each book separately and 2026 ends December 21.
 
 Across 21 overlapping 2018 starts at 10 bp per fill, median returns through the cutoff were 90.20%, 74.84%, 203.72% and 198.06%. The switch beat paired SPY in only 11 starts, falling to three at 50 bp. It beat SPY across every 2022 start but lost across every 2021 start. A higher median in one cost scenario is insufficient for promotion.
+
+### Majority switch attribution
+
+Run `python -m analysis.commodity_attribution`. Daily adjusted closing values reconcile to the original replay for all 21 schedules at both fee levels. The first valuation includes entry costs and the last includes liquidation. Compare each strategy to SPY on identical dates before taking the median. At 10 bp per fill the median ratio of final wealth to SPY minus one was +0.83%. This differs from comparing two separately calculated medians.
+
+Omitting 2022 return factors left zero winning schedules and median relative wealth of -24.32% at 10 bp or -32.09% at 50 bp. Omitting 2026 through December 21 instead left all 21 ahead at 10 bp. These are attribution calculations preserving the original decisions, including signals based on prices in omitted years. Median maximum drawdown measured at daily closes was 33.80% for both portfolios. No schedule reduced maximum drawdown. Keep this variation research-only.
