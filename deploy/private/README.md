@@ -92,20 +92,21 @@ python deploy/private/watcher_snapshot.py backups/forward-review
 
 Keep trusted copies of both manifests separately. Verify on staging before starting any services. The supplement copies the news review SQLite database with its poll history and the dated afternoon, official attention, headline quote, near-close and noon JSON archives. It checks the links between scores and registrations. A manual RSS dump is excluded because its imported first observations are already in the database. Stop all source writers for the final approved copy. Do not overwrite a partial rehearsal. Start with a fresh staging path.
 
-The systemd template accepts twelve optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
+The systemd template accepts 22 optional collector roles. Each uses a fixed log filename. Before starting collectors, install their overrides from the repository root and reload systemd.
 
 ```sh
-sudo install -D -m 0644 deploy/private/finance-ai@official.service.d/10-public.conf /etc/systemd/system/finance-ai@official.service.d/10-public.conf
-for role in ownership ownership-quotes form4 form4-forward form4-liquidity; do
-  file="finance-ai@${role}.service.d/10-research.conf"
-  sudo install -D -m 0644 "deploy/private/$file" "/etc/systemd/system/$file"
+for source in deploy/private/finance-ai@*.service.d/*.conf; do
+  file="${source#deploy/private/}"
+  sudo install -D -m 0644 "$source" "/etc/systemd/system/$file" || exit 1
 done
 sudo systemctl daemon-reload
 sudo systemctl cat finance-ai@official.service finance-ai@ownership.service finance-ai@ownership-quotes.service
 sudo systemctl cat finance-ai@form4.service finance-ai@form4-forward.service finance-ai@form4-liquidity.service
 ```
 
-Confirm the official override clears EnvironmentFile. All research collector children explicitly disable automatic paper trading. Only the nine market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
+Confirm both the official and chip-policy overrides clear EnvironmentFile. The chip-policy collector uses public news only. The five additional price studies (chip-forward, commodity-forward, dal-window, revision-pair and open-comparison) stop after successful completion. Preserve their registration files and research archives before handoff. The open-comparison unit requires its original local registration under research_runs/open-comparison-v1. Verify each selected override with systemctl cat before startup. Installing overrides alone starts no jobs.
+
+All research collector children explicitly disable automatic paper trading. Only the market data collectors inherit Alpaca credentials among these children. Those keys can still authorize paper orders and all services share a Linux account. Environment filtering limits accidental exposure and provides no user isolation. Measure total memory under load before enabling roles. The per-unit memory limit does not reserve capacity on the host.
 
 | Role | Purpose |
 | --- | --- |

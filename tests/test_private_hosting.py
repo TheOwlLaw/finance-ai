@@ -66,11 +66,26 @@ class PrivateHostingTests(unittest.TestCase):
         filing_env = module.child_environment('filings', dict(host, FINANCE_AI_USER_AGENT='contact', FINANCE_AI_DB='db'))
         self.assertEqual(filing_env['FINANCE_AI_USER_AGENT'], 'contact')
         self.assertEqual(filing_env['FINANCE_AI_DB'], 'db')
+        import re
+        script = (ROOT / 'scripts/start-research-watchers.ps1').read_text()
+        jobs = script.split('$jobs = [ordered]@{')[1].split('}')[0]
+        local = dict(re.findall(r"(?m)^    '?([a-z0-9-]+)'? = '([a-z0-9_.]+)'", jobs))
+        self.assertEqual(local, module.WATCHERS)
+        for name in ('chip-forward','dal-window','revision-pair','commodity-forward','open-comparison'):
+            target = local[name] if name != 'open-comparison' else 'finance_ai.open_comparison'
+            self.assertEqual(module.command(name)[1:], ['-m', target, '--watch'])
+            config = ROOT / f'deploy/private/finance-ai@{name}.service.d/10-research.conf'
+            self.assertIn('Restart=on-failure', config.read_text().splitlines())
+            if name == 'open-comparison':
+                self.assertIn('open-comparison-v1/registration.json', config.read_text())
+        self.assertEqual(module.command('chip-policy')[1:], ['-m', 'analysis.chip_policy', '--watch'])
+        public = ROOT / 'deploy/private/finance-ai@chip-policy.service.d/10-public.conf'
+        self.assertIn('EnvironmentFile=', public.read_text().splitlines())
         for role in (*module.WATCHERS, 'filings'):
             env = module.child_environment(role, host)
             self.assertNotIn('OTHER_TOKEN', env)
             for key in ('ALPACA_API_KEY', 'ALPACA_SECRET_KEY'):
-                self.assertEqual(key in env, role not in ('official','ownership','form4','filings','purchase-context'))
+                self.assertEqual(key in env, role not in ('official','ownership','form4','filings','purchase-context','chip-policy'))
             self.assertEqual(env['FINANCE_AI_PAPER_ARMED'], 'false')
             self.assertEqual(env['FINANCE_AI_AUTO_PAPER_ENABLED'], 'false')
         self.assertEqual(module.child_environment('worker', host), host)
