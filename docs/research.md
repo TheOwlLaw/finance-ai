@@ -2011,3 +2011,9 @@ Across 21 overlapping 2018 starts at 10 bp per fill, median returns through the 
 Run `python -m analysis.commodity_attribution`. Daily adjusted closing values reconcile to the original replay for all 21 schedules at both fee levels. The first valuation includes entry costs and the last includes liquidation. Compare each strategy to SPY on identical dates before taking the median. At 10 bp per fill the median ratio of final wealth to SPY minus one was +0.83%. This differs from comparing two separately calculated medians.
 
 Omitting 2022 return factors left zero winning schedules and median relative wealth of -24.32% at 10 bp or -32.09% at 50 bp. Omitting 2026 through December 21 instead left all 21 ahead at 10 bp. These are attribution calculations preserving the original decisions, including signals based on prices in omitted years. Median maximum drawdown measured at daily closes was 33.80% for both portfolios. No schedule reduced maximum drawdown. Keep this variation research-only.
+
+### Hourly event assessment audit
+
+Run `python -m analysis.event_sessions` against the local research ledger with Alpaca calendar access. The December 22 morning snapshot contained 11,010 traced hourly assessments and zero directional calls. Of 4,712 regular-session assessments across 3,016 events, 2,351 had freshness as their recorded rejection stage and 2,289 had importance. All seven market-data rejections occurred outside regular hours. These are recorded stages, not independent causes. An event can be reassessed and appear in both session groups. The audit classifies the thesis creation timestamp, separately counting first receipt during regular trading.
+
+No directional calls means no realized accuracy estimate for this engine. The separately registered ETF trial has its own execution checks.
