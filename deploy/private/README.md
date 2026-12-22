@@ -145,3 +145,9 @@ On Windows use `./scripts/start-research-watchers.ps1 -PythonExecutable (Get-Com
 ### Supplemental headline collector
 
 The optional `purchase-context` role runs the additional purchase wording search. Install its `finance-ai@purchase-context.service.d/10-public.conf` override with the template to clear the credential file. It needs no broker access. Preserve `research_runs/official-review/purchase-context.sqlite3` separately from the registered attention study. This role remains disabled unless explicitly started.
+
+## Storage and memory review
+
+Run `python deploy/private/capacity.py` locally from the checkout. The December 20 rehearsal measured 13.64 GB of logical files, including 12.74 GB of backups. Allowing another copy of data for restore and 5 GiB for growth brings the estimate to 19.58 GB before the OS, environment and filesystem overhead. Review backup retention before migration. The estimate includes all existing backups without assuming any deletion.
+
+On a populated Linux host, run `python deploy/private/capacity.py --host` during an unarmed load test. The check assumes one filesystem. It exits unsuccessfully below the restore and growth reserve or below 512 MiB available system memory. These are provisional review thresholds. Repeat at peak collection and during backup creation. A single snapshot cannot establish sustained capacity or authorize activation.
