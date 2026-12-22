@@ -1,0 +1,64 @@
+{
+  "payload": {
+    "plan": {
+      "first": "2026-12-23",
+      "last": "2026-12-30",
+      "sessions": 5,
+      "feed": "sip",
+      "orders": false,
+      "bps": 10,
+      "symbols": [
+        "NVDA",
+        "SOXX",
+        "SPY"
+      ],
+      "source": "4ab57a6f14079ebabf5c3000143eb7f65ce76d15787122de779cfd383da322cd",
+      "observed": "2026-12-22T15:07:51.039725+00:00",
+      "rule": "Exploratory downside hypothesis. NVDA trails both SOXX and SPY from first adjusted open to fifth close with 10 bp per side each. No short trade."
+    },
+    "calendar": [
+      {
+        "close": "16:00",
+        "date": "2026-12-23",
+        "open": "09:30",
+        "session_close": "2000",
+        "session_open": "0400",
+        "settlement_date": "2026-12-24"
+      },
+      {
+        "close": "13:00",
+        "date": "2026-12-24",
+        "open": "09:30",
+        "session_close": "1700",
+        "session_open": "0400",
+        "settlement_date": "2026-12-28"
+      },
+      {
+        "close": "16:00",
+        "date": "2026-12-28",
+        "open": "09:30",
+        "session_close": "2000",
+        "session_open": "0400",
+        "settlement_date": "2026-12-29"
+      },
+      {
+        "close": "16:00",
+        "date": "2026-12-29",
+        "open": "09:30",
+        "session_close": "2000",
+        "session_open": "0400",
+        "settlement_date": "2026-12-30"
+      },
+      {
+        "close": "16:00",
+        "date": "2026-12-30",
+        "open": "09:30",
+        "session_close": "2000",
+        "session_open": "0400",
+        "settlement_date": "2026-12-31"
+      }
+    ],
+    "observed": "2026-12-22T15:09:20.681808+00:00"
+  },
+  "sha": "ccf419d125ec5a222f40011dfc6aa925783f9bec7a22934db18bccf5e010da31"
+}
