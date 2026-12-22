@@ -1997,3 +1997,11 @@ Run `python -m analysis.momentum_neighbors` with Alpaca SIP access. At the Decem
 The replay compares the original rule, switching a positive choice to SPY when neither neighbor agrees, moving to cash only when both neighbors select cash, and holding SPY. Each portfolio starts at one dollar, enters at the following adjusted open, reviews every 21 sessions and liquidates at the last close. Cash earns zero. The simulation excludes intraday stops and live quote gates.
 
 Across 21 staggered starts in 2018 through December 21, 2026 with 10 bp per fill, median terminal values in that order were 1.902, 1.805, 1.902 and 2.981. For starts in 2022 they were 2.239, 2.155, 2.239 and 1.697. These overlapping periods show start-date dependence. The cash variant was explored after seeing the current disagreement. Neither incomplete episode establishes a reason to override the registered rule.
+
+### Starting price sensitivity
+
+Run `python -m analysis.momentum_anchor` with the neighboring momentum dataset. Across all 43 lookbacks from 105 to 147 sessions at December 21, DBC won 28, cash 14 and SPY one. DBC gained 8.13% from the June 23 adjusted close but only 2.45% relative to the median starting close. These lookbacks share prices.
+
+The output columns show cumulative percentage returns for original rotation, rotation on median momentum, SPY switching to DBC on a strict majority, and SPY alone. The last alternative was developed after inspecting the disagreement. Entries use next opens, fixed 21-session reviews and a final close. Calendar year comparisons restart each book separately and 2026 ends December 21.
+
+Across 21 overlapping 2018 starts at 10 bp per fill, median returns through the cutoff were 90.20%, 74.84%, 203.72% and 198.06%. The switch beat paired SPY in only 11 starts, falling to three at 50 bp. It beat SPY across every 2022 start but lost across every 2021 start. A higher median in one cost scenario is insufficient for promotion.
