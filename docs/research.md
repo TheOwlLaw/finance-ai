@@ -2075,3 +2075,30 @@ Run python -m analysis.momentum_paths on the research PC. The verified December 
 Append each historical sequence of 21 joint close-to-close returns to the same December 23 history and recompute the rolling rank daily. In 129 nonoverlapping sequences counted backward from October 30, 2026, DBC ranked first in 129 at day five, 118 at day ten, 67 at day fifteen and 54 at day 21. Only 14 sequences retained DBC throughout. QQQ finished first in 41. Across the 21 overlapping start schedules DBC finished first in 35.7% to 46.5% of scenarios.
 
 This is a sensitivity test conditional on the current lookback. Historical paths are not probability forecasts. Ranking first is distinct from a profitable trade. The paper study keeps its original 21-session rotation.
+
+### Two-close rank exit
+
+Keep the scheduled 21-session rotation. Switching to SPY after a holding
+lost first place for two consecutive closes helped in the recent sample
+at low costs, but the improvement reversed at higher costs. The older
+archive also shows substantial losses relative to scheduled rotation.
+
+Run `python -m analysis.rank_exit` with the cached early-cycle and
+breadth/credit panels. Decisions use the prior close and execute at the
+next adjusted open. Stay in SPY until rebalance after an exit. Charge each
+purchase and sale, including liquidation at the last close. Each row gives
+median paired differences in cumulative return (percentage points) over
+21 overlapping rebalance offsets, using complete blocks only. Wins count
+offsets beating scheduled rotation. These are simulations, not independent
+trials or broker fills.
+
+| Period | Cost per side | vs rotation | vs SPY | Extra trades | Wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2007–16 | 10 bp | -54.95 | -12.38 | 144 | 1 |
+| 2007–16 | 30 bp | -84.64 | -79.86 | 144 | 0 |
+| 2017–23 | 10 bp | +8.73 | -66.42 | 80 | 15 |
+| 2017–23 | 30 bp | -11.86 | -107.26 | 80 | 2 |
+| 2024–Oct 2026 | 10 bp | +6.16 | +17.23 | 32 | 13 |
+| 2024–Oct 2026 | 30 bp | -5.69 | -1.24 | 32 | 7 |
+| 2017–Oct 2026 | 10 bp | +18.16 | -91.47 | 112 | 14 |
+| 2017–Oct 2026 | 30 bp | -37.39 | -188.49 | 112 | 3 |
