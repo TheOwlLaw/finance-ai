@@ -110,3 +110,23 @@ class HoldingChangeTests(unittest.TestCase):
                     self.record(b'1500').replace(b'</nonDerivativeTable>',
                         b'<nonDerivativeTransaction/></nonDerivativeTable>')):
             self.assertNotIn('holding_change', parse(raw, 123))
+
+class ExhibitTests(unittest.TestCase):
+    attachment = (b'</XML></TEXT></DOCUMENT>\n<DOCUMENT>\n<TYPE>EX-24\n'
+                  b'<SEQUENCE>2\n<FILENAME>poa.htm\n<TEXT>\n'
+                  b'<!DOCTYPE html PUBLIC "-//IETF//DTD HTML//EN">\n'
+                  b'<html></html></TEXT></DOCUMENT>')
+
+    def test_exhibit_keeps_full_source_digest(self):
+        from hashlib import sha256
+        raw = DOC + self.attachment
+        self.assertEqual(parse(raw, 123)['document'], sha256(raw).hexdigest())
+        self.assertEqual(parse(raw, 123)['purchases'], parse(DOC, 123)['purchases'])
+
+    def test_reject_other_declarations_and_duplicate_ownership(self):
+        for raw in (b'<!DOCTYPE ownershipDocument>' + DOC, DOC + self.attachment + DOC,
+                    DOC + self.attachment.replace(b'EX-24', b'4'),
+                    DOC + self.attachment + b'<!DOCTYPE html>',
+                    DOC.replace(b'<issuer>', b'<!DOCTYPE html><issuer>') + self.attachment):
+            with self.assertRaises(ValueError):
+                parse(raw, 123)

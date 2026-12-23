@@ -60,11 +60,22 @@ def holding_change(root, purchases):
 
 
 def parse(raw, cik):
-    if len(raw)>LIMIT or b'<!DOCTYPE' in raw.upper() or b'\x00' in raw:
+    if len(raw)>LIMIT or b'\x00' in raw:
         raise ValueError('Unsupported document')
     docs = re.findall(rb'<ownershipDocument\b.*?</ownershipDocument>',raw,re.S)
-    if len(docs)!=1:
+    if len(docs)!=1 or raw.count(b'<ownershipDocument') != 1:
         raise ValueError('Expected one ownership document')
+    # A separate EX-24 power of attorney can contain an HTML declaration.
+    # Only the ownership XML is parsed. Reject declarations elsewhere.
+    if b'<!DOCTYPE' in raw.upper():
+        prefix, tail = raw.split(docs[0], 1)
+        exhibit = re.compile(
+            rb'\s*</XML>\s*</TEXT>\s*</DOCUMENT>\s*<DOCUMENT>\s*<TYPE>EX-24\s+'
+            rb'<SEQUENCE>\d+\s+<FILENAME>[A-Za-z0-9_.-]+\.html?\s+<TEXT>\s*'
+            rb'<!DOCTYPE html PUBLIC "-//IETF//DTD HTML//EN">\s*<html>', re.I)
+        if (b'<!DOCTYPE' in (prefix + docs[0]).upper() or tail.upper().count(b'<!DOCTYPE') != 1
+                or not exhibit.match(tail)):
+            raise ValueError('Unsupported document')
     root = ET.fromstring(docs[0])
     if root.findtext('documentType')!='4' or int(root.findtext('issuer/issuerCik'))!=int(cik):
         raise ValueError('Issuer or form mismatch')
