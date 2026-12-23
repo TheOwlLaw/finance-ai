@@ -42,3 +42,18 @@ class Readiness(TestCase):
             self.read(dict(self.result, signal_session="2026-12-22"))
         with self.assertRaises(ValueError):
             self.read(self.result, now="2026-12-23T21:17:30Z")
+
+    def test_only_verified_upcoming_selection_is_displayable(self):
+        from finance_ai.entry_report import readiness
+        def preview(now="2026-12-23T21:20:00Z"):
+            return readiness(self.root, self.opening, parse_timestamp(now),
+                             dict(strategy=dict(symbols=["DBC"]), benchmark="SPY"))[1]
+        self.read()
+        self.assertIsNone(preview())
+        self.read(self.result)
+        self.assertEqual(preview(), dict(target="DBC", signal_session="2026-12-23"))
+        self.assertIsNone(preview(self.opening))
+        self.read(dict(self.result, target=None))
+        self.assertIsNone(preview()["target"])
+        self.read(dict(self.result, failed=["execution_enabled"], status="preflight_blocked"))
+        self.assertIsNone(preview())

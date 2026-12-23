@@ -6,6 +6,9 @@ import sqlite3
 import pandas as pd
 import streamlit as st
 
+from .entry_report import readiness
+from .momentum_context import load_context
+from .timeutils import utc_now
 from .headline_study import scorecard
 from .operator_pause import change, token, PAUSE
 from .storage import Database
@@ -74,6 +77,49 @@ def predictions(root, path):
             st.caption("Waiting for complete sector prices.")
 
 
+def show_selection(root, snap, runtime, step):
+    report = snap["report"]
+    opening = step.get("next_open")
+    if report["status"] != "armed" or report.get("first_session"):
+        signal = snap["signal"] or {}
+        st.metric("Last saved target", signal.get("target") or ("Cash" if signal else "Pending"))
+        st.caption("Signal session · " + signal.get("signal_session", "Unknown"))
+        return
+    preview = note = None
+    if opening and runtime["status"] == "running" and step.get("status") == "waiting_market_open":
+        try:
+            note, preview = readiness(root, opening, utc_now(), snap["plan"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+            note = ("warning", "Unable to verify the upcoming entry check.")
+    if not preview:
+        st.metric("Next entry candidate", "Pending")
+        if note:
+            (st.warning if note[0] == "warning" else st.caption)(note[1])
+        return
+    st.metric("Preliminary target", preview["target"] or "Cash")
+    day = preview["signal_session"]
+    st.caption("Signal session · " + day)
+    st.caption(note[1])
+    shadow = runtime["cycle"].get("cross_market") or {}
+    if shadow.get("status") != "recorded" or shadow.get("day") != day:
+        return
+    try:
+        context = load_context(root, day, shadow["sha"])
+        if context["original"] != preview["target"] or shadow["original"] != preview["target"]:
+            raise ValueError("Preview mismatch")
+        symbols = snap["plan"]["strategy"]["symbols"]
+        rows = context["rows"]
+        ranking = sorted(symbols, key=lambda s: (-rows[s]["full"], s))
+        table = [{"Asset": s, "126 days": f"{rows[s]['full']:+.2%}",
+                  "21 days": f"{rows[s]['month']:+.2%}"} for s in ranking]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        st.warning("The independent ranking could not confirm this preview.")
+        return
+    with st.expander("Why this selection?"):
+        st.caption("The trial selects the strongest positive 126-session return. The 21-session column shows recent momentum for context.")
+        st.dataframe(table, hide_index=True, width="stretch")
+
+
 @st.fragment(run_every=30)
 def panel(path, root):
     db = Database(path)
@@ -123,9 +169,7 @@ def panel(path, root):
                 request_trial_stop(db, TRIAL)
                 st.rerun()
         st.divider()
-        signal = snap["signal"] or {}
-        st.metric("Recorded target", signal.get("target") or ("Cash" if signal else "Pending"))
-        st.caption("Signal session · " + signal.get("signal_session", "Unknown"))
+        show_selection(root, snap, runtime, step)
         if step.get("next_open"):
             st.write("**Next entry window**")
             st.caption(window_text(step["next_open"], snap["plan"]).split(" | ")[0])

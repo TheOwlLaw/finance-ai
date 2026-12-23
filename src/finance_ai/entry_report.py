@@ -21,10 +21,16 @@ CHECKS = {
 
 
 def summary(root, next_open, now, plan):
+    return readiness(root, next_open, now, plan)[0]
+
+
+def readiness(root, next_open, now, plan):
+    """Return a display note and, only after passing checks, a dated preview."""
+
     opening = parse_timestamp(next_open).astimezone(NY)
     path = root/"logs"/opening.strftime("entry-%Y%m%d.log")
     if now >= opening or not path.exists():
-        return None
+        return None, None
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     first = json.loads(lines[0])
     due = parse_timestamp(first["due"])
@@ -32,10 +38,10 @@ def summary(root, next_open, now, plan):
         raise ValueError("Unexpected preflight window")
     if len(lines) == 1 or not lines[-1].startswith("{"):
         if now >= due + timedelta(minutes=10):
-            return "warning", "No completed readiness check found. Review the worker before entry."
+            return ("warning", "No completed readiness check found. Review the worker before entry."), None
         if now >= due:
-            return "caption", "Waiting for the readiness check result."
-        return "caption", "Readiness check scheduled for " + due.astimezone(NY).strftime("%b %d at %H:%M %Z")
+            return ("caption", "Waiting for the readiness check result."), None
+        return ("caption", "Readiness check scheduled for " + due.astimezone(NY).strftime("%b %d at %H:%M %Z")), None
     report = json.loads(lines[-1])
     checked = parse_timestamp(report["checked"])
     if (not due <= checked <= now or parse_timestamp(report["next_open"]) != opening or
@@ -44,12 +50,13 @@ def summary(root, next_open, now, plan):
         raise ValueError("Unverified preflight")
     failed = report["failed"]
     if report["status"] == "preflight_blocked" and failed:
-        return "warning", "Readiness check blocked by " + ", ".join(CHECKS[k] for k in failed) + "."
+        return ("warning", "Readiness check blocked by " + ", ".join(CHECKS[k] for k in failed) + "."), None
     if report["status"] != "preflight_passed" or failed != []:
         raise ValueError("Conflicting checks")
     target = report["target"]
     if target is not None and target not in plan["strategy"]["symbols"]:
         raise ValueError("Unexpected candidate")
-    return "caption", (f"Preliminary selection · {target or 'Cash'} against {plan['benchmark']}. "
+    note = "caption", (f"Preliminary selection · {target or 'Cash'} against {plan['benchmark']}. "
                        f"Account checks passed {checked.astimezone(NY):%b %d at %H:%M %Z}. "
                        "Quotes and trading limits will be checked again at entry.")
+    return note, dict(target=target, signal_session=report["signal_session"])
