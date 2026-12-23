@@ -40,3 +40,15 @@ class EntryAuditTests(unittest.TestCase):
         self.assertEqual(list(entry_audit(days, [], plan, checks, checks[0])), [])
         self.assertEqual(list(entry_audit(days, [], plan, checks, checks[1])),
                          [("2026-12-22", "no_sleep_recorded", 1)])
+
+
+class ActivityTests(unittest.TestCase):
+    def test_activity_distinguishes_silence_from_missed_trial(self):
+        from finance_ai.sleep_coverage import activity_window
+        start = parse_timestamp("2026-12-23T14:35:00Z")
+        end = start + timedelta(minutes=10)
+        self.assertEqual(activity_window([start, end], start, end), "stage starts = 1")
+        gap = activity_window([start - timedelta(seconds=1), end], start, end)
+        self.assertIn("09:34:59", gap)
+        self.assertIn("09:45:00", gap)
+        self.assertIn("unknown", activity_window([], start, end))

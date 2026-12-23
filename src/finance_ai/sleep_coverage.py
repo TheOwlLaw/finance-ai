@@ -47,14 +47,14 @@ def summarize(days, spans, plan):
     return result
 
 
-def trial_checks(paths):
+def trial_checks(paths, *, all_stages=False):
     checks = set()
     for path in paths:
         with path.open(encoding="utf-8-sig", errors="replace") as stream:
             for line in stream:
                 try:
                     row = json.loads(line)
-                    if row.get("runtime_stage") == "prospective_trial":
+                    if row.get("runtime_stage") == "prospective_trial" or (all_stages and row.get("runtime_stage")):
                         t = parse_timestamp(row["observed_at"])
                         if t and t.tzinfo:
                             checks.add(t)
@@ -63,12 +63,24 @@ def trial_checks(paths):
     return sorted(checks)
 
 
-def entry_audit(days, spans, plan, checks, now):
+def activity_window(stages, start, end):
+    """Report observed boundaries only. Log silence cannot establish power state."""
+    from bisect import bisect_left
+    left, right = bisect_left(stages, start), bisect_left(stages, end)
+    if left < right:
+        return f"stage starts = {right-left}"
+    before = stages[left-1].astimezone(NY).isoformat(timespec="seconds") if left else "unknown"
+    after = stages[right].astimezone(NY).isoformat(timespec="seconds") if right < len(stages) else "unknown"
+    return f"no stage starts between {before} and {after}"
+
+
+def entry_audit(days, spans, plan, checks, now, stages=None):
     for day in days:
         start, end = [stamp(day, "open") + timedelta(
             minutes=plan["entry_window_"+key+"_minutes_after_open"]) for key in ("start", "end")]
         if end <= now:
-            yield day["date"], coverage(start, end, spans), sum(start <= t < end for t in checks)
+            row = day["date"], coverage(start, end, spans), sum(start <= t < end for t in checks)
+            yield row if stages is None else (*row, activity_window(stages, start, end))
 
 
 def main():
@@ -83,8 +95,9 @@ def main():
         checks = trial_checks(Path("logs").glob("serve-*.err.log"))
         if not checks or not spans:
             raise ValueError("Missing runtime or power evidence")
-        print("Session / recorded sleep / logged trial stage starts")
-        for row in entry_audit(calendar, spans, plan, checks, now):
+        stages = trial_checks(Path("logs").glob("serve-*.err.log"), all_stages=True)
+        print("Session / recorded sleep / logged trial stage starts / worker activity (Eastern)")
+        for row in entry_audit(calendar, spans, plan, checks, now, stages):
             if row[0] >= "2026-12-14":
                 print(*row)
         return
