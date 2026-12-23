@@ -12,6 +12,7 @@ import uuid
 
 
 WATCHERS = {'chip-policy':'analysis.chip_policy', 'chip-forward':'analysis.chip_forward',
+            'downside':'analysis.downside_trial',
             'open-comparison':'open_comparison', 'dal-window':'analysis.dal_window',
             'revision-pair':'analysis.revision_pair', 'commodity-forward':'analysis.commodity_forward',
             'purchase-context':'purchase_context', 'official':'official_watch', 'attention':'official_attention',
@@ -30,7 +31,7 @@ def child_environment(role, env):
         return dict(env)
     allowed = {'HOME', 'LANG', 'LC_ALL', 'PATH', 'TZ', 'PYTHONUNBUFFERED',
                'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
-    if role in {'chip-forward', 'open-comparison', 'dal-window', 'revision-pair',
+    if role in {'downside', 'chip-forward', 'open-comparison', 'dal-window', 'revision-pair',
                 'commodity-forward', 'attention', 'afternoon', 'headline-quote', 'replay', 'ownership-quotes',
                 'form4-screen', 'form4-forward', 'form4-liquidity', 'form4-daily',
                 'dal-owner', 'owner-clusters', 'owner-quotes'}:
