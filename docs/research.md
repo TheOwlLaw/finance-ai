@@ -2174,3 +2174,29 @@ Treating missing stock prices as a full loss at baseline costs gave
 -9.34 and -7.39 pp. Ninety of 168 events lacked an unambiguous size
 classification and 13 represented new positions. Small groups and
 overlapping windows limit inference. No paper rules changed.
+
+### Insider purchases after relative strength
+
+Run `python -m analysis.insider_strength` against the archived insider
+study. Require 21 consecutive closes strictly before the filing date.
+A leader beat SPY over those 20 intervals. Use the existing next-session
+open through the twentieth close, charging stock costs against gross SPY.
+This exploratory reuse of the historical sample is not a fresh validation.
+
+| Filing period | Leaders vs SPY at 10 bp per side | Other stocks vs SPY | Leaders at 30 bp |
+| --- | ---: | ---: | ---: |
+| 2023 | +0.76 pp (18) | -0.22 pp (22) | +0.35 pp |
+| 2024 through September 2026 | -1.83 pp (31) | -0.87 pp (75) | -2.23 pp |
+
+The original 168 events include 22 without complete prior history.
+The later leader median was -2.51 pp and equal issuer weighting gave
+-2.09 pp at 10 bp. Keep this combination out of the buy rules.
+
+For each leader, compare excess return with the same stock's average
+excess return in earlier nonoverlapping 20-session holding periods that
+also followed relative strength. Skip a session between each control
+signal and entry. End controls before the event lookback. At 10 bp,
+12 of 17 matched 2023 events beat their controls (mean difference
++5.61 pp), falling to 15 of 31 later events (-0.19 pp). Controls may
+contain other filings and differ in market conditions. Overlapping
+events and reused stocks limit inference about the effect of disclosure.
