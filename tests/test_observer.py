@@ -86,7 +86,10 @@ class FakePaperBroker:
         return {"status": "ACTIVE", "equity": "10000", "last_equity": "10000",
                 "cash": "10000", "buying_power": "10000", "trading_blocked": False, "account_blocked": False}
 
-    def clock(self): return {"is_open": True}
+    def clock(self):
+        now = datetime.now(UTC)
+        return {"is_open": True, "timestamp": now.isoformat(),
+                "next_close": (now + timedelta(hours=3)).isoformat()}
     def asset(self, symbol): return {"symbol": symbol, "tradable": True, "shortable": self.shortable}
     def positions(self): return self.position_rows
     def open_orders(self): return [order for order in self.orders if order.get("status") == "open"]
@@ -704,6 +707,23 @@ class ObserverTests(unittest.TestCase):
             result = AutomaticPaperPilot(self.db, executor, self.auto_policy(categories=("none",))).run_once()
         self.assertEqual(result["status"], "frozen")
         self.assertTrue(self.db.execution_frozen())
+
+    def test_event_too_near_close_never_drafts(self):
+        now = datetime.now(UTC)
+        easing = record(now, "Federal funds decision approved", "Board reduces the interest rate immediately")
+        ObserverService(self.db, [FakeSource([easing])], self.mapper).run_once()
+        broker = FakePaperBroker()
+        executor = PaperExecutionService(self.db, broker, FakeMarketData(now),
+                                         PaperRiskLimits(100, 500, 50), armed=True)
+        pilot = AutomaticPaperPilot(self.db, executor, self.auto_policy())
+        clock = dict(is_open=True, timestamp=now.isoformat(),
+                     next_close=(now+timedelta(minutes=30)).isoformat())
+        with patch.object(self.db, "providers_healthy", return_value=True), patch.object(
+                broker, "clock", return_value=clock), patch.object(executor, "draft_from_thesis") as draft:
+            result = pilot.run_once(now)
+        self.assertGreater(result["rejected"], 0)
+        draft.assert_not_called()
+        self.assertEqual(broker.submissions, [])
 
     def test_event_storm_respects_daily_order_cap(self):
         now = datetime.now(UTC)

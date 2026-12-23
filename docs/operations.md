@@ -402,3 +402,7 @@ The two comparison windows begin at noon Eastern and 15 minutes before
 the session close. The sample may include dates before the trial started.
 Sleep counts describe hosting availability. Absence of a sleep record cannot
 establish uptime, network access or order eligibility.
+
+### Event entries near the closing bell
+
+Before drafting a new automatic event order, the pilot requires a broker clock within 30 seconds of local UTC and more time remaining than the maximum holding period plus five minutes. The five minutes allow for polling and processing. This uses the broker's next close, including abbreviated sessions. A late fill, sleep or loss of connectivity can still prevent a same-day exit. This check does not restrict exits or the separate multi-day ETF trial.
