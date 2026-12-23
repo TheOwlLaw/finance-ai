@@ -41,7 +41,7 @@ def render(database: Path):
                 st.caption("No matching headlines yet.")
     with st.expander("Trump trading coverage"):
         from .official_watch import recent
-        from .official_attention import eligibility, results, utc_now
+        from .official_attention import context, eligibility, results, utc_now
         now = utc_now()
         try:
             latest, stories = recent()
@@ -51,7 +51,7 @@ def render(database: Path):
             st.caption(f"Last successful scan (UTC) {latest}. First 100 most recently discovered links. Mentions can include sales or comparisons. These reports never trigger orders.")
             if stories:
                 st.dataframe([{'First seen (UTC)':r['observed'], 'Published':r['published'],
-                               'Current intake':eligibility(r,now), 'Context':r['category'], 'Companies mentioned':', '.join(r['mentions']),
+                               'Current intake':eligibility(r,now), 'Context':context(r), 'Companies mentioned':', '.join(r['mentions']),
                                'Original headline':r['title'], 'Source':r['url']} for r in stories],
                              hide_index=True, column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
             else:

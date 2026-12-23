@@ -3,6 +3,18 @@ from finance_ai.official_attention import eligibility, measure, START, timedelta
 
 
 class AttentionTests(TestCase):
+    def test_attribution_before_single_issuer_signal(self):
+        row = dict(published='Thu, 17 Dec 2026 18:00:00 GMT',
+                   observed=START.isoformat(), mentions=['Nvidia'])
+        for headline in ('Trump Media stock trades after Nvidia news',
+                         'Trump Jr. discusses Nvidia stock trades',
+                         'Trump Put protects Nvidia as stock trades higher',
+                         'Trump comments as Nvidia stock trades at $100',
+                         'Trump comments as Nvidia stock trades below book value'):
+            self.assertEqual(eligibility(dict(row, title=headline), START), 'Ambiguous attribution')
+        title = 'Trump discloses Nvidia stock trades at White House - Trump Media'
+        self.assertEqual(eligibility(dict(row, title=title), START), 'Eligible')
+
     def test_freshness(self):
         row = dict(published='Thu, 17 Dec 2026 18:00:00 GMT',
                    observed=START.isoformat(),mentions=['Nvidia'])

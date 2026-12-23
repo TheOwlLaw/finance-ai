@@ -4,6 +4,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from statistics import median
 import sys
+import re
 import time
 
 from .afternoon_breadth import load, store
@@ -23,6 +24,20 @@ TICKERS = dict(Nvidia='NVDA',Palantir='PLTR',Oracle='ORCL',Apple='AAPL',Microsof
                AMD='AMD',Intel='INTC')
 TICKERS['Home Depot'] = 'HD'
 
+# Keep the source archive intact. A company name or a market nickname is
+# not evidence that a headline describes the official's personal trades.
+NON_PERSON = re.compile(
+    r"\bTrump\s+(?:Media|Put|Jr\.?|Junior|Organization)\b|"
+    r"\b(?:Eric|Melania|Ivanka|Barron)\s+Trump\b|"
+    r"\bstock trades\s+(?:above|below|near|higher|lower|flat|around|under|over|"
+    r"at\s+(?:a\s+)?(?:discount|premium|record|new|all.time|52.week))\b|"
+    r"\bstock trades\s+at\s+[$\d]", re.I)
+
+
+def context(row):
+    headline = ' '.join(row.get('title', '').split()).rsplit(' - ', 1)[0]
+    return 'Ambiguous attribution' if NON_PERSON.search(headline) else row.get('category')
+
 
 def eligibility(row, now):
     try:
@@ -32,6 +47,8 @@ def eligibility(row, now):
             return 'Invalid timing'
     except (TypeError, ValueError, OverflowError, AttributeError):
         return 'Invalid timing'
+    if context(row) == 'Ambiguous attribution':
+        return 'Ambiguous attribution'
     if seen-published>timedelta(hours=6):
         return 'Late arrival'
     if published<START:
