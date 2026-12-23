@@ -3,6 +3,18 @@ from analysis.owner_quotes import report, NAMES
 
 
 class QuoteTests(unittest.TestCase):
+    def test_spy_diagnostic_keeps_failed_sector_control(self):
+        from analysis.filing_spy import compare
+        first = dict(self.q, JETS={"error": "unavailable"})
+        self.assertNotIn("excess_bp", compare(first)["DAL"])
+        row = compare(first, self.q)["DAL"]
+        self.assertEqual(row["full_failures"], [("entry", "JETS", None)])
+        self.assertEqual(row["excess_bp"], 0)
+        for symbol in ("DAL", "SPY"):
+            bad = dict(self.q, **{symbol: {"error": "unavailable"}})
+            self.assertNotIn("excess_bp", compare(first, bad)["DAL"])
+            self.assertNotIn("excess_bp", compare(bad, self.q)["DAL"])
+
     def setUp(self):
         self.q = {s: dict(time="2026-12-18T14:34:59Z", bid=100, ask=100.01)
                   for s in NAMES + ["SPY"]}
