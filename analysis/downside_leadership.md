@@ -27,3 +27,24 @@ trials. These retrospective comparisons cannot establish future returns.
 Run `python -m analysis.downside_leadership` using the local chip leadership
 panel. Input digest for this run was
 `50b4aab3db4a0dab86558fa65c7664fd16b390564af46ec8295f961673e8bd78`.
+
+## Follow-up with market sensitivity
+
+Fit QQQ daily returns against SPY with an intercept on the preceding
+126 sessions. Freeze the fit, then average QQQ's return minus its fitted
+return on SPY down days over the next 63 sessions. Select QQQ for positive
+surprises above numerical tolerance and SPY otherwise. This follow-up
+reuses the historical sample after inspecting the original results.
+
+With one extra trading session between signal and entry, the 2024–2026
+median gap against SPY was +7.76 points at 10 basis points per side and
++2.65 at 30. The corresponding gaps against the passive mix were +5.39
+and −0.26. Across the full history the higher-cost version lagged the
+mix by 36.97 points. Keep this experimental.
+
+The December 22 close produced a negative surprise and a forecast that
+SPY would beat QQQ from the December 24 open through January 26 close.
+Run `python -m analysis.downside_trial` on the registering PC to score
+completed sessions using the saved inputs and equal 10 basis point costs
+per side. A tie fails. Choosing SPY can only match SPY in this block.
+The trial measures a directional prediction and submits no orders.

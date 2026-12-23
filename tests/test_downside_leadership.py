@@ -1,9 +1,33 @@
 from unittest import TestCase
 
-from analysis.downside_leadership import signal
+from analysis.downside_leadership import adjusted, signal
 
 
 class DownsideTests(TestCase):
+    def test_adjusted_freezes_prior_fit_and_excludes_future(self):
+        days = list(range(191))
+        prices = {s: {0: {"c": 100}} for s in ("SPY", "QQQ")}
+        for j in days[1:]:
+            x = -.01 if j % 2 else .01
+            surprise = .002 if j > 126 and x < 0 else 0
+            for symbol, change in (("SPY", x), ("QQQ", .001 + 2*x + surprise)):
+                prices[symbol][j] = {"c": prices[symbol][j-1]["c"] * (1+change)}
+        prices["QQQ"][190]["c"] = 0
+        with self.assertRaises(ValueError):
+            adjusted(days, prices, 188)
+        self.assertEqual(signal(days, prices, 189)[0], "SPY")
+        pick, score = adjusted(days, prices, 189)
+        self.assertEqual(pick, "QQQ")
+        self.assertAlmostEqual(score, .002)
+        from analysis.downside_leadership import delayed
+        self.assertEqual(delayed(days, prices, 190), (pick, score))
+
+    def test_trial_compares_same_costs(self):
+        from analysis.downside_trial import score
+        prices = {s: {0: {"o": 100}, 1: {"c": c}} for s, c in (("QQQ", 98), ("SPY", 101))}
+        result = score([0, 1], prices, 10)
+        self.assertAlmostEqual(result["spy_minus_qqq"], .03*999/1001)
+
     def setUp(self):
         self.days = list(range(66))
         self.prices = {s: {d: {"c": 100} for d in self.days} for s in ("SPY", "QQQ")}
