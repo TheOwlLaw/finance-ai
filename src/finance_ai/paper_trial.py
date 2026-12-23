@@ -23,6 +23,16 @@ class TrialGateError(ValueError):
     pass
 
 
+def _risk_value(record, field):
+    """Missing or invalid amounts cannot establish available buying capacity."""
+    try:
+        raw = record[field]
+        value = float(raw) if not isinstance(raw, bool) else math.nan
+        return value if math.isfinite(value) else math.nan
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return math.nan
+
+
 def update_trial_order(connection, order: dict, observed_at: datetime) -> bool:
     client_id = order.get('client_order_id')
     row = connection.execute('SELECT * FROM paper_trial_orders WHERE client_order_id=?', (client_id,)).fetchone()
@@ -175,22 +185,16 @@ class ProspectivePaperTrial:
         if frozen:
             hold_type = ('provider_health' if hold['reason']=='official provider health failure'
                          else 'other_execution_hold')
-        def account_value(field):
-            try:
-                return float(account[field])
-            except (KeyError, TypeError, ValueError, OverflowError):
-                return math.nan
-
-        equity = account_value('equity')
-        prior_equity = account_value('last_equity')
-        buying_power = account_value('buying_power')
+        equity = _risk_value(account, 'equity')
+        prior_equity = _risk_value(account, 'last_equity')
+        buying_power = _risk_value(account, 'buying_power')
         checks = {
             'account_matches': hashlib.sha256(str(account['id']).encode()).hexdigest() == state['account_hash'],
             'account_active': account['status'] == 'ACTIVE' and not (
                 account.get('account_blocked') or account.get('trading_blocked')),
             'execution_enabled': self.executor.armed and not self.executor.kill_switch and not frozen,
             'account_usd': account.get('currency') == 'USD',
-            'within_daily_loss_limit': (math.isfinite(equity) and math.isfinite(prior_equity) and
+            'within_daily_loss_limit': (math.isfinite(equity-prior_equity) and
                                         equity-prior_equity > -self.executor.limits.max_daily_loss),
             'buying_power_sufficient': math.isfinite(buying_power) and buying_power >= len(legs) * initial_notional,
             'order_and_position_limits_sufficient': (
@@ -482,12 +486,21 @@ class ProspectivePaperTrial:
         if hashlib.sha256(str(account['id']).encode()).hexdigest()!=trial_state['account_hash']:
             raise ValueError('trial account identity changed')
         if row['side']=='buy':
-            if row['notional']>min(self.plan['max_buy_notional'],self.executor.limits.max_order_notional) or row['notional']>float(account.get('buying_power',0)):
+            if account.get('currency') != 'USD':
+                raise TrialGateError('trial entry requires a USD account')
+            power = _risk_value(account, 'buying_power')
+            if not (0 < row['notional'] <= min(self.plan['max_buy_notional'],self.executor.limits.max_order_notional)
+                    and row['notional'] <= power):
                 raise TrialGateError('trial entry exceeds paper budget or buying power')
-            if float(account['equity'])-float(account.get('last_equity',account['equity']))<=-self.executor.limits.max_daily_loss:
+            change = _risk_value(account, 'equity') - _risk_value(account, 'last_equity')
+            if not math.isfinite(change):
+                raise TrialGateError('daily paper loss cannot be verified')
+            if change<=-self.executor.limits.max_daily_loss:
                 raise TrialGateError('global daily paper loss limit reached')
             positions=self.broker.positions()
-            current_value=sum(abs(float(p.get('market_value',0))) for p in positions if p['symbol']==row['symbol'])
+            current_value=sum(abs(_risk_value(p, 'market_value')) for p in positions if p['symbol']==row['symbol'])
+            if not math.isfinite(current_value):
+                raise TrialGateError('paper position value cannot be verified')
             if current_value+row['notional']>self.executor.limits.max_position_notional:
                 raise TrialGateError('global paper position limit reached')
         if row['side']=='sell' and trial_state['status']=='stopping':

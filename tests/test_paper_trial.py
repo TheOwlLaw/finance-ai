@@ -184,6 +184,37 @@ class PaperTrialTests(unittest.TestCase):
             self.assertFalse(result['checks'][key])
         self.assertEqual(self.broker.submit_calls,0)
 
+    def test_invalid_account_blocks_initial_and_pending_buys(self):
+        self.arm()
+        for field, value in (('last_equity', None), ('equity', 'NaN'), ('buying_power', 'inf'),
+                             ('currency', 'CAD'), ('last_equity', True), ('equity', 'unknown')):
+            account = self.broker.account()
+            if value is None:
+                del account[field]
+            else:
+                account[field] = value
+            with patch.object(self.broker, 'account', return_value=account):
+                result = self.cycle()
+            self.assertEqual(result['status'], 'risk_gate_blocked', field)
+            self.assertEqual(self.broker.submit_calls, 0)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+
+    def test_unknown_position_value_blocks_buy(self):
+        self.arm()
+        positions = [dict(symbol=s, qty='0', market_value='nan') for s in ('DBC', 'SPY')]
+        with patch.object(self.broker, 'positions', return_value=positions):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('position value', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_invalid_buying_power_does_not_prevent_stop_sale(self):
+        self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
+        account = dict(self.broker.account(), buying_power='NaN', last_equity=None)
+        with patch.object(self.broker, 'account', return_value=account):
+            self.assertEqual(self.cycle()['status'], 'liquidating')
+
     def test_elapsed_window_and_grouped_quote_restrictions(self):
         from finance_ai.trial_ledger import read_trial_snapshot
         self.arm()
