@@ -12,7 +12,8 @@ class CoverageTests(TestCase):
         self.db.executescript("""
             CREATE TABLE paper_trial_decisions(trial_id, execution_session, target, status);
             CREATE TABLE paper_trial_orders(trial_id, execution_session, filled_qty REAL);
-            CREATE TABLE paper_trial_blocks(trial_id, session, status);
+            CREATE TABLE paper_trial_blocks(trial_id, session, status, first_seen, last_seen);
+            CREATE TABLE paper_trial_marks(trial_id, execution_session, observed_at);
             CREATE TABLE ingestion_runs(started_at);
             INSERT INTO ingestion_runs VALUES ('2026-12-15T14:35:00.000000+00:00');
             INSERT INTO ingestion_runs VALUES ('2026-12-15T14:45:00.000001+00:00');
@@ -24,6 +25,21 @@ class CoverageTests(TestCase):
                           plan_json=json.dumps(dict(entry_window_start_minutes_after_open=5,
                                                     entry_window_end_minutes_after_open=15)))
         self.days = [dict(date=f"2026-12-{d}", open="09:30") for d in (14, 15, 16)]
+
+    def test_window_evidence_is_distinct_from_session(self):
+        def stamp(t):
+            return "2026-12-14T14:" + t + ".000000+00:00"
+        for status, first, last in [("later","46:00","47:00"), ("spans","34:00","46:00"),
+                                    ("hit","35:00","46:00"), ("hit","34:00","45:00")]:
+            self.db.execute("INSERT INTO paper_trial_blocks VALUES ('trial','2026-12-14',?,?,?)",
+                            (status, stamp(first), stamp(last)))
+        for trial, t in [("trial","35:00"), ("trial","45:00"), ("trial","45:01"), ("other","39:00")]:
+            self.db.execute("INSERT INTO paper_trial_marks VALUES (?,'2026-12-14',?)", (trial, stamp(t)))
+        row = audit(self.db, self.state, self.days, parse_timestamp("2026-12-15T00:00:00Z"))[0]
+        self.assertEqual(row["window_marks"], 2)
+        self.assertEqual(row["window_blocks"], ["hit"])
+        self.assertEqual(row["uncertain_blocks"], ["spans"])
+        self.assertEqual(row["blocks"], ["hit", "later", "spans"])
 
     def test_cash_distinct_from_silence(self):
         rows = audit(self.db, self.state, self.days, parse_timestamp("2026-12-16T14:40:00Z"))

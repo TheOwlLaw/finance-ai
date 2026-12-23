@@ -28,13 +28,27 @@ def audit(db, state, calendar, now):
         decision = db.execute("SELECT target,status FROM paper_trial_decisions WHERE trial_id=? AND execution_session=?", args).fetchone()
         orders, fills = db.execute("""SELECT count(*),count(CASE WHEN filled_qty>0 THEN 1 END)
             FROM paper_trial_orders WHERE trial_id=? AND execution_session=?""", args).fetchone()
-        blocks = db.execute("SELECT status FROM paper_trial_blocks WHERE trial_id=? AND session=? ORDER BY status", args)
+        blocks = db.execute("""SELECT status,first_seen,last_seen FROM paper_trial_blocks
+            WHERE trial_id=? AND session=? ORDER BY status""", args).fetchall()
+        observed, spanning = set(), set()
+        for status, first, last in blocks:
+            a, b = parse_timestamp(first), parse_timestamp(last)
+            if start <= a <= end or start <= b <= end:
+                observed.add(status)
+            elif a < start and b > end:
+                # The ledger groups repeated checks. Interior times are unknown.
+                spanning.add(status)
+        marks = db.execute("""SELECT count(*) FROM paper_trial_marks
+            WHERE trial_id=? AND execution_session=? AND observed_at BETWEEN ? AND ?""",
+            (*args, isoformat(start), isoformat(end))).fetchone()[0]
         polls = db.execute("SELECT count(*) FROM ingestion_runs WHERE started_at BETWEEN ? AND ?",
                            (isoformat(start), isoformat(end))).fetchone()[0]
         target = ("cash" if decision[0] is None else decision[0]) if decision else "no decision"
         rows.append(dict(session=session, window_start=isoformat(start), window_end=isoformat(end), poll_starts=polls, target=target,
                          decision_status=decision[1] if decision else None, orders=orders,
-                         orders_with_fills=fills, blocks=[r[0] for r in blocks]))
+                         orders_with_fills=fills, blocks=sorted({r[0] for r in blocks}),
+                         window_marks=marks, window_blocks=sorted(observed),
+                         uncertain_blocks=sorted(spanning - observed)))
     return rows
 
 

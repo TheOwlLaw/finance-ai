@@ -91,9 +91,15 @@ def show_openings(database_path, root, trial_id):
     gaps = sum(r["target"] == "no decision" for r in rows)
     with st.expander(f"Initial entry history | {gaps} of {len(rows)} windows without a recorded decision"):
         st.caption("Only completed windows through the first trial session. A missing decision differs from an explicit cash target. Poll counts measure collector activity. Partial fills count once per order.")
+        st.caption("Portfolio checks count recorded trial valuations during the entry window. "
+                   "Confirmed restrictions have a first or last observation inside it. "
+                   "Uncertain restrictions span the window without an exact observation inside it.")
         intervals = local_sleep_history()
         st.caption("Sleep overlap uses the last 256 Windows wake records on this dashboard host. Missing records cannot establish uptime. Refreshes every 15 minutes.")
         st.dataframe([{"Session": r["session"], "Polls": r["poll_starts"],
+                       "Portfolio checks": r["window_marks"],
+                       "Confirmed restrictions": ", ".join(r["window_blocks"]).replace("_", " ") or "--",
+                       "Uncertain restrictions": ", ".join(r["uncertain_blocks"]).replace("_", " ") or "--",
                        "Sleep overlap": overlap(intervals, parse_timestamp(r["window_start"]),
                                                 parse_timestamp(r["window_end"])),
                        "Target": r["target"], "Decision": r["decision_status"] or "—",
