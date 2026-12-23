@@ -205,6 +205,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             load_trial.clear(); st.rerun()
     if control.get('frozen'):
         st.error('Shared execution is frozen: '+str(control.get('reason') or 'Review required.'))
+        if control.get('reason') == 'official provider health failure':
+            from .trial_monitor import provider_hold_detail
+            try:
+                st.caption(provider_hold_detail(database_path))
+            except (OSError, sqlite3.Error):
+                st.caption('Unable to verify source checks.')
     elif runtime['status']!='running':
         st.warning(runtime['reason'])
     if report['status']=='stopping':
@@ -212,7 +218,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     elif report['status'] in ('stopped','completed'):
         st.info('This trial has ended. It will not restart automatically.')
     elif step.get('status')=='waiting_market_open' and step.get('next_open'):
-        st.info('Waiting for market open. Next entry window: '+window_text(step['next_open'],plan),icon=':material/schedule:')
+        prefix = 'Execution paused. Scheduled window ' if control.get('frozen') else 'Waiting for market open. Next entry window: '
+        st.info(prefix+window_text(step['next_open'],plan),icon=':material/schedule:')
         if report['status']=='armed' and not report.get('first_session'):
             from .entry_report import summary as entry_summary
             try:

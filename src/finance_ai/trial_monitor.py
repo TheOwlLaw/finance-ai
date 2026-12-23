@@ -110,3 +110,24 @@ def runtime_snapshot(session_path: Path, project_root: Path, now: datetime | Non
     except (OSError,ValueError,KeyError,TypeError) as exc:
         result.update(status='unknown',reason=str(exc))
         return result
+
+
+
+def provider_hold_detail(database_path):
+    """Use the same latest completed checks as the automation gate."""
+    import sqlite3
+    from contextlib import closing
+
+    uri = Path(database_path).resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        rows = db.execute("""SELECT p.provider, r.status FROM provider_state p
+            LEFT JOIN ingestion_runs r ON r.id=(SELECT MAX(i.id) FROM ingestion_runs i
+                WHERE i.provider=p.provider AND i.status!='running')
+            WHERE p.active=1 ORDER BY p.provider""").fetchall()
+    if not rows:
+        return "No active data sources are recorded."
+    failed = [name + " (" + (status or "no completed check") + ")"
+              for name, status in rows if status != "ok"]
+    if not failed:
+        return "Source checks have recovered. Execution remains paused until the worker clears the hold."
+    return "Latest unsuccessful source checks include " + ", ".join(failed) + "."
