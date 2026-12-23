@@ -6,6 +6,16 @@ from analysis import commodity_forward as study
 
 
 class ForwardTests(TestCase):
+    def test_sip_request_ends_at_early_close(self):
+        day = dict(date="2026-12-24", close="13:00")
+        market = Mock(feed="sip")
+        names = ["SPY", "HYG", "IEI"]
+        bars = {s: {day["date"]: {}} for s in names}
+        with patch.object(study, "normalize_bars", return_value=([day["date"]], bars)):
+            study.prices(market, [day], dict(symbols=["SPY"]))
+        market.daily_bars_batch.assert_called_once_with(
+            names, day["date"], "2026-12-24T13:00:00-05:00")
+
     def test_fixed_hold_and_daily_eligibility(self):
         days = list(range(45))
         calls = [dict(rotation="SPY", confirmed="DBC" if d in (0, 1, 23) else "SPY")

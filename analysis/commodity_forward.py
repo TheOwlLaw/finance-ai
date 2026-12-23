@@ -34,7 +34,7 @@ def prices(market, calendar, strategy):
     dates = [d["date"] for d in calendar]
     if market.feed != "sip":
         raise ValueError("Unexpected feed")
-    raw = market.daily_bars_batch(names, dates[0], dates[-1]+"T23:59:59Z")
+    raw = market.daily_bars_batch(names, dates[0], stamp(calendar[-1], "close").isoformat())
     days, bars = normalize_bars(raw, names, "SPY")
     if days != dates or any(sorted(bars[s]) != dates for s in names):
         raise ValueError("Incomplete panel")
