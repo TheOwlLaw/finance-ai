@@ -4,6 +4,12 @@ from finance_ai.research_health import inspect,parse_timestamp
 
 
 class HealthTests(TestCase):
+    def test_form4(self):
+        self.assertEqual(self.status('form4','attempted 3 pending 0 errors 0',60),'Recent')
+        self.assertEqual(self.status('form4','attempted 3 pending 1 errors 1',60),'Check failed')
+        self.assertEqual(self.status('form4-screen','checked',1021),'Overdue')
+        self.assertEqual(self.status('form4-daily','checked',420),'Recent')
+
     def status(self,key,msg,age):
         stamp = '2026-12-17T16:00:00+00:00'
         return inspect(key,[stamp+' '+msg],parse_timestamp(stamp)+timedelta(seconds=age))['Status']

@@ -111,6 +111,7 @@ if __name__ == '__main__':
     while True:
         try:
             cycle()
+            print(utc_now().isoformat(), 'checked', flush=True)
         except Exception as exc:
             if '--watch' not in sys.argv:
                 raise

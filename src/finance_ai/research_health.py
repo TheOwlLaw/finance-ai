@@ -1,10 +1,14 @@
 """Read bounded local research logs without exposing raw log contents."""
 from ast import literal_eval
+from datetime import datetime, timezone
 import re
 
 from .timeutils import parse_timestamp
 
 WATCHERS = {
+    'form4': ('SEC insider filings',5,r'attempted \d+ pending \d+ errors 0'),
+    'form4-screen': ('Insider liquidity screen',15,r'checked'),
+    'form4-daily': ('Insider forecast scoring',5,r'checked'),
     'official': ('Public trading news',15,r'\d+ \d+'),
     'attention': ('Attention predictions',5,r'\d+ stories \d+ calls'),
     'afternoon': ('Afternoon breadth',5,r'checked'),
@@ -50,6 +54,16 @@ def checks(root,now):
             with path.open('rb') as stream:
                 stream.seek(max(0,stream.seek(0,2)-16384))
                 lines = stream.read().decode('utf8',errors='replace').splitlines()
+                if key == 'form4-daily' and lines and lines[-1].startswith('['):
+                    # Older scoring workers print a single-row history without a timestamp.
+                    written = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+                    try:
+                        history = literal_eval(lines[-1])
+                        if history == [] or (isinstance(history, list) and len(history) == 1
+                                             and isinstance(history[0], dict) and 'Session' in history[0]):
+                            lines.append(written.isoformat()+' checked')
+                    except (ValueError, SyntaxError, RecursionError):
+                        lines.append(written.isoformat()+' invalid')
         except OSError:
             lines = []
         rows.append(inspect(key,lines,now))
