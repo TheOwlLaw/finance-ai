@@ -9,6 +9,7 @@ from .official_trades import EXAMPLE, TradeMonitor, assess
 
 
 def render(database: Path):
+    from .trial_ui import local_sleep_history, local_transition_history
     root = database.parent
     st.title("Public official trade monitor")
     st.caption("Public disclosures • Documented connections • Evidence-led review")
@@ -29,7 +30,6 @@ def render(database: Path):
         from .official_statements import successful_searches
         from .power_evidence import sleep_minutes
         from .timeutils import parse_timestamp
-        from .trial_ui import local_sleep_history
         st.caption("Secondary headlines only. Praise for an executive does not establish a stock recommendation or a purchase. No orders are generated.")
         try:
             mentions = list(review(database))
@@ -108,14 +108,18 @@ def render(database: Path):
                            'Mean excess vs SPY':f"{b['mean']*100:+.2f} pp" if b['mean'] is not None else 'No scores'}
                           for b in bands],hide_index=True)
             if candidates:
-                for row in candidates:
-                    row.update(receipt_timing(row,completed))
+                from .official_statements import purchase_timing
+                candidates, batches = purchase_timing(candidates, completed, local_sleep_history(),
+                                                      local_transition_history())
                 late = sum(r['late'] is True for r in candidates)
                 known = sum(r['late'] is not None for r in candidates)
                 st.caption(f"{late} of {known} timed reports arrived over six hours after publication. Search history only covers successful targeted purchase searches. Vendor indexing times are unknown.")
+                if batches:
+                    st.caption("Reports received together share one timestamp. Counts show reports with a successful purchase search between publication and receipt, and late reports whose six-hour deadline fell during recorded sleep, standby or a clock gap on this PC. Gaps do not extend the deadline.")
+                    st.dataframe(batches, hide_index=True)
                 st.dataframe([{'Observed (UTC)':r['observed'],'Official as reported':r['speaker'],
                                'Ticker':r['symbol'],'Reported ceiling':f"${r['ceiling']:,}" if r['ceiling'] else 'Unavailable',
-                               'Delay (min)':r['delay_minutes'],'Prior search':r['coverage'],
+                               'Delay (min)':r['delay_minutes'],'Local overlap (min)':r['local_overlap'],'Prior search':r['coverage'],
                                'Study':r['state'],'Excess vs SPY':f"{r['score']*100:+.2f} pp" if r['score'] is not None else 'N/A',
                                'Headline':r['headline'],'Source':r['url']}
                               for r in candidates[:50]],hide_index=True,

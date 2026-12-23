@@ -2324,3 +2324,18 @@ news service. Retain the actual receipt time in every simulation of
 local availability. The dashboard reports the union of clipped sleep
 intervals and the previous completed endorsement search separately.
 These local power records describe only the PC displaying the dashboard.
+
+### Official purchase headline availability
+
+At the December 23 review, 17 matching headlines arrived in three
+batches of four, eight and five. All were over the six-hour limit.
+None had a recorded successful targeted purchase search between
+publication and receipt. All deadlines overlapped recorded sleep,
+Modern Standby or a forward clock adjustment on the collector PC.
+The dashboard merges overlapping intervals before counting minutes.
+Missing host history is reported as unavailable.
+
+This measures local observation gaps. The archive cannot tell whether
+continuous polling would have found those headlines sooner. These are
+unverified secondary reports. Keep the receipt timestamps and the
+registered deadline unchanged. No retrospective entries are eligible.

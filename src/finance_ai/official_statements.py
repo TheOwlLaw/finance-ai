@@ -310,3 +310,32 @@ def search_history(database):
                 SELECT max(id) FROM ingestion_runs WHERE provider='Market-Moving Statements'
                 AND search_kind IS NOT NULL GROUP BY search_kind)
             ORDER BY search_kind''')]
+
+
+def purchase_timing(rows, completed, sleep, events):
+    """Group by exact receipt timestamp. Local gaps never change eligibility."""
+    from .power_evidence import sleep_minutes
+
+    intervals = None if sleep is None or events is None else sleep + events["standby"] + events["jumps"]
+    batches = {}
+    details = []
+    for row in rows:
+        timing = receipt_timing(row, completed)
+        published = parse_timestamp(row.get("published"))
+        observed = parse_timestamp(row.get("observed"))
+        overlap = sleep_minutes(intervals, published, observed)
+        details.append(dict(row, **timing, local_overlap=overlap))
+        if timing["late"] is None:
+            continue
+        batch = batches.setdefault(observed, dict(reports=0, late=0, searched=0, cutoff_overlap=0))
+        batch["reports"] += 1
+        batch["late"] += int(timing["late"])
+        batch["searched"] += int(any(published <= t < observed for t in completed))
+        deadline = published + timedelta(hours=6)
+        if timing["late"] and intervals is not None and any(a <= deadline < b for a, b in intervals):
+            batch["cutoff_overlap"] += 1
+    summary = [{"Received UTC": t.isoformat(), "Reports": b["reports"], "Late": b["late"],
+                "Searched before receipt": b["searched"],
+                "Late with cutoff in local gap": b["cutoff_overlap"] if intervals is not None else None}
+               for t, b in sorted(batches.items(), reverse=True)]
+    return details, summary
