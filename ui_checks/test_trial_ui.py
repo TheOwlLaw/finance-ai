@@ -33,7 +33,22 @@ class TrialUiTests(unittest.TestCase):
     def app(self):
         app=AppTest.from_file(str(ROOT/'dashboard.py'),default_timeout=30).run()
         self.assertFalse(app.exception)
+        self.assertEqual(app.radio[0].value, 'Control center')
+        app.radio[0].set_value('Paper trial').run()
+        self.assertFalse(app.exception)
         return app
+
+    def test_default_controls_stop_only_after_confirmation(self):
+        app = AppTest.from_file(str(ROOT/'dashboard.py'),default_timeout=60).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.radio[0].value, 'Control center')
+        self.assertTrue(next(b for b in app.button if b.label == 'Request stop').disabled)
+        next(c for c in app.checkbox if c.label.startswith('End the trial')).check().run()
+        next(b for b in app.button if b.label == 'Request stop').click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(self.trial.state()['status'], 'stopping')
+        self.calls.assert_not_called()
+
     def stop_button(self,app): return next(button for button in app.button if button.label=='Request trial stop')
 
     def test_elapsed_window_reason_survives_worker_cycle(self):

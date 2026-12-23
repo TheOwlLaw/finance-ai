@@ -1,0 +1,144 @@
+"""Local-only paper trading overview."""
+import os
+from pathlib import Path
+import sqlite3
+
+import pandas as pd
+import streamlit as st
+
+from .headline_study import scorecard
+from .operator_pause import change, token, PAUSE
+from .storage import Database
+from .trial_ledger import read_trial_snapshot, request_trial_stop
+from .trial_monitor import runtime_snapshot
+from .trial_ui import LOCAL, local_time, window_text
+
+TRIAL = "momentum-forward-paper-v1"
+
+
+def curve(snapshot):
+    if snapshot["report"]["comparison_status"] != "measured":
+        return pd.DataFrame()
+    frame = pd.DataFrame(snapshot["comparison_marks"])
+    budget = snapshot["plan"]["initial_cash_each_leg"]
+    return pd.DataFrame({
+        "Time": pd.to_datetime(frame.observed_at, utc=True).dt.tz_convert(LOCAL),
+        "Strategy": (frame.strategy_equity / budget - 1)*100,
+        "SPY": (frame.control_equity / budget - 1)*100,
+    })
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def studies(root, path):
+    return scorecard(root, str(path))
+
+
+def predictions(root, path):
+    st.subheader("Prediction review")
+    st.caption("One-session stock returns after modeled costs vs SPY. Each complete trading day has equal weight. Groups can overlap.")
+    try:
+        rows = studies(root, path)
+    except (OSError, ValueError, KeyError, sqlite3.Error):
+        st.warning("Prediction history unavailable.")
+        return
+    if not rows:
+        st.info("Waiting for recorded predictions.")
+        return
+    data = pd.DataFrame([{
+        "Signal": r["cohort"], "Scored": r["scored"], "Beat SPY": r["wins"],
+        "Unscored": r["calls"] - r["scored"], "Complete days": r["complete_days"],
+        "Avg gap (pp)": 100*r["complete_excess"] if r["complete_days"] else None
+    } for r in rows])
+    st.dataframe(data, hide_index=True, width="stretch", height="auto",
+                 column_config={"Avg gap (pp)": st.column_config.NumberColumn(format="%+.2f")})
+    st.caption("Unscored includes pending prices and retries. Small samples can change quickly. Research results do not change the fixed trial.")
+
+
+@st.fragment(run_every=30)
+def panel(path, root):
+    db = Database(path)
+    snap = read_trial_snapshot(db, TRIAL)
+    report = snap["report"]
+    if report["status"] == "not_armed":
+        st.info("No paper trial is armed.")
+        return
+    session = Path(os.environ.get("FINANCE_AI_RUNTIME_SESSION", root/"logs"/"goal-paper-session.json"))
+    runtime = runtime_snapshot(session, root)
+    step = (runtime.get("cycle") or {}).get("prospective_trial") or {}
+    pause = token(db)
+    control = snap.get("execution_control") or {}
+    held = control.get("frozen") and control.get("reason") != PAUSE
+    with st.container(horizontal=True):
+        st.badge("Paper only", color="blue", icon=":material/science:")
+        st.badge("Worker " + runtime["status"].replace("_", " "),
+                 color="green" if runtime["status"] == "running" else "orange")
+        st.badge("Paused" if pause else "Safety hold" if held else report["status"].capitalize(),
+                 color="orange" if pause or held else "blue")
+        if st.button("Refresh", icon=":material/refresh:"):
+            studies.clear()
+            st.rerun()
+    if report["status"] == "stopping":
+        st.warning("Stop requested. Positions may remain open until the worker can process exits.")
+    if held:
+        st.warning("Safety hold · " + str(control["reason"]))
+    if runtime["status"] != "running":
+        st.warning(runtime["reason"])
+    main, side = st.columns([2, 1], gap="medium")
+    with side, st.container(border=True):
+        st.subheader("Order controls")
+        st.caption("Pause blocks new paper buys and sells across this app, including exits. Existing orders may still fill. Research continues.")
+        if pause:
+            st.caption("Paused " + local_time(pause))
+            yes = st.checkbox("Allow automatic paper orders again", key="resume"+pause)
+            if st.button("Resume paper orders", disabled=not yes or bool(held), type="primary", width="stretch"):
+                change(db, pause)
+                st.rerun()
+        elif st.button("Pause paper orders", icon=":material/pause:", width="stretch", type="primary"):
+            change(db)
+            st.rerun()
+        with st.expander("End this trial"):
+            st.write("The worker will request cancellation of pending buys and close trial positions when trading is allowed. This cannot be undone.")
+            confirm = st.checkbox("End the trial and close paper positions")
+            if st.button("Request stop", disabled=not confirm or bool(pause or held) or report["status"] != "armed"):
+                request_trial_stop(db, TRIAL)
+                st.rerun()
+        st.divider()
+        signal = snap["signal"] or {}
+        st.metric("Recorded target", signal.get("target") or ("Cash" if signal else "Pending"))
+        st.caption("Signal session · " + signal.get("signal_session", "Unknown"))
+        if step.get("next_open"):
+            st.write("**Next entry window**")
+            st.caption(window_text(step["next_open"], snap["plan"]).split(" | ")[0])
+            st.caption("This PC must be awake. Quote and risk checks still apply.")
+    with main, st.container(border=True):
+        st.subheader("Strategy vs S&P 500")
+        budget = snap["plan"]["initial_cash_each_leg"]
+        st.caption(f"SPY tracks the index · ${budget:,.0f} per side · {snap['plan']['evaluation_sessions']} sessions")
+        frame = curve(snap)
+        cols = st.columns(3)
+        for col, (key, label) in zip(cols, [("strategy","Strategy"), ("control","SPY")]):
+            col.metric(label, "—" if frame.empty else f"{report['returns_after_modeled_costs'][key]:+.2%}")
+        cols[2].metric("Difference", "—" if frame.empty else f"{report['excess_return']*100:+.2f} pp")
+        if frame.empty:
+            st.info(report["comparison_status"].replace("_"," ").capitalize() +
+                    ". The chart starts once both allocations have a comparable valuation.")
+        else:
+            st.line_chart(frame, x="Time", y=["Strategy","SPY"], color=["#0D9488","#6479CF"],
+                          y_label="Return (%)", height=260)
+            st.caption("Last valuation · " + local_time(report["latest_mark_at"]))
+            st.download_button("Export returns", frame.to_csv(index=False), "paper-vs-spy.csv", "text/csv")
+        st.caption("Paper price returns include modeled costs and exclude dividends. Differences are in percentage points.")
+        st.write("**Paper orders**")
+        if snap["orders"]:
+            st.dataframe([{k:r[k] for k in ("execution_session","symbol","side","status","filled_qty","filled_avg_price")}
+                          for r in reversed(snap["orders"])], hide_index=True)
+        else:
+            st.caption("No orders recorded for this trial.")
+    predictions(root, path)
+
+
+def render(path, root):
+    st.title("Trading control center")
+    st.caption("Local paper trading  /  Winnipeg time  /  Status refreshes every 30 seconds")
+    Database(path).initialize()
+    panel(path, root)

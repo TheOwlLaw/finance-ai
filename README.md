@@ -67,7 +67,11 @@ Use **Python 3.12** from a source checkout. Create and activate a virtual enviro
  python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-Open **http://127.0.0.1:8501**. A fresh checkout has an empty local ledger; it does not include the maintainer's account, credentials, trial, or downloaded market data.
+Open the [local control center](http://127.0.0.1:8501). Compare paper returns with SPY, export matched valuations and review one-session prediction results. The chart appears after both allocations have comparable prices.
+
+**Pause paper orders** blocks new submissions across the app, including exits. Working orders may still fill. Resume requires confirmation and leaves independent safety holds intact. **End this trial** asks the worker to cancel pending buys and close the trial's positions when trading is allowed. Keep this dashboard on localhost.
+
+A fresh checkout has an empty local ledger; it does not include the maintainer's account, credentials, trial, or downloaded market data.
 
 ### Configure data access
 
