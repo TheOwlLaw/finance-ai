@@ -2270,3 +2270,25 @@ compare cumulative net returns over all 21 overlapping start offsets.
 With 10 bp per fill on both strategies, the median change was -6.76 pp
 in the earlier period and +2.05 pp in the later one. At 30 bp these
 changes were -7.29 and -3.39 pp. Retain the original paper rule.
+
+### December 23 distribution reconciliation
+
+Run `python -m analysis.distribution_rank` with the local SIP and corporate
+action cache or a configured Alpaca connection. Compare the eight funds
+over 126 sessions from the June 25 close through the December 23 close,
+2026. The cash method adds gross non-special cash amounts with ex-dates
+strictly after the starting close through the ending date to the final
+raw price. It assumes one share without reinvestment. The provider labels
+the December DBC distribution as return of capital.
+
+| Historical input | DBC | SPY | Leader |
+| --- | ---: | ---: | --- |
+| Raw closes | 5.607% | 0.019% | DBC |
+| Raw closes plus cash | 8.817% | 0.594% | DBC |
+| Provider-adjusted closes | 8.840% | 0.594% | DBC |
+
+This is a historical sensitivity check using one provider. It does not
+forecast returns. The December 21 DBC and December 18 SPY ex-dates precede
+the proposed December 24 entry. The supplemental estimate excludes both
+payouts for new shares even though payment occurs later. No ledger or
+order settings change.
