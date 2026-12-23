@@ -2059,3 +2059,11 @@ Run python -m analysis.relative_fade to test switching an otherwise eligible non
 At 0.10% per side, the median cumulative change against the unchanged rule across 21 overlapping start offsets was +29.33 percentage points in 2017–2023 but −4.93 points from 2024 onward. The full-period filtered strategy lagged SPY by 56.16 points. At 0.30% per side it lagged SPY by 131.91 points.
 
 A separate event test takes the first qualifying close and waits 21 sessions before considering another signal. The leader beat SPY in 34 of 68 nonoverlapping holds, with median excess of +0.036 points. It led in 12 of 17 recent holds and 11 of 18 DBC holds. DBC observations are a subset of the pooled sequence. These counts do not show a reliable reversal. The December 22 close had five declining relative sessions, so the strict majority test did not fire. Keep the original paper rule.
+
+### Nvidia after the first close
+
+The December 23 NVDA close led SOXX by 2.011 percentage points and SPY by 4.334 points in the registered simulation. This prompted a retrospective check using the unrounded leads and prior adjusted history from January 2017 through December 21, 2026. This analysis uses the observed first day and cannot independently validate the original policy signal.
+
+Run python -m analysis.chip_reversal on the research PC. The original five-day schedule had seven first days at least as strong against both funds. One ended behind both. Across five overlapping schedules the comparable counts ranged from six to thirteen per schedule. For a separate count, scan every start in chronological order and skip the next four starts after each qualifying close. Of 42 nonoverlapping periods, six ended behind both funds by day five. Two of seven since 2024 did so.
+
+Buying at the next open excludes the initial jump and the subsequent overnight move. Nvidia beat both funds in 19 of 42 such four-session holds, with median excess of +0.078 points vs SOXX and −0.530 points vs SPY. Each fund incurs 0.10% per side. These price comparisons include unrelated news environments. The original five-session downside forecast remains unchanged and no order follows from this check.
