@@ -154,3 +154,38 @@ Run `python deploy/private/capacity.py` locally from the checkout. The December 
 On a populated Linux host, run `python deploy/private/capacity.py --host` during an unarmed load test. The check assumes one filesystem. It exits unsuccessfully below the restore and growth reserve or below 512 MiB available system memory. These are provisional review thresholds. Repeat at peak collection and during backup creation. A single snapshot cannot establish sustained capacity or authorize activation.
 
 The optional downside unit tracks the December SPY prediction. Preserve both registration.json and history.json under research_runs/downside-dec24 before handoff. It checks the original input digest and exits after 21 completed sessions. It never submits orders.
+
+## Independent overnight news collection for review
+
+The optional [news unit](finance-ai-news.service) runs separately from
+the trading stack. It only measures public headline availability. It does
+not wake a PC, trade, or forward old headlines into the trial. This option
+does not solve execution downtime. No cloud instance is required to test
+one pass locally.
+
+For a private Linux review host use a clean, read-only checkout and installed
+package under /srv/finance-ai with the Python environment at .venv. Keep
+broker keys, host.env, .env and all existing trading data off that host.
+This unit has its own dynamic user and persistent state directory. It
+needs outbound news access and no inbound port. Review the unit with
+systemd-analyze verify before any installation. Linux service startup
+still needs validation on the intended host.
+
+For one pass in a clean environment without brokerage variables, run
+`python -m finance_ai.news_only research_runs/news-only`. Continuous
+mode adds `--watch` and alternates purchase and endorsement searches
+with a 150-second pause after each attempt. Each successful search writes
+first receipts by query and URL. Repeated URLs keep the first headline.
+The polls table records counts and failure types. Inspect the SQLite
+archive with the following query.
+
+```sql
+SELECT kind, timing, count(*) FROM timing_review GROUP BY kind, timing;
+```
+
+The first successful poll per query establishes a baseline. Subsequent
+RSS dates are compared with receipt time. GDELT indexing timestamps
+remain a separate category. The six-hour label describes timing only.
+Duplicate reporting across URLs, stale publications and speculative
+claims still require review. Compare observed times across hosts only
+when the same URL and headline match. Never overwrite local observations.
