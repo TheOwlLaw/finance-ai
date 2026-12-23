@@ -48,3 +48,40 @@ class ForecastTests(TestCase):
         raw["DBC"].pop()
         with self.assertRaises(ValueError):
             lag_score(raw,dates)
+
+    def test_interrupted_write_can_retry(self):
+        from finance_ai.forecast_outcomes import archive
+
+        def interrupted(path, record):
+            path.write_text('{"payload":')
+            raise OSError("Interrupted")
+
+        with TemporaryDirectory() as folder, patch("analysis.forecast_watch.utc_now", return_value=self.now):
+            root = Path(folder)
+            with patch("analysis.forecast_watch.store", side_effect=interrupted), self.assertRaises(OSError):
+                refresh(root, "fxi", self.now, lambda: self.result)
+            self.assertFalse(archive(root, "fxi").exists())
+            self.assertEqual(refresh(root, "fxi", self.now, lambda: self.result), "scored")
+
+    def test_racing_writers_keep_first_score(self):
+        from analysis.forecast_watch import publish
+        from finance_ai.forecast_outcomes import archive
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            path = archive(root, "fxi")
+            publish(path, dict(self.result, key="fxi"))
+            original = path.read_bytes()
+            publish(path, dict(self.result, key="fxi", beat=False))
+            self.assertEqual(path.read_bytes(), original)
+            self.assertTrue(outcome(root,"fxi",self.now)[1])
+
+    def test_substituted_session_is_rejected_before_pricing(self):
+        from finance_ai.strategy_experiment import digest
+        from analysis.leader_lag_forward import CALENDAR
+        days = [date(2026,12,24)+timedelta(days=i) for i in range(34)]
+        dates = [str(d) for d in days if d.weekday()<5 and str(d) not in
+                 ("2026-12-25","2027-01-01","2027-01-18")]
+        self.assertEqual(digest(dates), CALENDAR)
+        dates[1] = "2026-12-25"
+        with self.assertRaisesRegex(ValueError, "Unexpected holding window"):
+            lag_score({}, dates)

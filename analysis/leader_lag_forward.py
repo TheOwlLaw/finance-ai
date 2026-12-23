@@ -12,6 +12,10 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 PIN = "904604da740cca3c7e522e95b4ca55815c701062c7ca4d7fe75568f3dfb26073"
 
 
+# Alpaca calendar retrieved before entry on 2026-12-23.
+CALENDAR = "77d7205ac8fa057786b518e4e5eb3f25408febea4b525f3a0ee19b29030d066a"
+
+
 def check():
     p = load(Path("research_runs/cross-market-shadow-v1/2026-12-23.json"))
     if digest(p) != PIN:
@@ -24,7 +28,7 @@ def check():
     broker, market = clients()
     calendar = broker.calendar("2026-12-24", "2027-01-26")
     expected = [d["date"] for d in calendar]
-    if (len(calendar) != 21 or expected[-1] != "2027-01-26"
+    if (digest(expected) != CALENDAR
             or stamp(calendar[0],"open") != parse_timestamp(p["next_open"])):
         raise ValueError("Session mismatch")
     end = stamp(calendar[-1], "close")
@@ -39,8 +43,7 @@ def check():
 
 
 def score(raw, expected):
-    if (len(expected) != 21 or sorted(set(expected)) != expected
-            or expected[0] != "2026-12-24" or expected[-1] != "2027-01-26"):
+    if digest(expected) != CALENDAR:
         raise ValueError("Unexpected holding window")
     dates, prices = normalize_bars(raw, ["DBC","SPY"], "SPY")
     if dates != expected:

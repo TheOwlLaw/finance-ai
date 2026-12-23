@@ -1,12 +1,35 @@
 """Save the first verified measurement for each fixed forecast."""
 from pathlib import Path
+import os
 import sys
+from tempfile import TemporaryDirectory
 from time import sleep
 
 from analysis import leader_lag_forward, truce_forecast
-from finance_ai.afternoon_breadth import store
+from finance_ai.afternoon_breadth import load, store
 from finance_ai.forecast_outcomes import FORECASTS, archive, outcome, validate
 from finance_ai.timeutils import parse_timestamp, utc_now
+
+
+def publish(path, record):
+    """Expose a complete record once, even when two scoring jobs race."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder)/path.name
+        store(staged, record)
+        with staged.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        if load(staged) != record:
+            raise ValueError("Forecast write mismatch")
+        try:
+            # Windows rename refuses to overwrite. POSIX rename would replace.
+            if os.name == "nt":
+                staged.rename(path)
+            else:
+                os.link(staged, path)
+        except FileExistsError:
+            # The caller independently validates the winning record.
+            pass
 
 
 def refresh(root, key, now, check):
@@ -18,9 +41,9 @@ def refresh(root, key, now, check):
     record = dict(key=key, **check())
     validate(key, record, utc_now())
     path = archive(root, key)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    store(path, record)
-    outcome(root, key, utc_now())
+    publish(path, record)
+    if outcome(root, key, utc_now()) is None:
+        raise ValueError("Forecast publication missing")
     return "scored"
 
 
