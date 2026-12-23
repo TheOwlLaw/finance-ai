@@ -58,13 +58,18 @@ def matches_plan(saved, raw):
             {**legacy, "limitations": plan["limitations"]} == plan)
 
 
-def run(path):
+def read_capture(path):
     data = json.loads(path.read_bytes())
     raw = Path("config/paper_trial_v1.json").read_bytes()
     plan = json.loads(raw)
     if (path.stem != "opening-quotes-"+digest(data)[:16] or not matches_plan(data["plan"], raw)
             or data["feed"] != "iex" or data["lag"] != 5):
         raise ValueError("Unexpected source")
+    return data, plan
+
+
+def run(path):
+    data, plan = read_capture(path)
     _, market = clients()
     folder = Path("research_runs/momentum-entry-match")
     folder.mkdir(exist_ok=True)
