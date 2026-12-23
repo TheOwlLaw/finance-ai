@@ -24,6 +24,22 @@ def render(database: Path):
                                'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
                               for r in history],hide_index=True)
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
+    with st.expander("Reported praise for company executives"):
+        from .executive_praise import review
+        st.caption("Secondary headlines only. Praise for an executive does not establish a stock recommendation or a purchase. No orders are generated.")
+        try:
+            mentions = list(review(database))
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            st.warning("Unable to verify executive coverage.")
+        else:
+            if mentions:
+                st.dataframe([{"Company": r["symbol"], "Speaker": r["speaker"],
+                               "Published UTC": r["published"], "Received UTC": r["observed"],
+                               "Delay (min)": r["delay_minutes"], "Headline": r["headline"],
+                               "Source": r["url"]} for r in mentions], hide_index=True,
+                             column_config={"Source": st.column_config.LinkColumn("Source", display_text="Read")})
+            else:
+                st.caption("No qualifying headlines with verified timestamps.")
     with st.expander("Additional purchase headlines"):
         from .purchase_context import DB as context_db
         from .official_watch import recent as context_history

@@ -2292,3 +2292,26 @@ forecast returns. The December 21 DBC and December 18 SPY ex-dates precede
 the proposed December 24 entry. The supplemental estimate excludes both
 payouts for new shares even though payment occurs later. No ledger or
 order settings change.
+
+### Timing of reported executive praise
+
+The public official monitor separately displays attributed executive
+praise from secondary headlines. It does not treat these stories as
+verified statements, ownership changes or stock endorsements. The
+registered classifier is unchanged.
+
+Run `python -m analysis.praise_delay` with the local news archive and SIP
+access. A December 17, 2026 NVDA headline arrived 266.1 minutes after its
+publication timestamp. Compare the first allowed time after each timestamp,
+using a 15-minute delay and a 09:35 Eastern floor, with a common exit five
+seconds before close. Charge 10 bp per side on both assets in addition
+to crossing the quoted spread.
+
+| Starting information | Entry Eastern | NVDA | SPY | Difference |
+| --- | --- | ---: | ---: | ---: |
+| Publication timestamp only | 09:35:00 | +4.327% | +1.492% | +2.835 pp |
+| Local receipt | 11:45:29 | +1.210% | +0.207% | +1.003 pp |
+
+The earlier entry was unavailable to the collector. Both are retrospective
+quote simulations. One selected headline offers no evidence of causality
+or repeatable returns. No order was placed.
