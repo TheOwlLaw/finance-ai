@@ -2223,3 +2223,26 @@ include regular polling delays. The opening loop can shorten waits.
 Boot, sign-in, connection recovery, extra broker delays, risk checks
 and order fills are outside this replay. The counts do not estimate
 execution probabilities or establish an optimal start time.
+
+### Excluding the most recent month from momentum
+
+Run `python -m analysis.skip_month` with the cached early and recent
+panels. Add `--latest` after the close to verify the current selection
+against the matching local preflight and fresh SIP prices.
+
+Both variants start 126 sessions before the decision close. The alternative
+ends 21 sessions early. Each selects the strongest positive return or cash
+and trades at the next adjusted open every 21 sessions. Use complete blocks
+and charge each fill, including liquidation. Figures are median paired
+cumulative return differences in percentage points across 21 overlapping
+start offsets. These are simulated returns.
+
+| Period | Skip vs original, 10 bp | Skip vs original, 30 bp | Skip vs SPY, 10 bp | Skip vs SPY, 30 bp |
+| --- | ---: | ---: | ---: | ---: |
+| 2007–16 | -30.99 | -29.62 | +9.22 | -22.94 |
+| 2017–23 | -14.74 | -12.57 | -88.70 | -103.39 |
+| 2024–October 2026 | -14.54 | -14.29 | +2.85 | -2.33 |
+
+On December 23, 2026 both rules selected DBC. Over the last 21 sessions
+DBC gained 0.67% versus 2.01% for SPY. The earlier 105 sessions accounted
+for most of DBC's 8.84% full-period gain. Retain the original trial rule.
