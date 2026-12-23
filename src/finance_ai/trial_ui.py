@@ -628,18 +628,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
 
     with st.expander('Form 4 | Next-session liquidity screen'):
         from .form4_screen import ROOT as screen_root, load as load_screen
-        from .form4_daily import history
+        from .form4_daily import history, missing_sessions
         try:
             frozen = history(Path(project_root))
             if frozen:
                 st.caption('First complete screen frozen before the cutoff. Simulated ask-to-bid returns. Cash days measure sitting out. Later filings can change the live list below.')
                 st.dataframe(frozen, hide_index=True)
+            missing = missing_sessions(Path(project_root), frozen, utc_now())
+            if missing:
+                st.warning("No forecast was recorded before the cutoff for " + ", ".join(missing)
+                           + ". These sessions are excluded from returns and do not count as cash days.")
         except (OSError, ValueError, KeyError, TypeError):
             st.warning('Could not verify the frozen Form 4 archive.')
         screen_path = Path(project_root)/screen_root/'latest.json'
         if screen_path.exists():
             try:
                 screened = load_screen(screen_path)
+                from .strategy_experiment import NY
+                if screened['session'] < utc_now().astimezone(NY).date().isoformat():
+                    st.warning("Archived screen only. The next session has no updated shortlist yet.")
                 st.caption(f"Session {screened['session']} · Checked {screened['checked']}")
                 st.caption('Review requires fractional trading and valid paired stock and SPY quotes at both boundaries on at least three of the prior five sessions. This screen cannot submit orders.')
                 if screened['rows']:

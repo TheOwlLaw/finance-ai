@@ -15,6 +15,23 @@ from .timeutils import parse_timestamp, utc_now
 ROOT = Path('research_runs/form4-daily-v1')
 
 
+def missing_sessions(root, frozen, now):
+    """Audit the overlapping registered calendars without assuming weekday openings."""
+    from . import weekly_report, downside_report
+    calendar = {}
+    for source, pin in (("analysis/revision_pair_registration.json", weekly_report.PIN),
+                        (downside_report.SOURCE, downside_report.PIN)):
+        record = load(root/source)
+        if digest(record) != pin:
+            raise ValueError("Unverified session calendar")
+        for day in record["calendar"]:
+            cutoff = stamp(day, "open") - BUFFER
+            if calendar.setdefault(day["date"], cutoff) != cutoff:
+                raise ValueError("Conflicting session calendars")
+    recorded = {row["Session"] for row in frozen}
+    return sorted(day for day, cutoff in calendar.items() if now >= cutoff and day not in recorded)
+
+
 def register(screen, day, captured):
     checked = parse_timestamp(screen['checked'])
     rows = screen['rows']
