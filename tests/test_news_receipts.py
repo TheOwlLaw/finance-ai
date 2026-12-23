@@ -60,3 +60,14 @@ class ReceiptTests(TestCase):
         result = compare(self.news, self.main)
         self.assertEqual(result['coverage']['endorsement']['conflicting'], 1)
         self.assertIsNone(result['median_lead_minutes'])
+
+    def test_collector_gap_resets_speed_sample(self):
+        result = compare(self.news, self.main)
+        self.assertEqual(result['continuous_collector_samples'], 0)
+        self.assertIsNone(result['continuous_collector_median_minutes'])
+        self.news.execute("UPDATE polls SET completed='2026-12-23T11:55:00Z' WHERE id=1")
+        self.news.execute("UPDATE headlines SET source_time='2026-12-23T11:56:00Z'")
+        self.main.execute("UPDATE event_versions SET published_at='2026-12-23T11:56:00Z'")
+        result = compare(self.news, self.main)
+        self.assertEqual(result['continuous_collector_samples'], 1)
+        self.assertEqual(result['continuous_collector_median_minutes'], 5)

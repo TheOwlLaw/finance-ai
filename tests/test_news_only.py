@@ -47,3 +47,18 @@ class NewsOnlyTests(TestCase):
                 self.assertEqual(poll(db, "purchase", adapter), ("interrupted", 0))
         self.assertEqual(db.execute("SELECT count(*) FROM headlines").fetchone()[0], 0)
         self.assertEqual(db.execute("SELECT count(*) FROM polls WHERE status='interrupted'").fetchone()[0], 4)
+
+    def test_detached_watch_runs_both_queries_without_stdout(self):
+        import tempfile
+        from finance_ai.news_only import main
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.dict('os.environ', {}, clear=True),
+            patch('sys.argv', ['collector', folder, '--watch']),
+            patch('finance_ai.news_only.poll', return_value=('ok', 0)) as fetch,
+            patch('finance_ai.news_only.time.sleep', side_effect=[None, StopIteration]),
+            patch('builtins.print', side_effect=BrokenPipeError),
+        ):
+            with self.assertRaises(StopIteration):
+                main()
+            self.assertEqual([call.args[1] for call in fetch.call_args_list], ['purchase', 'endorsement'])

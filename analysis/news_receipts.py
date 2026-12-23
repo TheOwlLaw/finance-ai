@@ -12,9 +12,18 @@ from finance_ai.timeutils import parse_timestamp
 
 
 def compare(news, main):
-    starts = {}
-    for kind, completed in news.execute("SELECT kind,completed FROM polls WHERE status='ok' ORDER BY id"):
-        starts.setdefault(kind, parse_timestamp(completed))
+    starts, previous, uninterrupted, windows = {}, {}, {}, {}
+    for poll_id, kind, completed in news.execute("SELECT id,kind,completed FROM polls WHERE status='ok' ORDER BY id"):
+        end = parse_timestamp(completed)
+        if not end:
+            continue
+        starts.setdefault(kind, end)
+        # Two nominal five-minute cycles without a success start a new window.
+        if kind not in previous or not timedelta(0) < end - previous[kind] < timedelta(minutes=10):
+            uninterrupted[kind] = end
+        previous[kind] = end
+        windows[poll_id] = uninterrupted[kind]
+    continuous_leads = []
     first = {}
     for url, title, published, received, rss in main.execute("""
         SELECT e.canonical_url,v.title,v.published_at,v.retrieved_at,
@@ -27,8 +36,8 @@ def compare(news, main):
     counts, leads, seen = Counter(), [], set()
     collector = {}
     preexisting = 0
-    for kind, url, title, stamp, source, origin, category in news.execute("""
-        SELECT kind,url,title,received,source_time,time_basis,timing
+    for kind, url, title, stamp, source, origin, category, poll_id in news.execute("""
+        SELECT kind,url,title,received,source_time,time_basis,timing,poll_id
         FROM timing_review ORDER BY received, poll_id, kind"""):
         if url in seen:
             counts["repeat_url"] += 1
@@ -54,6 +63,8 @@ def compare(news, main):
         else:
             counts["comparable"] += 1
             leads.append((local[2] - observed).total_seconds()/60)
+            if poll_id in windows and published > windows[poll_id]:
+                continuous_leads.append(leads[-1])
             if purchase(title) or classify(title):
                 counts["matched_language"] += 1
                 deadline = published + timedelta(hours=6)
@@ -86,7 +97,10 @@ def compare(news, main):
             else:
                 totals["conflicting"] += 1
         coverage[kind] = dict(totals)
-    return dict(coverage=coverage, counts=dict(counts), preexisting_rss=preexisting,
+    return dict(continuous_collector_samples=len(continuous_leads),
+                continuous_collector_median_minutes=(
+                    round(median(continuous_leads), 2) if continuous_leads else None),
+                coverage=coverage, counts=dict(counts), preexisting_rss=preexisting,
                 median_lead_minutes=round(median(leads), 2) if leads else None)
 
 

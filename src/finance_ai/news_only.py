@@ -86,7 +86,10 @@ def main():
         while True:
             for kind, source in sources.items():
                 status, count = poll(db, kind, source)
-                print(utc_now().isoformat(), kind, status, count, flush=True)
+                # Detached watches can lose stdout when the launching shell exits.
+                # Each attempt is already logged in the polls table.
+                if not args.watch:
+                    print(utc_now().isoformat(), kind, status, count, flush=True)
                 if args.watch or kind == "purchase":
                     time.sleep(150 if args.watch else 6)
             if not args.watch:
