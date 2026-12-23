@@ -2149,3 +2149,28 @@ reported 100,000 shares purchased through Drew Holdings Limited, increasing
 that balance from 3,050,000 to 3,150,000 (+3.28%). This supplemental review
 followed registration. It changes neither the comparison nor trading rules.
 Existing archived decisions remain unchanged.
+
+### Does a larger proportional purchase predict higher returns?
+
+Keep holding changes descriptive. Run `python -m analysis.holding_size`
+against the original insider event study and its 15 SEC archives.
+This exploratory split reuses known outcomes. The original historical
+holdout is no longer independent for this question. Only single direct
+purchase rows with an unambiguous prior balance enter the size comparison.
+New positions and unknown quantities are reported separately by the script.
+
+Mean 20-session excess over gross SPY in percentage points, starting at
+the next session open and charging the stock 10 bp per side. Counts show
+priced events over eligible events within each group.
+
+| Filing dates | Increase at least 25% | Smaller increase |
+| --- | ---: | ---: |
+| 2023 | -3.85 (6/6) | -4.92 (7/7) |
+| 2024 through September 2026 | -3.30 (15/16) | -1.81 (34/36) |
+
+In the later sample, equal issuer weights gave -3.29 and -2.10 pp.
+Charging 30 bp per side gave event means of -3.69 and -2.21 pp.
+Treating missing stock prices as a full loss at baseline costs gave
+-9.34 and -7.39 pp. Ninety of 168 events lacked an unambiguous size
+classification and 13 represented new positions. Small groups and
+overlapping windows limit inference. No paper rules changed.
