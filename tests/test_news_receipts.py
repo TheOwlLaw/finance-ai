@@ -20,9 +20,10 @@ class ReceiptTests(TestCase):
         """)
         self.main.executescript("""
             CREATE TABLE events(id,canonical_url,provider);
-            CREATE TABLE event_versions(id,event_id,title,published_at,retrieved_at,authority,version);
+            CREATE TABLE event_versions(id,event_id,title,published_at,retrieved_at,authority,version,
+                source_metadata_json DEFAULT '{"transport":"google_news_rss_fallback"}');
             INSERT INTO events VALUES(1,'https://example.org','Market-Moving Statements');
-            INSERT INTO event_versions VALUES(1,1,'Trump backs NVIDIA','2026-12-23T06:00:00.000000+00:00',
+            INSERT INTO event_versions(id,event_id,title,published_at,retrieved_at,authority,version) VALUES(1,1,'Trump backs NVIDIA','2026-12-23T06:00:00.000000+00:00',
                 '2026-12-23T12:05:00Z','secondary_news',1);
         """)
 
@@ -40,3 +41,22 @@ class ReceiptTests(TestCase):
                                ("url='https://different.org'", "unmatched")]:
             self.news.execute("UPDATE headlines SET " + change)
             self.assertEqual(compare(self.news, self.main)['counts'], {result: 1})
+
+    def test_bidirectional_coverage(self):
+        def coverage():
+            return compare(self.news, self.main)['coverage']['endorsement']
+
+        self.assertEqual(coverage()['shared'], 1)
+        self.news.execute("UPDATE headlines SET url='https://other.org'")
+        self.assertEqual(coverage(), dict(shared=0, main_only_so_far=1,
+                                         collector_only_so_far=1, conflicting=0))
+        self.main.execute("UPDATE event_versions SET source_metadata_json='{}'")
+        self.assertEqual(coverage()['main_only_so_far'], 0)
+        self.news.execute("UPDATE headlines SET source_time='2026-12-23T05:00:00Z'")
+        self.assertFalse(any(coverage().values()))
+
+    def test_conflict_is_not_a_speed_win(self):
+        self.main.execute("UPDATE event_versions SET title='Different title'")
+        result = compare(self.news, self.main)
+        self.assertEqual(result['coverage']['endorsement']['conflicting'], 1)
+        self.assertIsNone(result['median_lead_minutes'])

@@ -16,13 +16,16 @@ def compare(news, main):
     for kind, completed in news.execute("SELECT kind,completed FROM polls WHERE status='ok' ORDER BY id"):
         starts.setdefault(kind, parse_timestamp(completed))
     first = {}
-    for url, title, published, received in main.execute("""
-        SELECT e.canonical_url,v.title,v.published_at,v.retrieved_at
+    for url, title, published, received, rss in main.execute("""
+        SELECT e.canonical_url,v.title,v.published_at,v.retrieved_at,
+               CASE WHEN json_valid(v.source_metadata_json) THEN
+               json_extract(v.source_metadata_json,'$.transport')='google_news_rss_fallback' END
         FROM events e JOIN event_versions v ON e.id=v.event_id
         WHERE e.provider IN ('Market-Moving Statements','Breaking World News')
         AND v.authority='secondary_news' AND v.version=1 ORDER BY v.retrieved_at,v.id"""):
-        first.setdefault(url, (title, parse_timestamp(published), parse_timestamp(received)))
+        first.setdefault(url, (title, parse_timestamp(published), parse_timestamp(received), rss))
     counts, leads, seen = Counter(), [], set()
+    collector = {}
     preexisting = 0
     for kind, url, title, stamp, source, origin, category in news.execute("""
         SELECT kind,url,title,received,source_time,time_basis,timing
@@ -32,6 +35,7 @@ def compare(news, main):
             continue
         seen.add(url)
         observed, published = parse_timestamp(stamp), parse_timestamp(source)
+        collector[url] = (title, published, observed, origin == "rss_date" and category != "baseline")
         if origin == "rss_date" and published and starts.get(kind) and published <= starts[kind]:
             preexisting += 1
         local = first.get(url)
@@ -39,7 +43,7 @@ def compare(news, main):
             counts["unmatched"] += 1
         elif local[0] != title:
             counts["changed_title"] += 1
-        elif origin != "rss_date" or not published or not observed or not local[2] or not starts.get(kind):
+        elif not local[3] or origin != "rss_date" or not published or not observed or not local[2] or not starts.get(kind):
             counts["unverified_time"] += 1
         elif local[1] != published:
             counts["changed_date"] += 1
@@ -57,7 +61,32 @@ def compare(news, main):
                     counts["collector_only_timely"] += 1
                 if local[2] <= deadline < observed:
                     counts["main_only_timely"] += 1
-    return dict(counts=dict(counts), preexisting_rss=preexisting,
+    # A one-sided receipt is provisional. Neither feed owes a story by a fixed time.
+    coverage = {}
+    for kind, matcher in (("purchase", purchase), ("endorsement", classify)):
+        start = starts.get(kind)
+        if not start:
+            continue
+        totals = Counter(shared=0, main_only_so_far=0, collector_only_so_far=0, conflicting=0)
+
+        def eligible(row):
+            return (row and row[3] and row[1] and row[2] and
+                    start < row[1] <= row[2] and matcher(row[0]))
+
+        for url in first.keys() | collector.keys():
+            left, right = first.get(url), collector.get(url)
+            if not (eligible(left) or eligible(right)):
+                continue
+            if not left:
+                totals["collector_only_so_far"] += 1
+            elif not right:
+                totals["main_only_so_far"] += 1
+            elif left[:2] == right[:2] and eligible(left) and eligible(right):
+                totals["shared"] += 1
+            else:
+                totals["conflicting"] += 1
+        coverage[kind] = dict(totals)
+    return dict(coverage=coverage, counts=dict(counts), preexisting_rss=preexisting,
                 median_lead_minutes=round(median(leads), 2) if leads else None)
 
 
