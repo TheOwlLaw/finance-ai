@@ -2023,3 +2023,11 @@ No directional calls means no realized accuracy estimate for this engine. The se
 The earlier seven-session audit used consolidated SIP history. The local paper worker uses IEX for execution quotes. Run `python -m analysis.dbc_seconds` to use the configured execution feed. Separate cache paths prevent mixing IEX and SIP responses.
 
 For December 14–22, IEX passed 4,098 of 4,200 one-second paired samples versus 4,198 on SIP. Including December 23, IEX passed 4,691 of 4,800. The 109 failures comprised 51 stale or missing DBC quotes, 46 excessive timestamp differences, nine wide DBC spreads and three wide SPY spreads. Each tested 60, 87 and 159 second polling schedule found eligible quotes on every date at every integer starting offset. Availability in historical data does not establish an actual order, fill or live API response.
+
+### December 24 semiconductor attention test
+
+The December 23 sector search returned 100 headlines. The screen counted 24 distinct recent titles across 22 outlet labels. Coverage can reflect repeated reporting on one debate. Neither a new law nor independent confirmation is inferred.
+
+The frozen forecast in analysis/sector_event_dec24.json requires the absolute difference between SOXX and SPY open-to-close percentage returns to exceed 1.4004872864685047 percentage points. The comparison uses the median of 20 completed sessions ending December 22. December 24 is a short session, so the exposure time differs from most baseline days. This tests attention only. It makes no direction or profitability claim and submits no orders.
+
+Run python -m analysis.sector_event on the original PC after 13:16 Eastern on December 24 to verify the archives and score the outcome. The optional --watch process checks every 15 minutes until successful. Its local research_runs/chip-sector-v1 directory holds the original public feed snapshot and the adjusted price data.
