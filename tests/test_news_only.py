@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import sqlite3
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from finance_ai.news_only import check_environment, initialize, poll
 
@@ -26,10 +26,24 @@ class NewsOnlyTests(TestCase):
         adapter = Mock()
         adapter.fetch.side_effect = [TimeoutError(), [make("a", 1)],
             [make("a", 0), make("b", 6), make("c", 7), make("d", 1, False), make("e", -1)]]
-        for expected in [("TimeoutError", 0), ("ok", 1), ("ok", 4)]:
-            self.assertEqual(poll(db, "purchase", adapter), expected)
+        with patch("finance_ai.news_only.utc_now", return_value=stamp):
+            for expected in [("TimeoutError", 0), ("ok", 1), ("ok", 4)]:
+                self.assertEqual(poll(db, "purchase", adapter), expected)
         initialize(db)
         self.assertEqual(dict(db.execute("SELECT title,timing FROM timing_review")),
                          dict(a="baseline", b="within_six_hours", c="late", d="index_time", e="unknown"))
         self.assertEqual(db.execute("SELECT source_time FROM headlines WHERE title='a'").fetchone()[0],
                          (stamp-timedelta(hours=1)).isoformat())
+
+    def test_interrupted_polls_cannot_establish_baseline(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        initialize(db)
+        now = datetime(2026, 12, 23, 20, tzinfo=timezone.utc)
+        for elapsed, receipt in [(600, 1), (-1, 0), (1, 2), (1, -1)]:
+            adapter = Mock()
+            adapter.fetch.return_value = [SimpleNamespace(retrieved_at=now+timedelta(seconds=receipt))]
+            with patch("finance_ai.news_only.utc_now", side_effect=[now, now+timedelta(seconds=elapsed)]):
+                self.assertEqual(poll(db, "purchase", adapter), ("interrupted", 0))
+        self.assertEqual(db.execute("SELECT count(*) FROM headlines").fetchone()[0], 0)
+        self.assertEqual(db.execute("SELECT count(*) FROM polls WHERE status='interrupted'").fetchone()[0], 4)

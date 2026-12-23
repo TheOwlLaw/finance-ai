@@ -39,7 +39,8 @@ def initialize(db):
 
 
 def poll(db, kind, adapter):
-    started = utc_now().isoformat()
+    start = utc_now()
+    started = start.isoformat()
     try:
         records = adapter.fetch()
     except Exception as exc:
@@ -47,9 +48,16 @@ def poll(db, kind, adapter):
             db.execute("INSERT INTO polls VALUES(NULL,?,?,?,?,0,0)",
                        (kind, started, utc_now().isoformat(), type(exc).__name__))
         return type(exc).__name__, 0
+    finish = utc_now()
+    if (not 0 <= (finish - start).total_seconds() < 600 or
+            any(not start <= r.retrieved_at <= finish for r in records)):
+        with db:
+            db.execute("INSERT INTO polls VALUES(NULL,?,?,?,?,?,0)",
+                       (kind, started, finish.isoformat(), "interrupted", len(records)))
+        return "interrupted", 0
     with db:
         cursor = db.execute("INSERT INTO polls VALUES(NULL,?,?,?,?,?,0)",
-                            (kind, started, utc_now().isoformat(), "ok", len(records)))
+                            (kind, started, finish.isoformat(), "ok", len(records)))
         added = 0
         for record in records:
             if not record.canonical_url.startswith("https://") or not record.title.strip():

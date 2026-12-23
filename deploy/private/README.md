@@ -204,3 +204,13 @@ matched reports. Only headlines passing the purchase or support language
 check can count as crossing the six-hour boundary. Neither measure
 establishes trade eligibility, return or causality. Keep clocks synchronized
 across hosts. Unmatched reports need follow-up and are never assumed wins.
+
+For a session-only Windows comparison, run
+`./scripts/start-news-timing.ps1 -PythonExecutable /path/to/python.exe`
+from the project in PowerShell 7. The launcher checks for an existing
+watcher and gives the hidden process a minimal environment without broker
+settings. It uses the current Windows account, so it does not isolate
+filesystem privileges. There is no startup registration or wake task.
+Sleep can interrupt both collectors. A request lasting ten minutes or
+longer, running backward in time or containing a receipt outside the
+request interval is logged as interrupted and contributes no headlines.
