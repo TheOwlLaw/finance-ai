@@ -59,6 +59,17 @@ class ForwardTests(TestCase):
             self.assertEqual(result["missing_since"], day["date"])
             self.assertEqual(result["completed"], 0)
 
+    def test_missing_at_open_is_already_late(self):
+        trial = study.load(study.FILE)["calendar"][127:]
+        with TemporaryDirectory() as folder, patch.object(study, "clients") as clients:
+            for seconds, overdue in [(-1, False), (0, True)]:
+                now = study.stamp(trial[1], "open") + study.timedelta(seconds=seconds)
+                with patch.object(study, "utc_now", return_value=now):
+                    result = study.refresh(read_only_root=folder)
+                self.assertEqual(result["collection"], dict(
+                    ready="2026-12-21 16:30", before="2026-12-22 09:30", overdue=overdue))
+            clients.assert_not_called()
+
     def test_interrupted_save_and_duplicate_writer(self):
         with TemporaryDirectory() as folder:
             path = study.Path(folder)/"day.json"

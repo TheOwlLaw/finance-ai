@@ -168,6 +168,15 @@ def refresh(*, read_only_root=None):
             r["challenger"] > max(r["spy"],r["rotation"]) for r in result["scores"].values()))
     result.update(completed=len(calls)-1, total=len(trial), start=trial[0]["date"],
                   end=trial[-1]["date"], initial=reg["initial"]["confirmed"])
+    pending = result["completed"]
+    if pending + 1 < len(trial):
+        ready = stamp(trial[pending], "close") + timedelta(minutes=30)
+        deadline = stamp(trial[pending + 1], "open")
+        result["collection"] = dict(
+            ready=ready.strftime("%Y-%m-%d %H:%M"),
+            before=deadline.strftime("%Y-%m-%d %H:%M"),
+            overdue=now >= deadline,
+        )
     return result
 
 

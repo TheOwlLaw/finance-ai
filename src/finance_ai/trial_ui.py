@@ -130,6 +130,14 @@ def commodity_panel(project_root):
                    "Simulated returns use adjusted opening and closing prices. No orders are sent.")
         if data.get("missing_since"):
             st.warning(f"Waiting for local results from {data['missing_since']}. The tracker checks every 15 minutes.")
+        window = data.get("collection")
+        if window:
+            if window["overdue"]:
+                st.error(f"Missing input at the {window['before']} ET open. "
+                         "This study can no longer pass its timing rule.")
+            else:
+                st.caption(f"Next input available from {window['ready']} ET. "
+                           f"Collect before {window['before']} ET.")
         if data.get("late_inputs"):
             st.warning("Ineligible for a prospective pass. Late inputs for " + ", ".join(data["late_inputs"]))
             reviews = data.get("late_reviews")

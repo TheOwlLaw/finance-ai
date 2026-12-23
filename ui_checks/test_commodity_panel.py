@@ -19,6 +19,11 @@ class CommodityPanelTests(unittest.TestCase):
         self.assertIn("2026-12-21", app.warning[0].value)
         self.assertFalse(app.dataframe)
 
+    def test_missing_deadline(self):
+        app = self.render(missing_since="2026-12-21",
+                          collection=dict(before="2026-12-22 09:30", overdue=True))
+        self.assertIn("09:30 ET", app.error[0].value)
+
     def test_late_results(self):
         scores = {fee:dict(challenger=.025, rotation=.01, spy=.02) for fee in ("10","30")}
         app = self.render(completed=63, through="2027-03-23", scores=scores,
