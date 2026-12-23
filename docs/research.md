@@ -2132,3 +2132,20 @@ passing count was 572 on early closes (minimum 501) and 565 on full days
 (minimum 491). The overlapping samples measure quote availability only.
 They cannot establish fill rates, profitability or a reliable holiday
 effect. Keep the existing entry limits.
+
+### Position changes in Form 4 purchases
+
+For a single non-derivative purchase with explicit direct or indirect
+ownership, subtract shares purchased from the reported ending balance.
+Measure the purchase as a percentage of that prior balance. Leave the
+percentage blank for zero prior shares, ambiguous balances, footnoted
+balances or multiple transaction rows. This describes one ownership line.
+It does not measure personal wealth or establish independent decisions.
+
+In the December 23 GLNG filings, the [CEO](https://www.sec.gov/Archives/edgar/data/1207179/000211734226000004/0002117342-26-000004-index.htm)
+reported 15,000 shares purchased directly, increasing the balance from
+32,000 to 47,000 (+46.88%). A [director](https://www.sec.gov/Archives/edgar/data/1207179/000170963026000007/0001709630-26-000007-index.htm)
+reported 100,000 shares purchased through Drew Holdings Limited, increasing
+that balance from 3,050,000 to 3,150,000 (+3.28%). This supplemental review
+followed registration. It changes neither the comparison nor trading rules.
+Existing archived decisions remain unchanged.

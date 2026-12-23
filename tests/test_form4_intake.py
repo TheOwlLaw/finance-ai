@@ -86,3 +86,27 @@ class TransactionDateTests(unittest.TestCase):
                     b'2026-12-14T00:00:00Z', b'2026-12-14ZZ', b'2026-12-14+15:00'):
             with self.assertRaises(ValueError):
                 parse(DOC.replace(b'2026-12-14', day), 123)
+
+class HoldingChangeTests(unittest.TestCase):
+    def record(self, value, extra=b''):
+        balance = (b'<postTransactionAmounts><sharesOwnedFollowingTransaction><value>' + value
+                   + b'</value>' + extra + b'</sharesOwnedFollowingTransaction></postTransactionAmounts>')
+        return DOC.replace(b'<ownershipNature>', balance + b'<ownershipNature>')
+
+    def test_single_line(self):
+        raw = self.record(b'4200')
+        change = parse(raw, 123)['holding_change']
+        self.assertEqual(change['increase_pct'], '40.00')
+        self.assertEqual(change['before'], '3000')
+        self.assertTrue(change['director'])
+        indirect = parse(raw.replace(b'>D<', b'>I<'), 123)
+        self.assertFalse(indirect['holding_change']['direct'])
+        self.assertEqual(screen(indirect, '2026-12-16T15:00:00Z'), 0)
+
+    def test_ambiguous_and_initial_positions(self):
+        self.assertIsNone(parse(self.record(b'1200'), 123)['holding_change']['increase_pct'])
+        for raw in (DOC, self.record(b'10'), self.record(b'NaN'),
+                    self.record(b'1500', b'<footnoteId id="F1"/>'),
+                    self.record(b'1500').replace(b'</nonDerivativeTable>',
+                        b'<nonDerivativeTransaction/></nonDerivativeTable>')):
+            self.assertNotIn('holding_change', parse(raw, 123))

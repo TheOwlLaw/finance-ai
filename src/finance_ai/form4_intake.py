@@ -35,6 +35,30 @@ def transaction_day(value):
     return date.fromisoformat(match[1]).isoformat()
 
 
+def holding_change(root, purchases):
+    """Infer only the disclosed ownership line, never total personal wealth."""
+    txs = root.findall('nonDerivativeTable/nonDerivativeTransaction')
+    if len(txs) != 1 or len(purchases) != 1:
+        return None
+    tx = txs[0]
+    kind = tx.findtext('ownershipNature/directOrIndirectOwnership/value')
+    balance = tx.find('postTransactionAmounts/sharesOwnedFollowingTransaction')
+    if kind not in ('D', 'I') or balance is None or balance.find('.//footnoteId') is not None:
+        return None
+    try:
+        after = number(balance.findtext('value', ''))
+        before = after - number(purchases[0]['shares'])
+        if before < 0:
+            return None
+        growth = str(round(100 * (after - before) / before, 2)) if before else None
+    except (ValueError, ArithmeticError):
+        return None
+    role = root.find('reportingOwner/reportingOwnerRelationship')
+    return dict(before=str(before), after=str(after), increase_pct=growth, direct=kind == 'D',
+                officer_title=role.findtext('officerTitle', '').strip() if role is not None else '',
+                director=role is not None and role.findtext('isDirector', '').lower() in ('1', 'true'))
+
+
 def parse(raw, cik):
     if len(raw)>LIMIT or b'<!DOCTYPE' in raw.upper() or b'\x00' in raw:
         raise ValueError('Unsupported document')
@@ -64,10 +88,15 @@ def parse(raw, cik):
                             security=tx.findtext('securityTitle/value','')))
     insider = len(owners)==1 and any(owners[0].findtext('reportingOwnerRelationship/'+k,'').lower()
                                     in ('true','1') for k in ('isDirector','isOfficer'))
-    return dict(symbol=symbol, owner=owners[0].findtext('reportingOwnerId/rptOwnerCik') if insider else None,
+    result = dict(symbol=symbol, owner=owners[0].findtext('reportingOwnerId/rptOwnerCik') if insider else None,
                 purchases=amounts, sales=sales, insider=insider,
                 plan=root.findtext('aff10b5One','').lower() in ('1','true'),
                 document=sha256(raw).hexdigest())
+    if insider and amounts:
+        change = holding_change(root, amounts)
+        if change:
+            result['holding_change'] = change
+    return result
 
 
 def screen(result, publication):
@@ -195,6 +224,7 @@ def report(root):
         total += bool(item['result']['purchases'])
         if value:
             rows.append({'Symbol':item['result']['symbol'],'Reported value':float(value),
+                         'Holding increase (%)':item['result'].get('holding_change', {}).get('increase_pct'),
                          'Published UTC':item['published'],'Screened UTC':item['checked'],
                          'Screen delay (s)':round((checked-published).total_seconds(),1),
                          'Feed delay (s)':round(delays[-1],1),'SEC':item['url']})
