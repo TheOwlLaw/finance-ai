@@ -2102,3 +2102,18 @@ trials or broker fills.
 | 2024–Oct 2026 | 30 bp | -5.69 | -1.24 | 32 | 7 |
 | 2017–Oct 2026 | 10 bp | +18.16 | -91.47 | 112 | 14 |
 | 2017–Oct 2026 | 30 bp | -37.39 | -188.49 | 112 | 3 |
+
+### GLNG quote timing before the December 24 ownership comparison
+
+Using the five December 17–23 sessions, all five closing samples passed.
+At 09:35 Eastern, two GLNG quotes were missing and the other spreads were
+34.3, 36.1 and 78.2 basis points, above the 15 bp cap. At a fixed 10:00
+Eastern, two quotes were missing and one was over five seconds out of
+sync with SPY. Two usable sessions fall short of the three required.
+
+Run `python -m analysis.glng_timing` with the local December 24 screen
+archive and SIP access. The median sum of entry and exit half-spreads
+for the two usable delayed pairs was 8.42 bp. This omits missed entries,
+slippage and market impact. It cannot validate costs at the opening
+auction. Leave the registered five-session comparison and paper rules
+unchanged.
