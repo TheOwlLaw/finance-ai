@@ -1984,7 +1984,7 @@ For this exploratory proxy, use the first session after the later creation or up
 
 ### December opening quote availability
 
-Run `python -m analysis.dbc_seconds` with Alpaca SIP access. Across December 14–22, 2026, sample each second from 09:35 through 09:44:59 New York time. Use the last quote strictly before each sample for DBC and SPY. Require positive prices and sizes, uncrossed quotes, age at most 15 seconds, spreads at most 15 basis points and timestamps within 10 seconds of each other.
+Run `python -m analysis.dbc_seconds --original-sip` with Alpaca SIP access. Across December 14–22, 2026, sample each second from 09:35 through 09:44:59 New York time. Use the last quote strictly before each sample for DBC and SPY. Require positive prices and sizes, uncrossed quotes, age at most 15 seconds, spreads at most 15 basis points and timestamps within 10 seconds of each other.
 
 Of 4,200 samples, 4,198 passed. DBC lacked a timely quote at the first sample on December 21 and exceeded the spread limit at the first sample on December 22. For each session, every integer starting offset within a fixed 60, 87 or 159 second polling interval encountered at least one passing sample. The latter intervals approximate the median and maximum gaps in a nine-check worker snapshot taken outside the entry window.
 
@@ -2017,3 +2017,9 @@ Omitting 2022 return factors left zero winning schedules and median relative wea
 Run `python -m analysis.event_sessions` against the local research ledger with Alpaca calendar access. The December 22 morning snapshot contained 11,010 traced hourly assessments and zero directional calls. Of 4,712 regular-session assessments across 3,016 events, 2,351 had freshness as their recorded rejection stage and 2,289 had importance. All seven market-data rejections occurred outside regular hours. These are recorded stages, not independent causes. An event can be reassessed and appear in both session groups. The audit classifies the thesis creation timestamp, separately counting first receipt during regular trading.
 
 No directional calls means no realized accuracy estimate for this engine. The separately registered ETF trial has its own execution checks.
+
+### Execution feed correction
+
+The earlier seven-session audit used consolidated SIP history. The local paper worker uses IEX for execution quotes. Run `python -m analysis.dbc_seconds` to use the configured execution feed. Separate cache paths prevent mixing IEX and SIP responses.
+
+For December 14–22, IEX passed 4,098 of 4,200 one-second paired samples versus 4,198 on SIP. Including December 23, IEX passed 4,691 of 4,800. The 109 failures comprised 51 stale or missing DBC quotes, 46 excessive timestamp differences, nine wide DBC spreads and three wide SPY spreads. Each tested 60, 87 and 159 second polling schedule found eligible quotes on every date at every integer starting offset. Availability in historical data does not establish an actual order, fill or live API response.

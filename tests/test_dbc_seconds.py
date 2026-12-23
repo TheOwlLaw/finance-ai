@@ -18,3 +18,20 @@ class EntrySeconds(TestCase):
         self.assertEqual(flags, ["skew", "pass", "SPY wide", "pass"])
         self.assertEqual(missed(flags, 2), 1)
         self.assertEqual(missed(flags, 1), 0)
+
+    def test_feed_caches_cannot_mix(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock, patch
+        from analysis.dbc_seconds import collect
+        start = datetime(2026, 12, 14, 14, 35, tzinfo=timezone.utc)
+        with TemporaryDirectory() as folder, patch("analysis.dbc_seconds.ROOT", Path(folder)):
+            market = Mock()
+            for feed in ("sip", "iex"):
+                market.feed = feed
+                market._get.return_value = {"quotes": [{"feed": feed}]}
+                self.assertEqual(collect(market, start, 600, 15, "DBC"), [{"feed": feed}])
+                self.assertIn("feed=" + feed, market._get.call_args.args[0])
+            market.feed = "sip"
+            self.assertEqual(collect(market, start, 600, 15, "DBC"), [{"feed": "sip"}])
+            self.assertEqual(market._get.call_count, 2)

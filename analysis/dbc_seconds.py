@@ -13,8 +13,12 @@ ROOT = Path("research_runs/dbc-window-seconds")
 
 
 def collect(market, start, seconds, age, symbol):
-    path = ROOT / (("" if symbol == "DBC" else symbol+"-") + start.date().isoformat() + ".json")
-    query = dict(feed="sip", sort="asc", limit=10000,
+    if market.feed not in ("sip", "iex"):
+        raise ValueError("Unsupported feed")
+    folder = ROOT if market.feed == "sip" else ROOT / market.feed
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (("" if symbol == "DBC" else symbol+"-") + start.date().isoformat() + ".json")
+    query = dict(feed=market.feed, sort="asc", limit=10000,
                  start=(start-timedelta(seconds=age)).isoformat(),
                  end=(start+timedelta(seconds=seconds)).isoformat())
     if not path.exists():
@@ -74,11 +78,22 @@ def missed(flags, interval):
 
 
 def main():
-    broker, market = clients()
+    import argparse
+    from finance_ai.config import Settings
+    from finance_ai.providers.alpaca_data import AlpacaMarketData
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--original-sip", action="store_true", help="Reproduce the earlier seven-session consolidated replay")
+    args = parser.parse_args()
+    broker, _ = clients()
+    settings = Settings.from_env()
+    market = AlpacaMarketData(settings.alpaca_api_key, settings.alpaca_secret_key,
+                              "sip" if args.original_sip else settings.alpaca_data_feed)
+    print("Replay feed", market.feed, flush=True)
     plan = read("config/paper_trial_v1.json")
     age = plan["max_quote_age_seconds"]
     ROOT.mkdir(exist_ok=True)
-    for day in broker.calendar("2026-12-14", "2026-12-22"):
+    end = "2026-12-22" if args.original_sip else "2026-12-23"
+    for day in broker.calendar("2026-12-14", end):
         start = datetime.fromisoformat(day["date"]+"T"+day["open"]).replace(tzinfo=NY)
         start += timedelta(minutes=plan["entry_window_start_minutes_after_open"])
         seconds = 60*(plan["entry_window_end_minutes_after_open"]-plan["entry_window_start_minutes_after_open"])
