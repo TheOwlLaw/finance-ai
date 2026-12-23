@@ -2067,3 +2067,11 @@ The December 23 NVDA close led SOXX by 2.011 percentage points and SPY by 4.334 
 Run python -m analysis.chip_reversal on the research PC. The original five-day schedule had seven first days at least as strong against both funds. One ended behind both. Across five overlapping schedules the comparable counts ranged from six to thirteen per schedule. For a separate count, scan every start in chronological order and skip the next four starts after each qualifying close. Of 42 nonoverlapping periods, six ended behind both funds by day five. Two of seven since 2024 did so.
 
 Buying at the next open excludes the initial jump and the subsequent overnight move. Nvidia beat both funds in 19 of 42 such four-session holds, with median excess of +0.078 points vs SOXX and −0.530 points vs SPY. Each fund incurs 0.10% per side. These price comparisons include unrelated news environments. The original five-session downside forecast remains unchanged and no order follows from this check.
+
+### December 23 momentum rank stress test
+
+Run python -m analysis.momentum_paths on the research PC. The verified December 23 snapshot ranks DBC first at +8.84% over 126 sessions, ahead of SPY at +0.59%. DBC gained 23.23% over the first 63 sessions and lost 11.68% over the second 63. With all eight prices held flat the first change of leader occurs after 17 sessions as old returns leave the window.
+
+Append each historical sequence of 21 joint close-to-close returns to the same December 23 history and recompute the rolling rank daily. In 129 nonoverlapping sequences counted backward from October 30, 2026, DBC ranked first in 129 at day five, 118 at day ten, 67 at day fifteen and 54 at day 21. Only 14 sequences retained DBC throughout. QQQ finished first in 41. Across the 21 overlapping start schedules DBC finished first in 35.7% to 46.5% of scenarios.
+
+This is a sensitivity test conditional on the current lookback. Historical paths are not probability forecasts. Ranking first is distinct from a profitable trade. The paper study keeps its original 21-session rotation.
