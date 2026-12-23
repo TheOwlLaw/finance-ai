@@ -20,16 +20,59 @@ def spans(xml):
     return result
 
 
+def transitions(xml):
+    """Pair adjacent Modern Standby events in Windows newest-first output."""
+    result = {"standby": [], "boots": [], "jumps": []}
+    pending = None
+    for event in reversed(list(ElementTree.fromstring(xml))):
+        system = event.find("./{*}System")
+        try:
+            code = system.findtext("{*}EventID")
+            stamp = datetime.fromisoformat(system.find("{*}TimeCreated").attrib["SystemTime"].replace("Z", "+00:00"))
+            if not stamp.tzinfo:
+                raise ValueError("Missing timezone")
+        except (KeyError, AttributeError, ValueError):
+            pending = None
+            continue
+        key = event.findtext("./{*}EventData/{*}Data[@Name='ScenarioInstanceIdV2']")
+        if code == "1":
+            fields = {d.get("Name"): d.text for d in event.findall("./{*}EventData/{*}Data")}
+            try:
+                old, new = (datetime.fromisoformat(fields[name].replace("Z", "+00:00"))
+                            for name in ("OldTime", "NewTime"))
+                if old.tzinfo and new.tzinfo and (new - old).total_seconds() >= 60:
+                    result["jumps"].append((old, new))
+                    pending = None
+            except (KeyError, AttributeError, ValueError):
+                pending = None
+            continue
+        if code == "12":
+            result["boots"].append(stamp)
+        if code == "507" and pending and key == pending[0] and pending[1] < stamp:
+            result["standby"].append((pending[1], stamp))
+        pending = (key, stamp) if code == "506" and key else None
+    return result
+
+
+def local_transitions():
+    query = ("*[System[(Provider[@Name='Microsoft-Windows-Kernel-Power'] and (EventID=506 or EventID=507))"
+             " or (Provider[@Name='Microsoft-Windows-Kernel-General'] and (EventID=12 or EventID=13 or EventID=1))]]")
+    return _read(query, transitions)
+
+
 def local_sleep():
+    return _read("*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]", spans)
+
+
+def _read(query, parse):
     if os.name != "nt":
         return None
-    query = "*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]"
     try:
         command = Path(os.environ["SystemRoot"]) / "System32" / "wevtutil.exe"
         xml = subprocess.check_output(
             [str(command), "qe", "System", "/q:" + query, "/c:256", "/rd:true", "/f:xml", "/e:Events"],
             timeout=8, stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
-        return spans(xml)
+        return parse(xml)
     except (KeyError, OSError, subprocess.SubprocessError, ElementTree.ParseError):
         return None
 

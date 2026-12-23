@@ -75,6 +75,12 @@ def local_sleep_history():
     return local_sleep()
 
 
+@st.cache_data(ttl=900)
+def local_transition_history():
+    from .power_evidence import local_transitions
+    return local_transitions()
+
+
 def show_openings(database_path, root, trial_id):
     from .power_evidence import overlap
     from .timeutils import parse_timestamp
@@ -95,11 +101,20 @@ def show_openings(database_path, root, trial_id):
                    "Confirmed restrictions have a first or last observation inside it. "
                    "Uncertain restrictions span the window without an exact observation inside it.")
         intervals = local_sleep_history()
+        events = local_transition_history()
+        st.caption("Modern Standby uses matched start and end events. A recorded boot means Windows started during the window. Clock gaps show forward adjustments of at least one minute, which do not establish sleep.")
         st.caption("Sleep overlap uses the last 256 Windows wake records on this dashboard host. Missing records cannot establish uptime. Refreshes every 15 minutes.")
         st.dataframe([{"Session": r["session"], "Polls": r["poll_starts"],
                        "Portfolio checks": r["window_marks"],
                        "Confirmed restrictions": ", ".join(r["window_blocks"]).replace("_", " ") or "--",
                        "Uncertain restrictions": ", ".join(r["uncertain_blocks"]).replace("_", " ") or "--",
+                       "Clock gap": overlap(events["jumps"] if events else None,
+                                            parse_timestamp(r["window_start"]), parse_timestamp(r["window_end"])),
+                       "Modern Standby": overlap(events["standby"] if events else None,
+                                                 parse_timestamp(r["window_start"]), parse_timestamp(r["window_end"])),
+                       "Boot recorded": ("Unavailable" if events is None else
+                                         "Yes" if any(parse_timestamp(r["window_start"]) <= t <= parse_timestamp(r["window_end"])
+                                                      for t in events["boots"]) else "None found"),
                        "Sleep overlap": overlap(intervals, parse_timestamp(r["window_start"]),
                                                 parse_timestamp(r["window_end"])),
                        "Target": r["target"], "Decision": r["decision_status"] or "—",
