@@ -499,6 +499,37 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(status,'completed')
         self.assertEqual(self.cycle()['status'],'liquidating')
 
+    def test_stop_claim_crosses_early_close(self):
+        self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
+        self.broker.now = NOW.replace(hour=17, minute=59, second=59)
+        clock = [self.broker.now]
+        calendar = self.broker.calendar
+        claim = self.trial._claim_submission
+        submitted = self.broker.submit_calls
+
+        def short_day(start, end):
+            rows = calendar(start, end)
+            rows[-1]["close"] = "13:00"
+            return rows
+
+        def pause(*args):
+            result = claim(*args)
+            clock[0] += timedelta(seconds=1)
+            return result
+
+        with patch.object(self.broker, "calendar", side_effect=short_day), patch.object(
+                self.trial, "_claim_submission", side_effect=pause), patch.object(
+                self.trial, "_clock_time", side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result["status"], "risk_gate_blocked")
+        self.assertIn("session", result["reason"])
+        self.assertEqual(self.broker.submit_calls, submitted)
+        self.assertEqual(self.trial.state()["status"], "stopping")
+        self.broker.now = NOW + timedelta(days=1)
+        self.assertEqual(self.cycle()["status"], "missed_window")
+        self.assertEqual(self.cycle()["status"], "liquidating")
+        self.assertEqual(self.broker.submit_calls, submitted+1)
+
     def test_stop_liquidates_both_legs_and_does_not_restart(self):
         self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
         self.assertEqual(self.cycle()['status'],'liquidating')

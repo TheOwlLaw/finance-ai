@@ -513,6 +513,9 @@ class ProspectivePaperTrial:
             self._require_fresh(stamps, reference)
             if reference >= expires:
                 raise TrialGateError('trial lease expired before dispatch')
+            # Stop exits bypass the entry window but still require a regular session.
+            if not self._session_open <= reference < self._session_close:
+                raise TrialGateError('outside regular session before dispatch')
             if status != 'stopping':
                 minute = (reference-self._session_open).total_seconds()/60
                 if not self.plan['entry_window_start_minutes_after_open'] <= minute <= self.plan['entry_window_end_minutes_after_open']:
@@ -636,6 +639,7 @@ class ProspectivePaperTrial:
         if not opened<=current<closed:
             raise ValueError('broker open flag disagrees with calendar session hours')
         self._session_open=opened
+        self._session_close=closed
         minute=(current-opened).total_seconds()/60
         in_window=self.plan['entry_window_start_minutes_after_open']<=minute<=self.plan['entry_window_end_minutes_after_open']
         pending=[row for row in self.orders() if row['status'] not in TERMINAL]
