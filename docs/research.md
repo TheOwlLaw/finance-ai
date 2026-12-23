@@ -2031,3 +2031,9 @@ The December 23 sector search returned 100 headlines. The screen counted 24 dist
 The frozen forecast in analysis/sector_event_dec24.json requires the absolute difference between SOXX and SPY open-to-close percentage returns to exceed 1.4004872864685047 percentage points. The comparison uses the median of 20 completed sessions ending December 22. December 24 is a short session, so the exposure time differs from most baseline days. This tests attention only. It makes no direction or profitability claim and submits no orders.
 
 Run python -m analysis.sector_event on the original PC after 13:16 Eastern on December 24 to verify the archives and score the outcome. The optional --watch process checks every 15 minutes until successful. Its local research_runs/chip-sector-v1 directory holds the original public feed snapshot and the adjusted price data.
+
+### Semiconductor session-length comparison
+
+Run python -m analysis.sector_hours to reproduce historical context from the adjusted panel and broker calendar. All 2,756 dates matched. After excluding 21 warm-up sessions, the fixed December forecast threshold was exceeded on 467 of 2,713 full sessions and 2 of 22 shortened sessions. Both shortened sessions were July 3 dates in 2017 and 2018. The median absolute gap was 0.6228 percentage points for full days and 0.4822 for short days.
+
+For a comparison using only historical information, calculate a separate median for each day using 20 sessions ending two sessions earlier. The gap beat that moving threshold on 1,354 full days and six shortened days. None of the five December 24 sessions cleared either threshold. These samples include days without policy news and do not estimate its causal effect. The original forecast remains fixed.

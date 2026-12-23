@@ -566,6 +566,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
 
     from .chip_report import render_chip
     render_chip(Path(project_root))
+    from .sector_report import render_sector
+    render_sector(Path(project_root))
     from .downside_report import render_downside
     render_downside(Path(project_root))
     from .weekly_report import render_week
