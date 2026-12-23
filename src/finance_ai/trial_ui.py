@@ -179,6 +179,14 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.info('This trial has ended. It will not restart automatically.')
     elif step.get('status')=='waiting_market_open' and step.get('next_open'):
         st.info('Waiting for market open. Next entry window: '+window_text(step['next_open'],plan),icon=':material/schedule:')
+        if report['status']=='armed' and not report.get('first_session'):
+            from .entry_report import summary as entry_summary
+            try:
+                note = entry_summary(root, step['next_open'], utc_now(), plan)
+                if note:
+                    (st.warning if note[0]=='warning' else st.caption)(note[1])
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                st.warning("Unable to verify the next entry check.")
     elif step.get('status') == 'entry_window_elapsed':
         st.warning('The entry window has closed with a rebalance still due. The worker will check again next session.')
     elif step.get('status') in ('risk_gate_blocked','global_execution_blocked','error','unresolved_order_waiting'):

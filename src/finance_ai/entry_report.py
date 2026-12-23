@@ -1,0 +1,55 @@
+"""Read only the current opening's local preflight. Never authorize an order."""
+from datetime import timedelta
+import json
+from zoneinfo import ZoneInfo
+
+from .timeutils import parse_timestamp
+
+NY = ZoneInfo("America/New_York")
+CHECKS = {
+    "account_matches": "account identity",
+    "account_active": "account status",
+    "execution_enabled": "execution controls",
+    "account_usd": "account currency",
+    "within_daily_loss_limit": "daily loss limit",
+    "buying_power_sufficient": "combined buying power",
+    "order_and_position_limits_sufficient": "order and position limits",
+    "candidate_assets_fractionable": "fractional trading",
+    "no_existing_candidate_exposure": "existing positions or orders",
+    "no_unresolved_trial_orders": "unresolved trial orders",
+}
+
+
+def summary(root, next_open, now, plan):
+    opening = parse_timestamp(next_open).astimezone(NY)
+    path = root/"logs"/opening.strftime("entry-%Y%m%d.log")
+    if now >= opening or not path.exists():
+        return None
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    first = json.loads(lines[0])
+    due = parse_timestamp(first["due"])
+    if parse_timestamp(first["opening"]) != opening or not due < opening:
+        raise ValueError("Unexpected preflight window")
+    if len(lines) == 1 or not lines[-1].startswith("{"):
+        if now >= due + timedelta(minutes=10):
+            return "warning", "No completed readiness check found. Review the worker before entry."
+        if now >= due:
+            return "caption", "Waiting for the readiness check result."
+        return "caption", "Readiness check scheduled for " + due.astimezone(NY).strftime("%b %d at %H:%M %Z")
+    report = json.loads(lines[-1])
+    checked = parse_timestamp(report["checked"])
+    if (not due <= checked <= now or parse_timestamp(report["next_open"]) != opening or
+            report["signal_session"] != due.astimezone(NY).date().isoformat() or
+            report["quote"] != "pending_entry_window"):
+        raise ValueError("Unverified preflight")
+    failed = report["failed"]
+    if report["status"] == "preflight_blocked" and failed:
+        return "warning", "Readiness check blocked by " + ", ".join(CHECKS[k] for k in failed) + "."
+    if report["status"] != "preflight_passed" or failed != []:
+        raise ValueError("Conflicting checks")
+    target = report["target"]
+    if target is not None and target not in plan["strategy"]["symbols"]:
+        raise ValueError("Unexpected candidate")
+    return "caption", (f"Preliminary selection · {target or 'Cash'} against {plan['benchmark']}. "
+                       f"Account checks passed {checked.astimezone(NY):%b %d at %H:%M %Z}. "
+                       "Quotes and trading limits will be checked again at entry.")

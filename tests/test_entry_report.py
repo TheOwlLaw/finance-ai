@@ -1,0 +1,44 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+import json
+
+from finance_ai.entry_report import parse_timestamp, summary
+
+
+class Readiness(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        (self.root/"logs").mkdir()
+        self.path = self.root/"logs/entry-20261224.log"
+        self.opening = "2026-12-24T14:30:00Z"
+        self.header = dict(due="2026-12-23T21:17:00Z", opening=self.opening)
+        self.result = dict(checked="2026-12-23T21:18:00Z", status="preflight_passed",
+                           signal_session="2026-12-23", target="DBC", next_open=self.opening,
+                           quote="pending_entry_window", failed=[])
+
+    def read(self, *rows, now="2026-12-23T21:20:00Z"):
+        self.path.write_text(chr(10).join(json.dumps(r) for r in (self.header, *rows)))
+        return summary(self.root, self.opening, parse_timestamp(now),
+                       dict(strategy=dict(symbols=["DBC"]), benchmark="SPY"))
+
+    def test_pending_overdue_and_expired(self):
+        self.assertIn("scheduled", self.read(now="2026-12-23T21:05:00Z")[1])
+        self.assertIn("Waiting", self.read()[1])
+        self.assertEqual(self.read(now="2026-12-23T22:00:00Z")[0], "warning")
+        self.assertIsNone(self.read(self.result, now=self.opening))
+
+    def test_checked_and_blocked(self):
+        self.assertIn("DBC", self.read(self.result)[1])
+        blocked = dict(self.result, failed=["buying_power_sufficient"], status="preflight_blocked")
+        self.assertIn("combined buying power", self.read(blocked)[1])
+        with self.assertRaises(ValueError):
+            self.read(dict(blocked, status="preflight_passed"))
+
+    def test_wrong_date_and_future(self):
+        with self.assertRaises(ValueError):
+            self.read(dict(self.result, signal_session="2026-12-22"))
+        with self.assertRaises(ValueError):
+            self.read(self.result, now="2026-12-23T21:17:30Z")
