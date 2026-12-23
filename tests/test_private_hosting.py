@@ -49,7 +49,7 @@ class PrivateHostingTests(unittest.TestCase):
                                  ['FINANCE_AI_USER_AGENT'], 'sec')
             if role in ('form4-forward','form4-liquidity'):
                 self.assertIn('Restart=on-failure', override.read_text().splitlines())
-        for role in ('dal-owner', 'owner-clusters', 'owner-quotes'):
+        for role in ('glng-pair', 'dal-owner', 'owner-clusters', 'owner-quotes'):
             target = role.replace('-', '_')
             self.assertEqual(module.command(role)[1:], ['-m', 'analysis.' + target, '--watch'])
             if role != 'owner-quotes':
