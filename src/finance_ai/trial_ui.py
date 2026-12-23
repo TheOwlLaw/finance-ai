@@ -132,6 +132,11 @@ def commodity_panel(project_root):
             st.warning(f"Waiting for local results from {data['missing_since']}. The tracker checks every 15 minutes.")
         if data.get("late_inputs"):
             st.warning("Ineligible for a prospective pass. Late inputs for " + ", ".join(data["late_inputs"]))
+            reviews = data.get("late_reviews")
+            if reviews:
+                st.caption(f"Late inputs coincided with {len(reviews['challenger'])} scheduled "
+                           f"commodity decisions and {len(reviews['rotation'])} rotation decisions. "
+                           "All late inputs count against the study, including those during fixed holds.")
         if rows:
             st.write(f"Cumulative returns through {data['through']}")
             st.dataframe(rows, hide_index=True)

@@ -22,7 +22,9 @@ class CommodityPanelTests(unittest.TestCase):
     def test_late_results(self):
         scores = {fee:dict(challenger=.025, rotation=.01, spy=.02) for fee in ("10","30")}
         app = self.render(completed=63, through="2027-03-23", scores=scores,
-                          status="complete", passed=False, late_inputs=["2026-12-22"])
+                          status="complete", passed=False, late_inputs=["2026-12-22"],
+                          late_reviews={"rotation": [], "challenger": []})
+        self.assertTrue(any("0 scheduled commodity decisions" in c.value for c in app.caption))
         self.assertIn("Ineligible", app.warning[0].value)
         self.assertEqual(app.dataframe[0].value["Switch vs SPY"].tolist(), ["+0.50 pp"]*2)
         self.assertIn("did not meet", app.markdown[-1].value)

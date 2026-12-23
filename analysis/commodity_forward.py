@@ -60,7 +60,7 @@ def register():
     print(digest(record), record["initial"], cal[-1]["date"])
 
 
-def score(days, bars, calls):
+def schedules(days, calls):
     if len(calls) < len(days) or not days:
         raise ValueError("Missing calls")
     rotation, switch = {}, {}
@@ -73,6 +73,11 @@ def score(days, bars, calls):
             switch[d] = (target, False)
             if target == "DBC":
                 unlock = i + PLAN["hold"]
+    return rotation, switch
+
+
+def score(days, bars, calls):
+    rotation, switch = schedules(days, calls)
     results = {}
     for fee in PLAN["fees"]:
         base = simulate(days, bars, rotation, fee)
@@ -151,6 +156,13 @@ def refresh(*, read_only_root=None):
         if i+1 < len(trial) and observed >= stamp(trial[i+1],"open"):
             late.append(trial[i+1]["date"])
         result = dict(status="tracking", through=record["day"], late_inputs=list(late), scores=record["scores"])
+    if late:
+        known = [r["date"] for r in trial[:len(calls)]]
+        rotation, switch = schedules(known, calls)
+        result["late_reviews"] = {
+            "rotation": [d for d in late if d in rotation],
+            "challenger": [d for d in late if d in switch],
+        }
     if len(calls) == len(trial)+1:
         result.update(status="complete", passed=not late and all(
             r["challenger"] > max(r["spy"],r["rotation"]) for r in result["scores"].values()))

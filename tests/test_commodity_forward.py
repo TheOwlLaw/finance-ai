@@ -6,6 +6,15 @@ from analysis import commodity_forward as study
 
 
 class ForwardTests(TestCase):
+    def test_fixed_hold_and_daily_eligibility(self):
+        days = list(range(45))
+        calls = [dict(rotation="SPY", confirmed="DBC" if d in (0, 1, 23) else "SPY")
+                 for d in days]
+        rotation, switch = study.schedules(days, calls)
+        self.assertEqual(list(rotation), [0, 21, 42])
+        self.assertEqual(list(switch), [0, 21, 22, 23, 44])
+        self.assertEqual(switch[21], ("SPY", False))
+
     def test_first_rebalance_and_costs(self):
         days = list(range(22))
         bars = {s: {d: {"o":1, "c":1} for d in days} for s in ("SPY","DBC")}
@@ -32,6 +41,8 @@ class ForwardTests(TestCase):
             result = study.refresh()
             self.assertEqual(result["status"],"complete")
             self.assertEqual(len(result["late_inputs"]),62)
+            self.assertEqual(result["late_reviews"]["rotation"],
+                             [calendar[127+i]["date"] for i in (21, 42)])
             self.assertFalse(result["passed"])
             self.assertEqual(study.refresh(),result)
             clients.assert_called_once()
