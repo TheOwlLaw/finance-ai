@@ -184,6 +184,37 @@ class PaperTrialTests(unittest.TestCase):
             self.assertFalse(result['checks'][key])
         self.assertEqual(self.broker.submit_calls,0)
 
+    def test_first_buy_requires_enough_power_for_both_legs(self):
+        self.arm()
+        account = dict(self.broker.account(), buying_power='150')
+        with patch.object(self.broker, 'account', return_value=account):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+        account['buying_power'] = '199.80'
+        with patch.object(self.broker, 'account', return_value=account):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+        account['buying_power'] = '99.90'
+        with patch.object(self.broker, 'account', return_value=account):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
+    def test_two_spy_legs_share_one_position_limit(self):
+        self.history.favorite = 'SPY'
+        self.arm()
+        self.executor.limits = PaperRiskLimits(200, 150, 1000)
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_cash_signal_requires_only_control_power(self):
+        with patch("finance_ai.paper_trial.choose_target", return_value=None), patch.object(
+                self.broker, 'account', return_value=dict(self.broker.account(), buying_power='100')):
+            self.arm()
+            self.assertEqual(self.cycle()['status'], 'submitted')
+        self.assertEqual(self.broker.submit_calls, 1)
+        self.assertEqual(self.trial.orders()[0]['symbol'], 'SPY')
+
     def test_invalid_account_blocks_initial_and_pending_buys(self):
         self.arm()
         for field, value in (('last_equity', None), ('equity', 'NaN'), ('buying_power', 'inf'),

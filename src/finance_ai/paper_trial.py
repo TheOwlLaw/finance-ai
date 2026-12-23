@@ -511,7 +511,7 @@ class ProspectivePaperTrial:
         self._reserve([row['symbol']],current)
         stamps = []
         if row['side'] == 'buy' and trial_state['first_session'] is None:
-            stamps.extend(self._check_initial_pair(row, current))
+            stamps.extend(self._check_initial_pair(row, current, power))
         quote = self._validated_quote(row['symbol'],current)
         stamps.append(quote[2])
         if row['side']=='sell':
@@ -548,10 +548,11 @@ class ProspectivePaperTrial:
                 c.execute("UPDATE paper_trial_orders SET status='unknown',updated_at=? WHERE client_order_id=? AND status='submitting' AND broker_order_id IS NULL",(isoformat(current),row['client_order_id']))
             raise
 
-    def _check_initial_pair(self, order, current):
+    def _check_initial_pair(self, order, current, buying_power):
         # A first entry should not begin with a known-invalid counterpart.
         # The second submission still runs the usual checks independently.
-        if any(book['positions'] for book in self.books().values()):
+        books = self.books()
+        if any(book['positions'] for book in books.values()):
             return []
         with self.database.connect() as connection:
             decision = connection.execute(
@@ -560,7 +561,22 @@ class ProspectivePaperTrial:
             ).fetchone()
         if decision is None:
             raise ValueError('First-entry order has no stored trial decision')
-        counterparts = {decision['target'], self.plan['benchmark']} - {None, order['symbol']}
+        targets = {'strategy': decision['target'], 'control': self.plan['benchmark']}
+        if targets[order['leg']] != order['symbol']:
+            raise ValueError('initial order differs from signal evidence')
+        required = {}
+        for leg, symbol in targets.items():
+            if symbol is None:
+                continue
+            amount = order['notional'] if leg == order['leg'] else self._entry_notional(books[leg]['cash'])
+            if not 1 <= amount <= self.executor.limits.max_order_notional:
+                raise TrialGateError('initial pair exceeds paper order limits')
+            required[symbol] = required.get(symbol, 0) + amount
+        if sum(required.values()) > buying_power:
+            raise TrialGateError('insufficient buying power for initial pair')
+        if max(required.values()) > self.executor.limits.max_position_notional:
+            raise TrialGateError('combined initial position exceeds paper limit')
+        counterparts = set(required) - {order['symbol']}
         stamps = []
         for symbol in sorted(counterparts):
             asset = self.broker.asset(symbol)
