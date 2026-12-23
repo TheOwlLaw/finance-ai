@@ -2246,3 +2246,27 @@ start offsets. These are simulated returns.
 On December 23, 2026 both rules selected DBC. Over the last 21 sessions
 DBC gained 0.67% versus 2.01% for SPY. The earlier 105 sessions accounted
 for most of DBC's 8.84% full-period gain. Retain the original trial rule.
+
+### Positive DBC month behind SPY
+
+Run `python -m analysis.dbc_relative` with both cached panels. This
+exploratory rule arose from the December 23 selection. Require DBC to
+win the original 126-session ranking while gaining less than SPY over
+the last 21 sessions and still gaining in absolute terms. Starting at
+the first qualifying next open, hold for 21 open-to-open intervals
+and skip overlapping starts. Both assets pay 10 bp per side.
+
+| Entry period | DBC wins | Median vs SPY | Mean vs SPY | Worst vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2007–2016 | 6/6 | +1.78 pp | +2.87 pp | +0.05 pp |
+| 2017–October 2026 | 8/14 | +0.64 pp | -0.39 pp | -12.05 pp |
+
+The later mean was -1.44 pp without the best observation and +0.51 pp
+without the worst. Charging DBC 30 bp while keeping SPY at 10 bp left
+7 wins in 14 later windows. These small samples cluster in a few years.
+
+Separately, substitute SPY on qualifying scheduled rebalances and
+compare cumulative net returns over all 21 overlapping start offsets.
+With 10 bp per fill on both strategies, the median change was -6.76 pp
+in the earlier period and +2.05 pp in the later one. At 30 bp these
+changes were -7.29 and -3.39 pp. Retain the original paper rule.
