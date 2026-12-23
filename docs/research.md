@@ -2037,3 +2037,11 @@ Run python -m analysis.sector_event on the original PC after 13:16 Eastern on De
 Run python -m analysis.sector_hours to reproduce historical context from the adjusted panel and broker calendar. All 2,756 dates matched. After excluding 21 warm-up sessions, the fixed December forecast threshold was exceeded on 467 of 2,713 full sessions and 2 of 22 shortened sessions. Both shortened sessions were July 3 dates in 2017 and 2018. The median absolute gap was 0.6228 percentage points for full days and 0.4822 for short days.
 
 For a comparison using only historical information, calculate a separate median for each day using 20 sessions ending two sessions earlier. The gap beat that moving threshold on 1,354 full days and six shortened days. None of the five December 24 sessions cleared either threshold. These samples include days without policy news and do not estimate its causal effect. The original forecast remains fixed.
+
+### December momentum entry price replay
+
+The 126-session rule selected DBC for each December 10–23 morning using prior closes. The ten historical windows all had an eligible IEX pair on the first five-second recheck or one second later. All ten matched consolidated SIP asks within the time and spread checks. This assumes checks every second. Worker timing, actual orders and fills can differ.
+
+For each morning subtract SPY's opening-price-to-IEX-ask change from DBC's. The median absolute difference was 23.25 basis points, ranging in signed terms from −47.73 to +40.24. The same comparison using simultaneous SIP asks instead of opening prices had a median absolute difference of 0.49 basis points. Timing mattered more in this sample than feed choice. Neither measure is a broker fill cost. Keep the fixed paper gates and avoid using opening prints as proxy fills.
+
+Run python -m analysis.momentum_entry with each of research_runs/opening-quotes-44372c11a59718ec.json and research_runs/opening-quotes-57645d9938d12e3a.json on the research PC. The original captures decoded UTF-8 punctuation as Windows-1252. The replay verifies the original digest and checks that only the limitations text differs from the current plan.

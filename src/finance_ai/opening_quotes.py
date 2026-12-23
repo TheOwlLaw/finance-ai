@@ -126,7 +126,7 @@ def main():
     if last>utc_now().astimezone(NY).date():
         raise ValueError('Future session')
 
-    plan = json.loads(Path('config/paper_trial_v1.json').read_text())
+    plan = json.loads(Path('config/paper_trial_v1.json').read_bytes())
     settings = Settings.from_env()
     auth = settings.alpaca_api_key,settings.alpaca_secret_key
     market = AlpacaMarketData(*auth,'iex')
