@@ -125,7 +125,7 @@ All research collector children explicitly disable automatic paper trading. Only
 
 Before any approved cutover, stop local writers and preserve the five Form 4 archives separately.
 The watcher snapshot does not include them. Transfer only the reviewed data under
-`research_runs/{form4-intake,form4-screen-v1,form4-daily-v1,form4-forward-v1,form4-liquidity}`
+`research_runs/{form4-intake,form4-screen-v1,form4-daily-v1,form4-last-v1,form4-forward-v1,form4-liquidity}`
 and `data/ownership_tickers.json` alongside the ledger. With writers stopped on both hosts, run
 `python deploy/private/form4_check.py` from each checkout with its project environment.
 Require the same file count and digest before starting collectors. This offline comparison

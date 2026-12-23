@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 from time import sleep
 import sys
+from uuid import uuid4
 
 from .afternoon_breadth import load, store
 from .form4_forward import clients
@@ -59,9 +60,40 @@ def score(call, quotes):
     return result
 
 
-def history(root=Path('.'), market=None):
+LAST = Path('research_runs/form4-last-v1')
+
+
+def save_last(folder, call, clock=utc_now):
+    """Keep a separate last complete screen, never revise the first call."""
+    day = call['day']
+    captured = parse_timestamp(call['captured'])
+    if call != register(call['screen'], day, captured):
+        raise ValueError('Invalid last screen')
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (day['date'] + '.json')
+    if path.exists():
+        old = load(path)
+        if old['day'] != day:
+            raise ValueError('Changed calendar')
+        if parse_timestamp(old['screen']['checked']) >= parse_timestamp(call['screen']['checked']):
+            return False
+    if path.with_suffix('.quotes.json').exists():
+        raise ValueError('Already scored')
+    temp = folder / (uuid4().hex + '.tmp')
+    try:
+        store(temp, call)
+        if not captured <= clock() < stamp(day, 'open') - BUFFER:
+            return False
+        temp.replace(path)
+        return True
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def history(root=Path('.'), market=None, *, last=False):
     rows = []
-    for path in sorted((root/ROOT).glob('????-??-??.json'), reverse=True):
+    folder = LAST if last else ROOT
+    for path in sorted((root/folder).glob('????-??-??.json'), reverse=True):
         call = load(path)
         day = call['day']
         if (path.stem != day['date'] or
@@ -76,7 +108,10 @@ def history(root=Path('.'), market=None):
                             entry=sample(market, stamp(day, 'open') + timedelta(minutes=5), symbols),
                             exit=sample(market, close - timedelta(seconds=5), symbols)))
         result = score(call, load(out)) if out.exists() else {}
-        rows.append({'Session': path.stem, 'Frozen UTC': call['captured'],
+        if last and utc_now() < stamp(day, 'open') - BUFFER:
+            result = dict(status='Provisional')
+        rows.append({'Session': path.stem, 'Captured UTC': call['captured'],
+                     'Companies': len(call['screen']['picks']),
                      'Picks': ', '.join(call['targets']) or 'Cash',
                      'Status': result.get('status', 'Awaiting quotes' if ready else 'Pending'),
                      'Strategy %': result['value']-100 if 'value' in result else None,
@@ -94,7 +129,7 @@ def cycle():
         path = ROOT/(date+'.json')
         latest = SCREEN/'latest.json'
         if (not clock['is_open'] and utc_now() < opening-BUFFER and
-                latest.exists() and not path.exists()):
+                latest.exists()):
             day, = broker.calendar(date, date)
             screen = load(latest)
             now = utc_now()
@@ -102,9 +137,13 @@ def cycle():
                 raise ValueError('Clock mismatch')
             if screen['session'] == date:
                 ROOT.mkdir(parents=True, exist_ok=True)
-                store(path, register(screen, day, now))
+                call = register(screen, day, now)
+                if not path.exists():
+                    store(path, call)
+                save_last(LAST, call)
     finally:
         print(history(market=market)[:1], flush=True)
+        print("Last screen", history(market=market, last=True)[:1], flush=True)
 
 
 if __name__ == '__main__':

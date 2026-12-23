@@ -657,6 +657,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             if frozen:
                 st.caption('First complete screen frozen before the cutoff. Simulated ask-to-bid returns. Cash days measure sitting out. Later filings can change the live list below.')
                 st.dataframe(frozen, hide_index=True)
+            last = history(Path(project_root), last=True)
+            if last:
+                st.caption('Last complete screen captured before 09:15 Eastern. Provisional rows can change until that cutoff. This comparison uses the same liquidity and pricing rules.')
+                st.dataframe(last, hide_index=True)
             missing = missing_sessions(Path(project_root), frozen, utc_now())
             if missing:
                 st.warning("No forecast was recorded before the cutoff for " + ", ".join(missing)

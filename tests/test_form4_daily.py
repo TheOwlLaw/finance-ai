@@ -42,3 +42,37 @@ class DailyTest(unittest.TestCase):
         self.assertNotIn('gap', score(call, quotes))
         end['ABC'] = dict(q, bid=102, ask=102.01)
         self.assertAlmostEqual(score(call, quotes)['gap'], 1.01)
+
+class LastScreenTests(unittest.TestCase):
+    def test_only_newer_complete_calls_before_cutoff(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from finance_ai import form4_daily as daily
+
+        day = dict(date="2026-12-24", open="09:30", close="13:00")
+        def call(t, symbol):
+            screen = dict(session=day["date"], checked=t, picks={symbol: {"1": t}},
+                          rows=[dict(Symbol=symbol, Passes=3, Result="Review")])
+            return register(screen, day, parse_timestamp(t))
+
+        a = call("2026-12-24T13:00:00Z", "ABC")
+        b = call("2026-12-24T14:00:00Z", "DEF")
+        c = call("2026-12-24T14:14:00Z", "XYZ")
+        now = parse_timestamp("2026-12-24T14:14:30Z")
+        cutoff = parse_timestamp("2026-12-24T14:15:00Z")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / daily.LAST
+            (root / daily.ROOT).mkdir(parents=True)
+            daily.store(root / daily.ROOT / "2026-12-24.json", a)
+            self.assertTrue(daily.save_last(folder, a, lambda: now))
+            self.assertTrue(daily.save_last(folder, b, lambda: now))
+            self.assertFalse(daily.save_last(folder, a, lambda: now))
+            self.assertFalse(daily.save_last(folder, c, lambda: cutoff))
+            self.assertEqual(daily.history(root)[0]["Picks"], "ABC")
+            with patch.object(daily, "utc_now", return_value=now):
+                self.assertEqual(daily.history(root, last=True)[0]["Status"], "Provisional")
+            with patch.object(daily, "utc_now", return_value=cutoff):
+                row = daily.history(root, last=True)[0]
+                self.assertEqual((row["Picks"], row["Status"]), ("DEF", "Pending"))
