@@ -57,3 +57,15 @@ class TransitionTests(TestCase):
                 </EventData></Event></Events>""")
             self.assertEqual(len(result["jumps"]), count)
             self.assertEqual(result["standby"], [])
+
+class DelayTests(TestCase):
+    def test_overlapping_records_and_window_edges(self):
+        from finance_ai.power_evidence import sleep_minutes
+        start = datetime(2026, 12, 17, tzinfo=timezone.utc)
+        def at(m):
+            return start + timedelta(minutes=m)
+        intervals = [(at(8), at(20)), (at(-1), at(4)), (at(1), at(6)), (at(3), at(2))]
+        self.assertEqual(sleep_minutes(intervals, start, at(10)), 8)
+        self.assertEqual(sleep_minutes([], start, at(10)), 0)
+        self.assertIsNone(sleep_minutes(None, start, at(10)))
+        self.assertIsNone(sleep_minutes(intervals, at(10), start))

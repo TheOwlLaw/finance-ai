@@ -26,16 +26,27 @@ def render(database: Path):
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
     with st.expander("Reported praise for company executives"):
         from .executive_praise import review
+        from .official_statements import successful_searches
+        from .power_evidence import sleep_minutes
+        from .timeutils import parse_timestamp
+        from .trial_ui import local_sleep_history
         st.caption("Secondary headlines only. Praise for an executive does not establish a stock recommendation or a purchase. No orders are generated.")
         try:
             mentions = list(review(database))
+            searches = successful_searches(database, "endorsement")
         except (OSError, sqlite3.Error, ValueError, TypeError):
             st.warning("Unable to verify executive coverage.")
         else:
             if mentions:
+                intervals = local_sleep_history()
+                st.caption("Sleep minutes show overlap with recorded sleep on this dashboard PC. A zero can reflect missing records. Earlier searches do not establish when a publisher indexed a story.")
                 st.dataframe([{"Company": r["symbol"], "Speaker": r["speaker"],
                                "Published UTC": r["published"], "Received UTC": r["observed"],
-                               "Delay (min)": r["delay_minutes"], "Headline": r["headline"],
+                               "Delay (min)": r["delay_minutes"],
+                               "Local sleep (min)": sleep_minutes(intervals, parse_timestamp(r["published"]),
+                                                                   parse_timestamp(r["observed"])),
+                               "Prior endorsement search": receipt_timing(r, searches)["coverage"],
+                               "Headline": r["headline"],
                                "Source": r["url"]} for r in mentions], hide_index=True,
                              column_config={"Source": st.column_config.LinkColumn("Source", display_text="Read")})
             else:

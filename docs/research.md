@@ -2315,3 +2315,12 @@ to crossing the quoted spread.
 The earlier entry was unavailable to the collector. Both are retrospective
 quote simulations. One selected headline offers no evidence of causality
 or repeatable returns. No order was placed.
+
+The local December 17 wake record overlaps 260.4 minutes of the 266.1
+minutes between publication and receipt. The first subsequent recorded
+endorsement search began about 5.5 minutes after wake. The overlap
+cannot establish when the headline first became available from the
+news service. Retain the actual receipt time in every simulation of
+local availability. The dashboard reports the union of clipped sleep
+intervals and the previous completed endorsement search separately.
+These local power records describe only the PC displaying the dashboard.

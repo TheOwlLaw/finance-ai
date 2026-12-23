@@ -259,12 +259,16 @@ def receipt_timing(row, completed):
 
 
 def successful_purchase_searches(database):
+    return successful_searches(database, "purchase")
+
+
+def successful_searches(database, kind):
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
         if 'search_kind' not in {r[1] for r in db.execute('PRAGMA table_info(ingestion_runs)')}:
             return []
         return [stamp for t, in db.execute("""SELECT completed_at FROM ingestion_runs
-            WHERE provider='Market-Moving Statements' AND search_kind='purchase'
-            AND status='ok' AND completed_at IS NOT NULL ORDER BY completed_at DESC""") if (stamp:=parse_timestamp(t))]
+            WHERE provider='Market-Moving Statements' AND search_kind=?
+            AND status='ok' AND completed_at IS NOT NULL ORDER BY completed_at DESC""", (kind,)) if (stamp:=parse_timestamp(t))]
 
 
 def purchase_audit(database, rows):

@@ -85,3 +85,16 @@ def overlap(intervals, start, end):
     if any(a < end and b > start for a, b in intervals):
         return "Partial window"
     return "No overlap found"
+
+def sleep_minutes(intervals, start, end):
+    """Union of recorded sleep intervals clipped to the observation delay."""
+    if intervals is None or start is None or end is None or end < start:
+        return None
+    cursor = start
+    seconds = 0
+    for a, b in sorted(intervals):
+        left, right = max(a, cursor), min(b, end)
+        if left < right:
+            seconds += (right - left).total_seconds()
+            cursor = right
+    return round(seconds / 60, 1)
