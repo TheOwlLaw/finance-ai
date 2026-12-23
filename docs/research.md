@@ -2117,3 +2117,18 @@ for the two usable delayed pairs was 8.42 bp. This omits missed entries,
 slippage and market impact. It cannot validate costs at the opening
 auction. Leave the registered five-session comparison and paper rules
 unchanged.
+
+### DBC and SPY on early closes
+
+Run `python -m analysis.short_session` for all nine 13:00 Eastern closes
+from January 2023 through December 23, 2026 and their preceding full sessions.
+Both consolidated quotes passed at 09:35 on all 18 mornings. Median DBC
+spreads were 4.475 bp on early closes and 4.497 bp on full sessions.
+
+Separately, replay IEX quotes each second from 09:35 through 09:44:59.
+Require both symbols to pass the trial age and spread checks at the sample
+and five seconds later. Of 595 possible starts per morning the median
+passing count was 572 on early closes (minimum 501) and 565 on full days
+(minimum 491). The overlapping samples measure quote availability only.
+They cannot establish fill rates, profitability or a reliable holiday
+effect. Keep the existing entry limits.
