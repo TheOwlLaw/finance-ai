@@ -239,3 +239,27 @@ class CoverageScoreTests(TestCase):
                 row, = scorecard(root,path)
                 self.assertEqual(row['winning_days'], 2)
                 self.assertAlmostEqual(row['without_best_day'], .04)
+
+    def test_sector_and_peer_comparisons_use_complete_disjoint_days(self):
+        import sqlite3
+        from contextlib import closing
+        from finance_ai.headline_study import initialize, matched_sectors, digest
+        with closing(sqlite3.connect(':memory:')) as db:
+            initialize(db)
+            for policy, article, day, symbol, excess, gap in [
+                ('signal','1','a','AMD',.04,.02), ('signal','2','a','MSFT',.02,.01),
+                ('signal','3','b','AMD',-.01,-.01), ('signal','4','c','AMD',.30,None),
+                ('signal','5','c','MSFT',.10,.02),
+                (digest({}),'6','a','AMD',.04,None), (digest({}),'7','a','KO',-.01,None),
+                (digest({}),'8','b','KO',None,None), (digest({}),'9','b','PEP',.01,None)]:
+                db.execute("INSERT INTO headline_calls(policy,article,session,symbol,excess,cohort) VALUES(?,?,?,?,?,?)",
+                           (policy,article,day,symbol,excess,'up' if policy=='signal' else 'comparison'))
+                if gap is not None:
+                    db.execute("INSERT INTO headline_sector(policy,article,fund,gap) VALUES(?,?,'XLK',?)",
+                               (policy,article,gap))
+            r = matched_sectors(db, {}, 'signal', 'up')
+            self.assertEqual((r['paired_days'],r['peer_days'],r['overlaps']), (2,1,1))
+            self.assertAlmostEqual(r['paired_spy'],.01)
+            self.assertAlmostEqual(r['paired_sector'],.0025)
+            self.assertAlmostEqual(r['sector_without_best'],-.01)
+            self.assertAlmostEqual(r['peer_gap'],.04)

@@ -223,6 +223,50 @@ def active_policies(plan):
     return (digest(plan), rating_policy(plan), target_policy(plan), guidance_policy(plan), statement_policy(), OWNERSHIP, DOE, PURCHASE_POLICY, NASA)
 
 
+def matched_sectors(db, plan, policy, cohort):
+    """Keep original cohorts intact. Compare identical complete sessions across benchmarks."""
+    rows = db.execute("""
+        SELECT h.session, h.symbol, h.excess, s.fund, s.gap,
+            EXISTS(SELECT 1 FROM headline_calls c
+                   WHERE c.policy=? AND c.cohort='comparison' AND c.session=h.session
+                   AND c.symbol=h.symbol AND c.policy!=h.policy)
+        FROM headline_calls h LEFT JOIN headline_sector s USING(policy,article)
+        WHERE h.policy=? AND h.cohort=? AND h.session!='duplicate'
+        ORDER BY h.session,h.symbol""", (digest(plan), policy, cohort))
+    days, gaps, overlaps = {}, [], 0
+    for day, symbol, excess, fund, gap, overlap in rows:
+        overlaps += overlap
+        pairs = days.setdefault(day, [])
+        if excess is None or gap is None or not fund or SECTORS.get(symbol) != fund:
+            pairs.append(None)
+        else:
+            gaps.append(gap)
+            pairs.append((excess, gap))
+    peers = {}
+    if cohort != "comparison":
+        for day, avg in db.execute("""
+            SELECT c.session, avg(c.excess) FROM headline_calls c
+            WHERE c.policy=? AND c.cohort='comparison' AND c.session!='duplicate'
+            AND c.symbol IS NOT NULL AND NOT EXISTS(
+                SELECT 1 FROM headline_calls h WHERE h.policy=? AND h.session=c.session
+                AND h.symbol=c.symbol)
+            GROUP BY c.session HAVING count(*)=count(c.excess)""", (digest(plan), policy)):
+            peers[day] = avg
+    spy, sector, peer = [], [], []
+    for day, pairs in days.items():
+        if None not in pairs:
+            spy.append(sum(p[0] for p in pairs)/len(pairs))
+            sector.append(sum(p[1] for p in pairs)/len(pairs))
+            if day in peers:
+                peer.append(spy[-1] - peers[day])
+    return dict(sector_n=len(gaps), sector_mean=sum(gaps)/len(gaps) if gaps else None,
+                paired_days=len(sector), paired_spy=sum(spy)/len(spy) if spy else None,
+                paired_sector=sum(sector)/len(sector) if sector else None,
+                sector_without_best=(sum(sector)-max(sector))/(len(sector)-1) if len(sector)>1 else None,
+                peer_days=len(peer), peer_gap=sum(peer)/len(peer) if peer else None,
+                overlaps=overlaps)
+
+
 def scorecard(root, database):
     """Read archived outcomes even if the latest worker cycle is unavailable."""
     path = archive_path(database)
@@ -240,7 +284,7 @@ def scorecard(root, database):
                 avg(excess) AS day_mean
             FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate'
             GROUP BY policy, cohort, session)
-            SELECT cohort, sum(calls) AS calls, sum(scored) AS scored, sum(retries) AS retries,
+            SELECT policy, cohort, sum(calls) AS calls, sum(scored) AS scored, sum(retries) AS retries,
                 sum(wins) AS wins, count(day_mean) AS scored_days, avg(day_mean) AS daily_excess,
                 sum(scored=calls) AS complete_days,
                 sum(scored>0 AND scored<calls) AS partial_days,
@@ -252,16 +296,14 @@ def scorecard(root, database):
                     /(sum(scored=calls)-1) END AS without_best_day,
                 sum(total)/nullif(sum(scored),0) AS mean_excess
             FROM daily GROUP BY policy, cohort ORDER BY cohort""",active_policies(plan))
-        results = [dict(r,sector_n=0,sector_mean=None) for r in rows]
+        results = [dict(r, sector_n=0, sector_mean=None, paired_days=0, paired_spy=None,
+                        paired_sector=None, sector_without_best=None, peer_days=0, peer_gap=None, overlaps=0) for r in rows]
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='headline_sector'").fetchone():
-            gaps = {r['cohort']: r for r in db.execute("""SELECT cohort,count(gap) AS n,avg(gap) AS avg_gap
-                FROM headline_calls JOIN headline_sector USING(policy,article)
-                WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate' AND excess IS NOT NULL
-                GROUP BY cohort""",active_policies(plan))}
             for r in results:
-                if r['cohort'] in gaps:
-                    group = gaps[r['cohort']]
-                    r.update(sector_n=group['n'],sector_mean=group['avg_gap'])
+                r.update(matched_sectors(db, plan, r.pop("policy"), r["cohort"]))
+        else:
+            for r in results:
+                r.pop("policy")
         return results
 
 

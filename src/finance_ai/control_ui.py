@@ -30,6 +30,7 @@ def curve(snapshot):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def studies(root, path):
+    # Include paired sector and peer comparisons.
     return scorecard(root, str(path))
 
 
@@ -56,6 +57,21 @@ def predictions(root, path):
                                 for name in ("Avg gap (pp)", "Excl. best (pp)")})
     st.caption("Excl. best removes one strongest complete day and averages the rest. A sign change means a single day can reverse the result.")
     st.caption("Unscored includes pending prices and retries. Small samples can change quickly. Research results do not change the fixed trial.")
+
+    with st.expander("How much came from the sector?"):
+        st.caption("Only days with prices for every stock, SPY and each corresponding sector fund. Each day has equal weight. All gaps are percentage points.")
+        def pp(value):
+            return "—" if value is None else f"{100*value:+.2f}"
+        matched = [{"Signal": r["cohort"], "Days": r["paired_days"],
+                    "vs SPY": pp(r["paired_spy"]), "vs sector": pp(r["paired_sector"]),
+                    "Sector excl. best": pp(r["sector_without_best"]),
+                    "Overlaps": r["overlaps"], "Peer days": r["peer_days"],
+                    "vs peers": pp(r["peer_gap"])} for r in rows if r["paired_days"]]
+        if matched:
+            st.dataframe(matched, hide_index=True, width="stretch")
+            st.caption("Overlaps count stock and session matches with the comparison group. Peer returns exclude stocks covered by the same signal policy that day and require complete remaining comparison prices. Peers may belong to other sectors.")
+        else:
+            st.caption("Waiting for complete sector prices.")
 
 
 @st.fragment(run_every=30)
