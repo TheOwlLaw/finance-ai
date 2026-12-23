@@ -426,6 +426,27 @@ class ProspectivePaperTrial:
                 (row['client_order_id'],bid,ask,isoformat(stamp),isoformat(reference),
                  str(getattr(self.market,'feed','unknown'))))
 
+        return reference, parse_timestamp(lease['expires_at']), state[0]
+
+    def _release_unsent(self, row, claimed):
+        """Only this dispatch can prove its own broker call has not started."""
+        with self.database.connect() as c:
+            c.execute('BEGIN IMMEDIATE')
+            changed = c.execute("""UPDATE paper_trial_orders SET status=?
+                WHERE trial_id=? AND client_order_id=? AND status='submitting'
+                AND updated_at=? AND broker_order_id IS NULL AND filled_qty=0
+                AND raw_json IS NULL AND filled_at IS NULL
+                AND NOT EXISTS (SELECT 1 FROM paper_trial_order_updates WHERE client_order_id=?)
+                AND EXISTS (SELECT 1 FROM paper_trial_leases WHERE trial_id=? AND owner=?)""",
+                (row['status'], self.trial_id, row['client_order_id'], isoformat(claimed),
+                 row['client_order_id'], self.trial_id, self._lease_owner))
+            if changed.rowcount != 1:
+                raise TrialGateError('cannot release changed trial claim')
+            removed = c.execute("DELETE FROM paper_trial_quotes WHERE client_order_id=? AND claimed_at=?",
+                                (row['client_order_id'], isoformat(claimed)))
+            if removed.rowcount != 1:
+                raise TrialGateError('cannot release changed trial quote')
+
     def _dispatch(self,row,current):
         if self.broker.BASE_URL!='https://paper-api.alpaca.markets':
             raise ValueError('trial broker endpoint changed after initialization')
@@ -484,7 +505,21 @@ class ProspectivePaperTrial:
             available=self.books()[row['leg']]['positions'].get(row['symbol'],0)
             if float(row['quantity'])>available+1e-8:
                 raise ValueError('trial exit exceeds owned leg quantity')
-        self._claim_submission(row, current, stamps, quote)
+        claimed, expires, status = self._claim_submission(row, current, stamps, quote)
+        # A slow commit or host suspension can invalidate the final quote.
+        # Never release a claim once a broker submission has been attempted.
+        try:
+            reference = self._clock_time(current)
+            self._require_fresh(stamps, reference)
+            if reference >= expires:
+                raise TrialGateError('trial lease expired before dispatch')
+            if status != 'stopping':
+                minute = (reference-self._session_open).total_seconds()/60
+                if not self.plan['entry_window_start_minutes_after_open'] <= minute <= self.plan['entry_window_end_minutes_after_open']:
+                    raise TrialGateError('trial window closed before dispatch')
+        except TrialGateError:
+            self._release_unsent(row, claimed)
+            raise
         try:
             if row['side']=='buy':
                 order=self.broker.submit_market_notional(row['symbol'],'buy',row['notional'],row['client_order_id'])

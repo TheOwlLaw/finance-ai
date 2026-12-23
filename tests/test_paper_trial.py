@@ -593,6 +593,50 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'completed')
         self.assertEqual(self.trial.report()['stop_reason'],'evaluation_horizon_reached')
 
+    def test_pause_after_claim_does_not_submit_stale_order(self):
+        self.arm()
+        clock = [NOW]
+        claim = self.trial._claim_submission
+
+        def pause(*args):
+            result = claim(*args)
+            clock[0] += timedelta(seconds=16)
+            return result
+
+        with patch.object(self.trial, '_claim_submission', side_effect=pause), patch.object(
+                self.trial, '_clock_time', side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('expired', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM paper_trial_quotes').fetchone()[0], 0)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+
+    def test_changed_claim_preserves_broker_evidence_after_pause(self):
+        self.arm()
+        clock = [NOW]
+        claim = self.trial._claim_submission
+
+        def pause(*args):
+            result = claim(*args)
+            with self.db.connect() as c:
+                c.execute("UPDATE paper_trial_orders SET broker_order_id='observed' WHERE status='submitting'")
+            clock[0] += timedelta(seconds=16)
+            return result
+
+        with patch.object(self.trial, '_claim_submission', side_effect=pause), patch.object(
+                self.trial, '_clock_time', side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('changed trial claim', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['broker_order_id'], 'observed')
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM paper_trial_quotes').fetchone()[0], 1)
+
     def test_stale_second_clock_leaves_order_unclaimed(self):
         self.arm()
         fresh = self.broker.clock()
