@@ -47,10 +47,14 @@ def predictions(root, path):
     data = pd.DataFrame([{
         "Signal": r["cohort"], "Scored": r["scored"], "Beat SPY": r["wins"],
         "Unscored": r["calls"] - r["scored"], "Complete days": r["complete_days"],
-        "Avg gap (pp)": 100*r["complete_excess"] if r["complete_days"] else None
+        "Days ahead": r["winning_days"],
+        "Avg gap (pp)": 100*r["complete_excess"] if r["complete_days"] else None,
+        "Excl. best (pp)": 100*r["without_best_day"] if r["without_best_day"] is not None else None
     } for r in rows])
     st.dataframe(data, hide_index=True, width="stretch", height="auto",
-                 column_config={"Avg gap (pp)": st.column_config.NumberColumn(format="%+.2f")})
+                 column_config={name: st.column_config.NumberColumn(format="%+.2f")
+                                for name in ("Avg gap (pp)", "Excl. best (pp)")})
+    st.caption("Excl. best removes one strongest complete day and averages the rest. A sign change means a single day can reverse the result.")
     st.caption("Unscored includes pending prices and retries. Small samples can change quickly. Research results do not change the fixed trial.")
 
 

@@ -245,6 +245,11 @@ def scorecard(root, database):
                 sum(scored=calls) AS complete_days,
                 sum(scored>0 AND scored<calls) AS partial_days,
                 avg(CASE WHEN scored=calls THEN day_mean END) AS complete_excess,
+                sum(CASE WHEN scored=calls AND day_mean>0 THEN 1 ELSE 0 END) AS winning_days,
+                CASE WHEN sum(scored=calls)>1 THEN
+                    (sum(CASE WHEN scored=calls THEN day_mean END)
+                     -max(CASE WHEN scored=calls THEN day_mean END))
+                    /(sum(scored=calls)-1) END AS without_best_day,
                 sum(total)/nullif(sum(scored),0) AS mean_excess
             FROM daily GROUP BY policy, cohort ORDER BY cohort""",active_policies(plan))
         results = [dict(r,sector_n=0,sector_mean=None) for r in rows]
