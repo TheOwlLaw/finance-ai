@@ -24,7 +24,7 @@ from .trial_ledger import read_trial_snapshot,request_trial_stop
 from .trial_monitor import runtime_snapshot
 from .trial_distributions import cached_estimate
 
-LOCAL=ZoneInfo('America/Winnipeg')
+LOCAL=ZoneInfo('America/Chicago')
 
 
 @st.cache_data(ttl=5,max_entries=8,show_spinner=False)
@@ -246,7 +246,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.metric('Rule','126-session momentum',border=True)
         st.metric('Rotation','Every 21 sessions',border=True)
     if signal:
-        st.caption(f"Signal uses completed closes through {signal['signal_session']}. Times are shown in Winnipeg. The view refreshes every 15 seconds.")
+        st.caption(f"Signal uses completed closes through {signal['signal_session']}. Times are shown in US Central time. The view refreshes every 15 seconds.")
     age=runtime.get('cycle_age_seconds')
     if age is not None and age>=0:
         st.caption(f'Last completed worker cycle: {int(age)} seconds ago.')
@@ -859,7 +859,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            'Mean excess':f"{r['mean_excess']*100:+.2f} pp" if r['scored'] else 'Pending'}
                           for r in study],hide_index=True)
         if stories:
-            st.caption('Latest 25 locally observed stories. Provider tags indicate mentions. Times are shown in Winnipeg. No orders are generated.')
+            st.caption('Latest 25 locally observed stories. Provider tags indicate mentions. Times are shown in US Central time. No orders are generated.')
             st.dataframe([{'Symbols':r['symbols'],'Headline':r['title'],'Source':r['source'],
                            'Created':local_time(r['created']),'Observed':local_time(r['observed']),
                            'Link':r['url']} for r in stories],hide_index=True,

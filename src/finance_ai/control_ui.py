@@ -8,7 +8,8 @@ import streamlit as st
 
 from .entry_report import readiness
 from .momentum_context import load_context
-from .timeutils import utc_now
+from .forecast_outcomes import FORECASTS, outcome
+from .timeutils import parse_timestamp, utc_now
 from .headline_study import scorecard
 from .operator_pause import change, token, PAUSE
 from .storage import Database
@@ -35,6 +36,25 @@ def curve(snapshot):
 def studies(root, path):
     # Include paired sector and peer comparisons.
     return scorecard(root, str(path))
+
+
+def forecast_table(root):
+    st.subheader("Upcoming and scored forecasts")
+    st.caption("Research only · Both start at the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
+    rows = []
+    now = utc_now()
+    for key, (label, due, _, _) in FORECASTS.items():
+        status = "Pending" if now < parse_timestamp(due) else "Awaiting verified prices"
+        gap = "—"
+        try:
+            result = outcome(root, key, now)
+            if result is not None:
+                status = "Correct" if result[1] else "Missed"
+                gap = f"{result[0]:+.3f} pp"
+        except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError):
+            status = "Check archive"
+        rows.append({"Prediction": label, "Score after": local_time(due), "Status": status, "Net gap": gap})
+    st.dataframe(rows, hide_index=True, width="stretch")
 
 
 def predictions(root, path):
@@ -172,7 +192,7 @@ def panel(path, root):
         show_selection(root, snap, runtime, step)
         if step.get("next_open"):
             st.write("**Next entry window**")
-            st.caption(window_text(step["next_open"], snap["plan"]).split(" | ")[0])
+            st.caption(window_text(step["next_open"], snap["plan"]))
             st.caption("This PC must be awake. Quote and risk checks still apply.")
     with main, st.container(border=True):
         st.subheader("Strategy vs S&P 500")
@@ -198,11 +218,12 @@ def panel(path, root):
                           for r in reversed(snap["orders"])], hide_index=True)
         else:
             st.caption("No orders recorded for this trial.")
+    forecast_table(root)
     predictions(root, path)
 
 
 def render(path, root):
     st.title("Trading control center")
-    st.caption("Local paper trading  /  Winnipeg time  /  Status refreshes every 30 seconds")
+    st.caption("Local paper trading  /  US Central time  /  Status refreshes every 30 seconds")
     Database(path).initialize()
     panel(path, root)

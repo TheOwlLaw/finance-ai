@@ -22,7 +22,7 @@ def score(raw):
     return dict(gross_pct=returns, net_excess_pp=net, beat=net > 1e-10)
 
 
-if __name__ == "__main__":
+def check():
     broker, market = clients()
     day, = broker.calendar(DAY, DAY)
     now = parse_timestamp(broker.clock()["timestamp"])
@@ -31,6 +31,10 @@ if __name__ == "__main__":
     close = stamp(day, "close")
     due = close + timedelta(minutes=16)
     if now < due:
-        print("Pending", due.isoformat())
-    else:
-        print(score(market.daily_bars_batch(SYMBOLS, DAY, close.isoformat())))
+        return dict(status="pending", due=due.isoformat())
+    raw = market.daily_bars_batch(SYMBOLS, DAY, close.isoformat())
+    return dict(status="scored", checked=now.isoformat(), raw=raw, **score(raw))
+
+
+if __name__ == "__main__":
+    print({k:v for k,v in check().items() if k != "raw"})

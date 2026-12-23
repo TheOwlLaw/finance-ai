@@ -34,14 +34,22 @@ def check():
     if now < end + timedelta(minutes=16):
         return dict(status="pending", due=(end+timedelta(minutes=16)).isoformat())
     raw = market.daily_bars_batch(["DBC","SPY"],expected[0],end.isoformat())
+    return dict(status="scored", checked=now.isoformat(), raw=raw, sessions=expected,
+                **score(raw, expected))
+
+
+def score(raw, expected):
+    if (len(expected) != 21 or sorted(set(expected)) != expected
+            or expected[0] != "2026-12-24" or expected[-1] != "2027-01-26"):
+        raise ValueError("Unexpected holding window")
     dates, prices = normalize_bars(raw, ["DBC","SPY"], "SPY")
     if dates != expected:
         raise ValueError("Missing outcome prices")
     def growth(s):
         return prices[s][dates[-1]]["c"]/prices[s][dates[0]]["o"]*.999/1.001
     gap = 100*(growth("SPY")-growth("DBC"))
-    return dict(status="scored", spy_minus_dbc_pp=gap, correct=gap>0)
+    return dict(spy_minus_dbc_pp=gap, correct=gap>0)
 
 
 if __name__ == "__main__":
-    print(check())
+    print({k:v for k,v in check().items() if k not in ("raw","sessions")})
