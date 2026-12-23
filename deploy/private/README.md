@@ -189,3 +189,18 @@ remain a separate category. The six-hour label describes timing only.
 Duplicate reporting across URLs, stale publications and speculative
 claims still require review. Compare observed times across hosts only
 when the same URL and headline match. Never overwrite local observations.
+
+### Compare first receipts on the research PC
+
+Run `python -m analysis.news_receipts research_runs/news-only/headline-timing.sqlite3`
+against a consistent local copy of the news archive. The comparison opens
+both databases read-only. It counts each URL once, checks the first local
+news version, and requires an identical headline and RSS timestamp.
+Baseline, older, unmatched and ambiguous reports cannot earn a timing win.
+The separate preexisting RSS count overlaps those exclusion categories.
+
+A positive median lead means the standalone collector was earlier on
+matched reports. Only headlines passing the purchase or support language
+check can count as crossing the six-hour boundary. Neither measure
+establishes trade eligibility, return or causality. Keep clocks synchronized
+across hosts. Unmatched reports need follow-up and are never assumed wins.
