@@ -32,6 +32,9 @@ def render_chip(root):
             st.warning("The registration or price records could not be verified.")
             return
         n = data["completed"]
+        if n and "delay_minutes" in data:
+            st.caption(f"Price check started {data['delay_minutes']} min after the scheduled "
+                       "check time, 16 minutes after the latest measured close.")
         st.progress(n / data["total"], text=f"{n} of {data['total']} sessions measured")
         if n < data["ready"]:
             st.warning("Waiting for missing price records. Any figures below are incomplete.")

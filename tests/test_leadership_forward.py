@@ -26,6 +26,16 @@ class ForwardTests(TestCase):
             self.assertAlmostEqual(result['returns']['mix'],999/1001-1)
             self.assertAlmostEqual(result['drawdown']['RSP'],.9*999/1001-1)
             self.assertEqual(result,run('21:17:00'))
+            import json
+            archive = Path(tmp) / '2026-12-17.json'
+            original = archive.read_bytes()
+            for time in ('21:15:59', '21:17:01'):
+                record = json.loads(original)
+                record['checked'] = '2026-12-17T' + time + 'Z'
+                archive.write_text(json.dumps(record))
+                with self.assertRaisesRegex(ValueError, 'archive check time'):
+                    run('21:17:00')
+            archive.write_bytes(original)
             market.daily_bars_batch.assert_called_once()
             plan['bps']=0
             with self.assertRaises(ValueError):

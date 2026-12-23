@@ -44,6 +44,8 @@ def table(root, now):
                 if not all(map(isfinite, [value, spy, *data["stress_excess"].values()])):
                     raise ValueError("Invalid return")
                 observed[label] = (data["through"], spy)
+                if "delay_minutes" in data:
+                    row["Check delay (min)"] = data["delay_minutes"]
                 status = "In progress" if n < data["total"] else (
                     "Beat all under stress" if gap > 0 else "Did not beat all under stress")
                 row.update({"Through": data["through"], "Return": f"{value:+.2%}",
@@ -92,6 +94,8 @@ def render_week(root):
         st.caption("Five sessions from adjusted open to close. Simulated returns include 0.10% per trade. No orders.")
         try:
             st.dataframe(table(root, utc_now()), hide_index=True)
+            st.caption("Delay measures time from 16 minutes after the latest session close "
+                       "until the recorded check started. It can include PC downtime.")
         except ValueError:
             st.warning("Comparison withheld because session dates or SPY returns disagree.")
         st.caption("Worst stressed gap compares each selection with its strongest benchmark. "

@@ -43,6 +43,10 @@ def evaluate(plan, calendar, directory, market, now, *, funds=FUNDS, score=measu
     dest = directory/(days[-1]+'.json')
     if dest.exists():
         evidence = json.loads(dest.read_bytes())
+        checked = evidence.get('checked')
+        due = stamp(done[-1], 'close') + timedelta(minutes=16)
+        if not isinstance(checked, str) or not due <= parse_timestamp(checked) <= now:
+            raise ValueError('invalid archive check time')
         if evidence['registration']!=record['sha'] or evidence['sha']!=digest(evidence['raw']):
             raise ValueError('archived bars mismatch')
         raw = evidence['raw']

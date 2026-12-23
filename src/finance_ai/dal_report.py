@@ -41,14 +41,16 @@ def comparison_snapshot(root, now, registration_file, name, pin, funds, scorer):
             continue
         archive = json.loads(path.read_bytes())
         raw = archive["raw"]
+        checked = parse_timestamp(archive["checked"])
         if (archive["registration"] != pin or digest(raw) != archive["sha"]
-                or not due[n-1] <= parse_timestamp(archive["checked"]) <= now):
+                or not due[n-1] <= checked <= now):
             raise ValueError("Invalid price archive")
         prices = {s: daily_prices(raw[s]) for s in funds}
         if any(sorted(bars) != dates[:n] for bars in prices.values()):
             raise ValueError("Unexpected dates")
         results.update(scorer(dates[:n], prices, registration["plan"]["bps"]))
-        results.update(completed=n, through=dates[n-1])
+        results.update(completed=n, through=dates[n-1], checked_at=checked,
+                       delay_minutes=(checked - due[n-1]) // timedelta(minutes=1))
         break
     return results
 
