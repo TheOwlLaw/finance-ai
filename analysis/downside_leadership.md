@@ -48,3 +48,27 @@ Run `python -m analysis.downside_trial` on the registering PC to score
 completed sessions using the saved inputs and equal 10 basis point costs
 per side. A tie fails. Choosing SPY can only match SPY in this block.
 The trial measures a directional prediction and submits no orders.
+
+## Dependence on a single holding period
+
+Run `python -m analysis.downside_risk` to reconstruct daily equity for
+the delayed rule. Each schedule must match the original block calculation
+for both the strategy and SPY. Drawdowns use daily closes and initial
+capital, so intraday losses could be larger.
+
+For each schedule, replace one QQQ block at a time with SPY, recompute
+switching costs, and retain the most damaging substitution or the original
+path if none hurts. This hindsight stress test asks how much the result
+depends on one decision. It is not an executable trading rule.
+
+| Sample | Cost per side | Median maximum drawdown | SPY drawdown | Median lead after substitution | Still ahead |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2017–2023 | 0.10% | −28.56% | −33.79% | +28.08 pp | 21/21 |
+| 2024–Dec 2026 | 0.10% | −22.77% | −18.75% | −1.70 pp | 10/21 |
+| 2024–Dec 2026 | 0.30% | −22.77% | −18.75% | −6.47 pp | 4/21 |
+| Full | 0.10% | −28.56% | −33.79% | +67.28 pp | 21/21 |
+
+In the recent sample at 0.10%, 14 of the 21 most consequential holding
+periods included May 12, 2026. The overlap does not attribute the gains to
+that day alone. All 21 recent schedules had deeper drawdowns than SPY.
+Keep the rule in research while collecting prospective observations.
