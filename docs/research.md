@@ -2200,3 +2200,26 @@ signal and entry. End controls before the event lookback. At 10 bp,
 +5.61 pp), falling to 15 of 31 later events (-0.19 pp). Controls may
 contain other filings and differ in market conditions. Overlapping
 events and reused stocks limit inference about the effect of disclosure.
+
+### How much retry time survives a late start?
+
+Run `python -m analysis.late_start` after caching the short-session quotes.
+The timing file contains the first 30 adjacent pairs of trial checks from
+the December 23 worker log (21:06–21:53 UTC). For each pair, measure both
+delays from the first ingestion start. Round up to the next second and
+require valid DBC and SPY IEX quotes then and five seconds later, entirely
+inside the 09:35–09:45 Eastern grid. Cross these timings with nine early
+close mornings. Counts below are out of 270 overlapping scenarios.
+
+| Ingestion starts (Eastern) | First usable | Either usable | Both usable |
+| --- | ---: | ---: | ---: |
+| 09:35 | 250 | 259 | 216 |
+| 09:40 | 255 | 270 | 243 |
+| 09:43 | 263 | 263 | 65 |
+| 09:44 | 204 | 204 | 0 |
+
+Keep the worker available before the window. These after-hours intervals
+include regular polling delays. The opening loop can shorten waits.
+Boot, sign-in, connection recovery, extra broker delays, risk checks
+and order fills are outside this replay. The counts do not estimate
+execution probabilities or establish an optimal start time.

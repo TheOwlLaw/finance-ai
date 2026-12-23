@@ -25,7 +25,7 @@ def first(fetch):
     return None, None
 
 
-def replay(market, day, plan):
+def quote_status(market, day, plan):
     start = datetime.fromisoformat(day + "T09:35").replace(tzinfo=NY)
     end = start + timedelta(minutes=10)
     times = [start + timedelta(seconds=i) for i in range(600)]
@@ -38,7 +38,11 @@ def replay(market, day, plan):
         if data["start"] != since.isoformat() or data["end"] != end.isoformat():
             raise ValueError("Cached window mismatch")
         legs.append(sample(data["rows"], times, symbol, plan)["status"])
-    return paired(*legs)["both_twice"]
+    return legs
+
+
+def replay(market, day, plan):
+    return paired(*quote_status(market, day, plan))["both_twice"]
 
 
 def main():
