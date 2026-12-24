@@ -1,0 +1,34 @@
+from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from finance_ai.news_coverage import audit, coverage
+from finance_ai.timeutils import parse_timestamp
+
+
+class CoverageTests(TestCase):
+    cutoff = parse_timestamp("2026-12-24T00:00:00Z")
+
+    def test_boundary_duplicate_and_partial(self):
+        polls = [(self.cutoff-timedelta(minutes=i),"ok","overlap") for i in range(0,1080,5)]
+        result = coverage(polls*2,self.cutoff)
+        self.assertTrue(result["continuous"])
+        self.assertEqual(result["polls"],216)
+        self.assertFalse(coverage(polls[2:],self.cutoff)["continuous"])
+        self.assertFalse(coverage(polls[:-1],self.cutoff)["continuous"])
+        result = coverage(polls+[(self.cutoff,"ok","age_limit")],self.cutoff)
+        self.assertEqual(result["limited"],1)
+        self.assertFalse(result["continuous"])
+
+    def test_incomplete_and_unrelated_logs_do_not_count(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/"logs").mkdir()
+            text = '{"tagged_news":{"observed":"2026-12-23T23:00:00Z","status":"ok","coverage":"end"}}'
+            (root/"logs/serve-x.err.log").write_text(text)
+            (root/"logs/serve-x.log").write_text('broken\n{}\n'+text+'\n{"tagged_news":')
+            result = audit(root,[self.cutoff])[self.cutoff]
+            self.assertEqual(result["polls"],1)
+            self.assertEqual(result["longest_minutes"],1020.)
+            self.assertEqual(coverage([],self.cutoff)["longest_minutes"],1080.)

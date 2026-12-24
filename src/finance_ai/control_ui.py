@@ -38,6 +38,31 @@ def studies(root, path):
     return scorecard(root, str(path))
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def coverage_rows(root, now_day):
+    from datetime import timedelta
+    from analysis.late_target_study import schedule, session
+    from analysis.late_targets import CUTOFF
+    from .news_coverage import audit
+
+    now = utc_now()
+    days = [(day, cutoff) for day, cutoff in schedule(root) if cutoff <= now]
+    polls = audit(root, [CUTOFF] + [cutoff for _, cutoff in days])
+    results = {CUTOFF: "Initial example"}
+    for day, cutoff in days:
+        try:
+            status, _ = session(root/"research_runs/late-targets-v1", day, cutoff, now)
+            results[cutoff] = status.replace("_", " ").capitalize()
+        except (OSError, TypeError, ValueError, KeyError, IndexError):
+            results[cutoff] = "Check archive"
+    return [{"News day (UTC)": (cutoff-timedelta(days=1)).date().isoformat(),
+             "Study": results[cutoff], "Verified polls": item["polls"],
+             "Limited polls": item["limited"], "Longest gap (min)": item["longest_minutes"],
+             "Coverage": "No polls verified" if not item["polls"] else
+                         "Regular" if item["continuous"] else "Gaps or limits"}
+            for cutoff,item in sorted(polls.items(), reverse=True)]
+
+
 def forecast_table(root):
     st.subheader("Upcoming and scored forecasts")
     st.caption("Research only · Both start at the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
@@ -72,6 +97,9 @@ def forecast_table(root):
             if study["mean_pp"] is not None:
                 st.metric("Mean daily gap vs SPY", f"{study['mean_pp']:+.2f} pp")
                 st.caption(f"Days ahead of SPY · {study['wins']} of {counts['scored']}")
+            st.write("**News collection coverage**")
+            st.dataframe(coverage_rows(root, utc_now().date()), hide_index=True, width="stretch")
+            st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
         except (ImportError, OSError, ValueError, KeyError, TypeError):
             st.warning("Follow-up study unavailable.")
 
@@ -180,6 +208,7 @@ def panel(path, root):
         st.badge("Paused" if pause else "Safety hold" if held else report["status"].capitalize(),
                  color="orange" if pause or held else "blue")
         if st.button("Refresh", icon=":material/refresh:"):
+            coverage_rows.clear()
             studies.clear()
             st.rerun()
     if report["status"] == "stopping":
