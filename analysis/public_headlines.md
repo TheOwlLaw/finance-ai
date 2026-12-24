@@ -102,3 +102,27 @@ days. Removing AMD leaves one losing session. This tiny retrospective
 sample gives no basis for changing paper orders or selecting a minute.
 These are previously scored headline calls, separate from the new study
 of news received more than six hours late.
+
+### Historical check across 25 sessions
+
+Run the historical screen in docs/research.md first. Then run
+`python -m analysis.target_screen_window` with the original local news
+snapshot. This exploratory replay uses 1,380 provider records from
+November 1 through December 10, 2026 UTC. It assumes six hours to receive
+a story plus a 15-minute preparation buffer and excludes later revisions.
+Historical timestamps cannot prove actual availability. Adjusted daily
+and minute prices were retrieved together on December 23. Adjustments can
+differ slightly from earlier downloads. The ten scenarios use the same
+weights, entry minutes, costs and exit convention described above.
+
+| Long position after | Calls | Days | vs SPY (pp) | vs sector (pp) | vs SPY excluding best day (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Increase | 39 | 22 | -0.237 | -0.213 | -0.314 |
+| Cut | 14 | 11 | +0.380 | +0.286 | +0.026 |
+
+Eight days include both directions. Increases beat SPY on 9 of 22 days
+and trailed even at the best fixed entry minute (-0.154 pp). Cuts beat
+SPY on 6 of 11 days. Without their strongest sector-relative day, cuts
+trailed sectors by 0.068 pp. Neither finding warrants a trading rule.
+The screen differs from the prospective late-news basket in timing and
+eligibility and must remain outside its score.
