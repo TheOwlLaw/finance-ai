@@ -39,3 +39,23 @@ The condition was selected after seeing the current signal. The small
 samples span different data feeds and include clustered commodity cycles.
 Adjusted open prices approximate entry. This replay omits the paper
 account's intraday entry delay, loss stop, quote filters and fill constraints.
+
+### Entry and rotation timing
+
+Run `python -m analysis.dbc_trial_minutes` for the nine recent paths.
+Use the same minute after 09:30 New York time at every trade, including
+the benchmark entry and both sides of rotations. Preserve prior close
+signals and final closes. Scale each archived daily open by the ratio of
+the adjusted SIP minute open to its same-download daily open. Skip a
+minute scenario if any required trade lacks a price. Unchanged holdings
+require no price at rebalance. These are price proxies without quote
+checks, fill delays or loss stops.
+
+Eight of ten scenarios were complete for the strategy against SPY.
+Minutes 9 and 10 were incomplete. Averaging those eight scenarios within
+each path, five of nine paths beat SPY. The mean gap was +2.248 pp and
++0.191 pp without the best path, compared with +2.342 and +0.364 pp at
+the open. Including the SPY-first alternative required additional trades,
+leaving minutes 5, 6, 8, 13 and 14. The mean gaps on those matched
+minutes were +2.248 pp for the strategy and +0.941 pp for SPY first.
+These scenarios reuse the same nine paths.
