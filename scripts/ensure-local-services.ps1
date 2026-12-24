@@ -56,6 +56,10 @@ try {
         Move-Item -LiteralPath $financeTemporary -Destination $financeRecordPath -Force
         return @{mode=$Mode; status='started'; process_id=$financeStarted.Id}
     }
+
+    # The fixed study closes Jan 27. Recover missed scoring cycles during the
+    # study only, without creating another persistent task or touching orders.
+    $nextForecastAttempt = [datetime]::MinValue
     do {
         Write-FinanceStartup 'checking_services'
         $financeChecks = @()
@@ -67,6 +71,11 @@ try {
             $financeDashboard = & (Join-Path $PSScriptRoot 'start-dashboard.ps1') -PythonExecutable $PythonExecutable -ProjectRoot $financeRoot | Out-String | ConvertFrom-Json
             $financeChecks += @{mode='dashboard';status='available';process_id=$financeDashboard.process_id}
         } catch { $financeChecks += @{mode='dashboard';status='error';error=$_.Exception.Message} }
+        try {
+            . (Join-Path $PSScriptRoot 'forecast-recovery.ps1')
+            $financeChecks += Get-FinanceForecastStatus
+        }
+        catch { $financeChecks += @{mode='forecast';status='error';error=$_.Exception.Message} }
         $financeHealth = @{checked_at=[DateTime]::UtcNow.ToString('o'); watchdog_pid=$PID; services=$financeChecks}
         $financeHealth | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $financeLogs 'local-watchdog-status.json') -Encoding utf8
         $financeHealth | ConvertTo-Json -Depth 5 -Compress
