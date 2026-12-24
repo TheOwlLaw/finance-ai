@@ -1,4 +1,5 @@
 """Local-only paper trading overview."""
+from datetime import timedelta
 import os
 from pathlib import Path
 import sqlite3
@@ -268,6 +269,28 @@ def panel(path, root):
             st.caption("No orders recorded for this trial.")
     forecast_table(root)
     predictions(root, path)
+
+
+    with st.expander("Check news delays"):
+        st.caption("Compare a completed UTC day with Alpaca. The first check saves a research copy. Later checks reuse it. Forecasts and orders stay unchanged.")
+        yesterday = utc_now().date() - timedelta(days=1)
+        day = st.date_input("News date (UTC)", value=yesterday, max_value=yesterday)
+        if st.button("Check coverage"):
+            try:
+                from analysis.news_reconciliation import audit
+                st.session_state["news_check"] = (day, audit(day))
+            except Exception as exc:
+                st.session_state.pop("news_check", None)
+                st.warning(f"Coverage unavailable ({type(exc).__name__}).")
+        checked, result = st.session_state.get("news_check", (None, None))
+        if checked == day and result:
+            labels = {"within_6h":"Within 6 hours", "late":"Over 6 hours", "after_cutoff":"After UTC day",
+                      "absent":"Missing locally", "conflict":"Version or time mismatch"}
+            st.dataframe([{"First capture": label, "Stories": result["articles"].get(key, 0),
+                           "Target increases": result["numeric_increases"].get(key, 0)}
+                          for key, label in labels.items()], hide_index=True, width="stretch")
+            excluded = sum(n for key,n in result["articles"].items() if key not in labels)
+            st.caption(f"{excluded} excluded for timing or symbol coverage. Delay is measured from publication. Historical data cannot establish when a story first became available.")
 
 
 def render(path, root):

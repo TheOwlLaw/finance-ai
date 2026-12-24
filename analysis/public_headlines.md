@@ -42,3 +42,18 @@ Run `python -m analysis.forecast_watch --watch` locally. The scorer checks every
 ### Local scorer recovery
 
 The existing Windows sign-in watchdog checks for the forecast process. When absent, it launches one scoring pass at most once per five minutes until January 28, 2027 at 00:00 UTC. The last fallback output is in `logs/forecast-recovery.log` and `logs/forecast-recovery.err.log`. A detected process indicates presence only. Check the scoring log for successful completion. Recovery requires a signed-in, awake PC and cannot recreate missed pre-open registrations. No sleep settings or order permissions change. Run `scripts/test-forecast-recovery.ps1` to exercise the fallback with simulated processes.
+
+### Checking whether late news reflects collection delays
+
+Use **Control center → Check news delays** or run
+`python -m analysis.news_reconciliation 2026-12-23` from the project root.
+The first query saves a private snapshot for that UTC day and watchlist.
+The report compares provider IDs with first local captures. A capture exactly
+six hours after publication counts in the earlier group. Updated versions
+crossing midnight are excluded. Later provider history cannot prove what was
+available in real time. No recovered stories enter the forecast ledger.
+
+On December 23, 2026 UTC, 8 of 26 stories arrived within six hours and
+18 arrived later that day, including all three qualifying numeric target
+increases. On December 21, 34 of 36 arrived after midnight and two were
+absent at review. Treat late signals as potentially affected by local downtime.
