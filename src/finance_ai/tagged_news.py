@@ -30,6 +30,7 @@ def collect(market, symbols, database, plan=None):
     tokens = set()
     totals = dict(seen=0,new=0,timely=0,revisions=0,skipped=0)
     head = None
+    # Allow recovery across overnight gaps without expanding prediction eligibility.
     for index in range(3):
         try:
             page = market._get('/v1beta1/news?'+urlencode(params))
@@ -51,7 +52,7 @@ def collect(market, symbols, database, plan=None):
             reason = 'end'
         elif boundary in ids:
             reason = 'overlap'
-        elif ids and (parse_timestamp(ids[-1][1]) or observed) < observed-timedelta(hours=6):
+        elif ids and (parse_timestamp(ids[-1][1]) or observed) < observed-timedelta(hours=72):
             reason = 'age_limit'
         elif token in tokens:
             reason = 'repeated_token'

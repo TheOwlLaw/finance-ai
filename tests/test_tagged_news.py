@@ -57,3 +57,22 @@ class NewsTests(TestCase):
                 result = collect(market,{'A'},db)
                 self.assertEqual((result['coverage'],result['status']),(reason,'partial'))
                 self.assertEqual(market._get.call_count,len(tokens))
+
+    def test_overnight_recovery_does_not_backdate_predictions(self):
+        now = parse_timestamp("2026-12-22T15:02:00Z")
+        with TemporaryDirectory() as directory, patch("finance_ai.tagged_news.utc_now", return_value=now):
+            db = Path(directory)/"test.sqlite3"
+            market = Mock()
+
+            def story(i, stamp):
+                return dict(id=i+1, headline="Test", url="https://example.org/a", symbols=["DIS"],
+                            created_at=stamp, updated_at=stamp)
+
+            market._get.side_effect = [
+                dict(news=[story(i, "2026-12-21T02:01:46Z") for i in range(50)], next_page_token="a"),
+                dict(news=[story(50, "2026-12-21T02:01:42Z"), story(51, "2026-12-21T02:01:25Z")]),
+                dict(news=[story(52, "2026-12-18T02:01:25Z")], next_page_token="b")]
+            result = collect(market, {"DIS"}, db)
+            self.assertEqual((result["new"], result["pages"], result["timely"]), (52, 2, 0))
+            self.assertTrue(all(row["observed"] == now.isoformat() for row in latest(db)))
+            self.assertEqual(collect(market, {"DIS"}, db)["coverage"], "age_limit")

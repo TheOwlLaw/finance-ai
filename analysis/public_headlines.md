@@ -57,3 +57,12 @@ On December 23, 2026 UTC, 8 of 26 stories arrived within six hours and
 18 arrived later that day, including all three qualifying numeric target
 increases. On December 21, 34 of 36 arrived after midnight and two were
 absent at review. Treat late signals as potentially affected by local downtime.
+
+A replay using the December 21 and 22 snapshot records updated before
+15:02 UTC on December 22 placed both missing stories on page two. The
+first page ended at 02:01:46 UTC on December 21, matching the local batch.
+The collector now follows pages up to a 72-hour age boundary, still capped
+at three pages. The replay used placeholder URLs and a temporary archive.
+It captured all 52 records and marked zero timely. This reconstructs the
+pagination issue without asserting what the provider served at that time.
+The six-hour research eligibility limit remains unchanged.
