@@ -1770,6 +1770,14 @@ class Database:
                 result.append(item)
             return result
 
+    def due_reaction_count(self, now: datetime) -> int:
+        """Count the whole due queue independently of the processing batch size."""
+        with self.connect() as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM reaction_schedule WHERE status='pending' AND due_at<=?",
+                (isoformat(now),),
+            ).fetchone()[0]
+
     def due_reactions(self, now: datetime, limit: int = 100) -> list[sqlite3.Row]:
         with self.connect() as connection:
             return list(connection.execute(

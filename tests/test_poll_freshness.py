@@ -41,3 +41,30 @@ class PollFreshnessTests(TestCase):
                 start = finished + timedelta(seconds=61)
                 self.assertEqual(poll(start, start, start)['status'], 'ok')
                 self.assertTrue(operational_health(db)['providers_ok'])
+
+    def test_backlog_alert_uses_full_count_without_dashboard(self):
+        from finance_ai.operations import supervise
+        with TemporaryDirectory() as tmp:
+            db = Database(Path(tmp)/'test.db')
+            db.initialize()
+            with db.connect() as c:
+                c.execute("""INSERT INTO events
+                    (id,fingerprint,provider,external_id,canonical_url,first_retrieved_at)
+                    VALUES(1,'x','test','x','https://example.org','2000-01-01T00:00:00Z')""")
+                c.executemany("""INSERT INTO reaction_schedule
+                    (event_id,symbol,horizon_seconds,due_at,status) VALUES(1,'SPY',?,?,?)""",
+                    [(i,'2000-01-01T00:00:00Z','pending') for i in range(501)] +
+                    [(501,'2999-01-01T00:00:00Z','pending'),(502,'2000-01-01T00:00:00Z','done')])
+            self.assertEqual(len(db.due_reactions(utc_now())),100)
+            with patch.object(db,'dashboard_rows',side_effect=AssertionError), patch.object(
+                    db,'record_operational_alert') as alert:
+                self.assertEqual(supervise(db)['pending_reactions'],501)
+                self.assertTrue(any(a.args[1]=='reactions' for a in alert.call_args_list))
+                with db.connect() as c:
+                    c.execute("UPDATE reaction_schedule SET status='done' WHERE horizon_seconds=0")
+                alert.reset_mock()
+                db.set_execution_frozen(True, 'manual')
+                health = supervise(db)
+                self.assertTrue(health['execution_frozen'])
+                self.assertEqual(health['pending_reactions'],500)
+                self.assertFalse(any(a.args[1]=='reactions' for a in alert.call_args_list))
