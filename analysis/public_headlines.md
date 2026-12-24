@@ -126,3 +126,25 @@ SPY on 6 of 11 days. Without their strongest sector-relative day, cuts
 trailed sectors by 0.068 pp. Neither finding warrants a trading rule.
 The screen differs from the prospective late-news basket in timing and
 eligibility and must remain outside its score.
+
+### Earlier replication and trading costs
+
+Run `python -m analysis.target_screen_window --earlier` for September and
+October 2026. The December 23 retrieval returned 1,978 records. Two calls
+first eligible in November were excluded to keep trading dates disjoint.
+The same ten entry scenarios, stock costs and session weights apply.
+The earlier period was selected after inspecting the later one. Both are
+retrospective and use the same issuer list.
+
+| Period | Long after | Calls | Days | Gross vs SPY (pp) | Net vs SPY (pp) | Net vs sectors (pp) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Sep–Oct | Cut | 12 | 10 | -0.032 | -0.232 | -0.252 |
+| Nov–Dec | Cut | 14 | 11 | +0.579 | +0.380 | +0.286 |
+| Sep–Oct | Increase | 35 | 18 | +0.006 | -0.194 | -0.317 |
+| Nov–Dec | Increase | 39 | 22 | -0.038 | -0.237 | -0.213 |
+
+Buying after cuts beat SPY on only three of ten earlier sessions after
+costs. Every fixed entry minute had negative mean net excess in that
+period. The rebound failed to replicate. For increases, gross performance
+was close to SPY in both periods, so most of the net deficit came from
+modeled costs. Neither result supports reversing the trade direction.

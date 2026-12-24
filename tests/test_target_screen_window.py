@@ -19,6 +19,7 @@ class ScreenWindowTests(TestCase):
         self.assertEqual(result["up"]["symbols"], ["AMD"])
         self.assertEqual(result["down"]["symbols"], ["DIS"])
         self.assertAlmostEqual(result["down"]["window_pp"][0], 101*.999/1.001-100)
+        self.assertAlmostEqual(result["down"]["window_pp"][0]+result["down"]["cost_pp"], 1)
         calls[day["date"], "AMD"] = ready+timedelta(seconds=1), "1", "up"
         with self.assertRaises(ValueError):
             evaluate(day, calls, minutes, daily)

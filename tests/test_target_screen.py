@@ -31,3 +31,16 @@ class TargetScreenTests(unittest.TestCase):
         del prices['B']['1']
         with self.assertRaises(KeyError):
             summarize(calls, prices)
+
+    def test_earlier_window_separates_publication_from_execution(self):
+        plan = dict(issuers=["PFE"], names={"PFE": ["Pfizer"]})
+        sessions = [dict(date=d, open="09:30") for d in ("2026-09-01", "2026-10-30", "2026-11-02")]
+        def story(i, stamp):
+            return dict(id=i, symbols=["PFE"], headline="Bank Cuts Pfizer Price Target",
+                        created_at=stamp, updated_at=stamp)
+        rows = [story(1, "2026-08-31T23:59:59Z"), story(2, "2026-09-01T00:00:00Z"),
+                story(3, "2026-10-30T20:00:00Z"), story(4, "2026-11-01T00:00:00Z")]
+        calls = signals(rows, plan, sessions, start="2026-09-01", end="2026-11-01")
+        self.assertEqual(calls["2026-09-01", "PFE"][1], "2")
+        self.assertEqual(calls["2026-11-02", "PFE"][1], "3")
+        self.assertFalse(signals(rows[-1:], plan, sessions, start="2026-09-01", end="2026-11-01"))

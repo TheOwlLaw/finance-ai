@@ -18,9 +18,9 @@ END = '2026-12-11'
 THROUGH = '2026-12-15'
 
 
-def download(market, plan):
+def download(market, plan, *, start=START, end=END):
     query = dict(symbols=','.join(sorted(plan['issuers'])), limit=50, sort='asc',
-                 start=START+'T00:00:00Z', end=END+'T00:00:00Z', include_content='false')
+                 start=start+'T00:00:00Z', end=end+'T00:00:00Z', include_content='false')
     seen, rows = set(), []
     for _ in range(100):
         page = market._get('/v1beta1/news?'+urlencode(query))
@@ -35,7 +35,7 @@ def download(market, plan):
     raise ValueError('Incomplete news history')
 
 
-def signals(rows, plan, calendar):
+def signals(rows, plan, calendar, *, start=START, end=END):
     opens = [(datetime.fromisoformat(s['date']+'T'+s['open']).replace(tzinfo=NY), s['date'])
              for s in calendar]
     calls = {}
@@ -48,9 +48,9 @@ def signals(rows, plan, calendar):
             continue
         created = parse_timestamp(row['created_at'])
         updated = parse_timestamp(row.get('updated_at'))
-        if not updated or updated < created or updated > created+timedelta(hours=6):
+        if not created or not updated or updated < created or updated > created+timedelta(hours=6):
             continue
-        if not parse_timestamp(START+'T00:00:00Z') <= created < parse_timestamp(END+'T00:00:00Z'):
+        if not parse_timestamp(start+'T00:00:00Z') <= created < parse_timestamp(end+'T00:00:00Z'):
             continue
         ready = created+timedelta(hours=6, minutes=15)
         day = next(d for opening,d in opens if opening>=ready)
