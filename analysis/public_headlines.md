@@ -20,3 +20,9 @@ Run `python -m analysis.target_delay` to replay previously scored price-target r
 The report weights stocks equally within each complete day and weights those days equally. Its ten timing scenarios reuse the same sessions. They do not multiply the sample size. A missing minute or changed daily price stops the replay. Pending groups are listed separately. Results are saved locally under `research_runs/target-delay/`.
 
 As of December 23, 2026, delayed increases averaged +1.26 percentage points over SPY at the open and +0.85 across the entry window. December 21 averaged -0.28 and December 23 averaged +1.98. This retrospective sensitivity check uses only two days and does not authorize trading.
+
+## Rejected event signals
+
+Run `python -m analysis.stale_shadow` to inspect one-hour hypothetical calls rejected on freshness. This reads the local ledger without modifying it. Keep one copy per event, symbol, side and recording time. Require the entire thesis to fit in a regular session and skip overlapping calls on each symbol. Use the next minute's open through the last complete minute before expiry, with 59 aligned adjusted SIP bars on both sides. The direction-adjusted gap versus SPY subtracts a hypothetical 20 bp round trip on the stock. This omits borrow costs and does not simulate fills.
+
+On December 23, 2026 the event archive held 20,856 abstentions and no directional calls eligible for calibration. Separate shadow records included 15 freshness rejections. Six were duplicates, seven extended outside regular hours and one overlapped. The remaining December 22 AMD sell idea had a signed gap of −1.06 percentage points before costs and −1.26 after costs. This single retrospective example cannot measure model accuracy or justify changing eligibility.
