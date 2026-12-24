@@ -66,3 +66,13 @@ at three pages. The replay used placeholder URLs and a temporary archive.
 It captured all 52 records and marked zero timely. This reconstructs the
 pagination issue without asserting what the provider served at that time.
 The six-hour research eligibility limit remains unchanged.
+
+### Sector comparison for late target increases
+
+Under the 21-session follow-up, **Update sector prices** fetches missing
+sector bars for scored days only. Each stock is matched to the sector fund
+in the existing headline study. The initial basket therefore weights XLP
+twice and XLC once. Stock costs are included once. Both benchmark returns
+use the open and close without costs. Only complete follow-up days enter
+the equal-day average. The December 24 discovery basket is shown separately.
+This is descriptive attribution. Sector funds can hold the selected stocks.

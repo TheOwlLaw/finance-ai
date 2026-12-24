@@ -98,6 +98,21 @@ def forecast_table(root):
             if study["mean_pp"] is not None:
                 st.metric("Mean daily gap vs SPY", f"{study['mean_pp']:+.2f} pp")
                 st.caption(f"Days ahead of SPY · {study['wins']} of {counts['scored']}")
+            from analysis.late_target_sector import report as sector_report
+            from analysis.forecast_watch import publish
+            st.write("**Stock selection vs sector moves**")
+            fetch = st.button("Update sector prices", help="Fetch only missing benchmarks for scored baskets.")
+            rows = sector_report(root, publish if fetch else None)
+            if rows:
+                st.dataframe(rows, hide_index=True, width="stretch")
+                gaps = [r["stock_minus_sector_pp"] for r in rows
+                        if r["sample"] == "follow-up" and r["status"] == "scored"]
+                if gaps:
+                    st.metric("Mean follow-up gap vs sectors", f"{sum(gaps)/len(gaps):+.2f} pp")
+                    st.caption(f"{len(gaps)} complete days. The initial basket is excluded from this average.")
+            else:
+                st.caption("Waiting for the first scored basket.")
+            st.caption("Each stock carries equal weight. The gap vs SPY equals the stock gap vs sectors plus the sector gap vs SPY, in percentage points.")
             st.write("**News collection coverage**")
             st.dataframe(coverage_rows(root, utc_now().date()), hide_index=True, width="stretch")
             st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
