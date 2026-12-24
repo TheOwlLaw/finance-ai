@@ -10,7 +10,7 @@ from statistics import mean
 
 from finance_ai.config import Settings
 from finance_ai.form4_forward import clients
-from finance_ai.headline_study import archive_path, target_policy
+from finance_ai.headline_study import SECTORS, archive_path, target_policy
 from finance_ai.insider_experiment import daily_prices
 from finance_ai.leadership_forward import stamp
 from finance_ai.timeutils import parse_timestamp, utc_now
@@ -18,14 +18,15 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 WINDOW = range(5, 15)
 
 
-def replay(rows, day, minutes, daily):
+def replay(rows, day, minutes, daily, *, sectors=False):
     opening = stamp(day, 'open')
     times = [opening + timedelta(minutes=i) for i in WINDOW]
     symbols = {row['symbol'] for row in rows}
     if not rows or len(symbols) != len(rows) or 'SPY' in symbols:
         raise ValueError('Expected distinct stock calls')
     prices = {}
-    for symbol in symbols | {'SPY'}:
+    funds = {SECTORS[s] for s in symbols} if sectors else set()
+    for symbol in symbols | {'SPY'} | funds:
         bars = minutes[symbol]
         if [parse_timestamp(b['t']) for b in bars] != times:
             raise ValueError('Incomplete or misaligned minute prices')
@@ -47,9 +48,26 @@ def replay(rows, day, minutes, daily):
         if not math.isclose(gap(archive[ticker]['o'], archive['SPY']['o']), row['excess'], abs_tol=1e-10):
             raise ValueError('Original score mismatch')
         scores.append([100*gap(a,b) for a,b in zip(prices[ticker], prices['SPY'])])
-    return dict(session=day['date'], symbols=sorted(symbols),
+    result = dict(session=day['date'], symbols=sorted(symbols),
                 opening_pp=100*mean(r['excess'] for r in rows),
                 window_pp=[mean(values) for values in zip(*scores)])
+
+
+    if sectors:
+        moves = {}
+        for fund in funds | {'SPY'}:
+            bars = daily_prices(daily[fund])
+            if set(bars) != {day['date']}:
+                raise ValueError('Mismatched sector session')
+            bar = bars[day['date']]
+            moves[fund] = [bar['c']/p for p in [bar['o'], *prices[fund]]]
+        # Preserve one benchmark weight per stock even when holdings share a fund.
+        differences = [100*mean(moves[SECTORS[s]][i]-spy for s in symbols)
+                       for i, spy in enumerate(moves['SPY'])]
+        result['sector_relative'] = dict(
+            opening_pp=result['opening_pp']-differences[0],
+            window_pp=[v-d for v,d in zip(result['window_pp'], differences[1:])])
+    return result
 
 
 def summarize(days):
@@ -78,16 +96,19 @@ def run():
         day, = broker.calendar(date, date)
         if utc_now() < stamp(day,'close') + timedelta(minutes=16):
             raise ValueError('Session not yet measurable')
-        symbols = sorted({'SPY'} | {r['symbol'] for r in rows})
+        names = {r['symbol'] for r in rows}
+        symbols = sorted({'SPY'} | names | {SECTORS[s] for s in names})
         start = stamp(day,'open') + timedelta(minutes=5)
         minutes = market.adjusted_minutes_batch(symbols, start.isoformat(),
                                                 (start+timedelta(minutes=10,seconds=-1)).isoformat())
         daily = market.daily_bars_batch(symbols,date,stamp(day,'close').isoformat())
-        result = replay(rows, day, minutes, daily)
+        result = replay(rows, day, minutes, daily, sectors=True)
         results[cohort].append(result)
-        print(date, cohort, result['symbols'], round(mean(result['window_pp']), 3))
+        print(date, cohort, result['symbols'], round(mean(result['window_pp']), 3),
+              'vs sector', round(mean(result['sector_relative']['window_pp']), 3))
     for cohort, days in results.items():
         print(cohort, summarize(days))
+        print(cohort, 'vs sector', summarize([d['sector_relative'] for d in days]))
     out = Path('research_runs/target-delay')
     out.mkdir(parents=True, exist_ok=True)
     (out/'results.json').write_text(json.dumps(dict(checked=utc_now().isoformat(), days=results),

@@ -81,3 +81,24 @@ The forecast watcher automatically requests missing sector prices after
 primary scoring and retries on subsequent cycles while the PC is awake.
 The watch loop ends after all results are complete or at January 28, 2027
 00:00 UTC. The dashboard button remains available for manual retries.
+
+### Entry timing and sector exposure
+
+The December 23 replay of delayed target increases compared KO and MA
+on December 21 and AMD on December 23. At each of the same ten entry
+minutes, match each stock to its fund (XLP, XLF and XLK respectively).
+Sector funds use zero modeled costs like SPY. Equal-weight stocks inside
+each session, then equal-weight sessions. The ten minutes are scenarios,
+not ten independent observations.
+
+| Session | Mean gap vs SPY (pp) | Mean gap vs sectors (pp) |
+| --- | ---: | ---: |
+| Dec 21 | -0.282 | -0.097 |
+| Dec 23 | +1.982 | +1.234 |
+| Two-day mean | +0.850 | +0.569 |
+
+The weakest fixed entry minute averaged +0.329 pp vs sectors over both
+days. Removing AMD leaves one losing session. This tiny retrospective
+sample gives no basis for changing paper orders or selecting a minute.
+These are previously scored headline calls, separate from the new study
+of news received more than six hours late.
