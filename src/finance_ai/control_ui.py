@@ -57,6 +57,25 @@ def forecast_table(root):
     st.dataframe(rows, hide_index=True, width="stretch")
 
 
+    with st.expander("Late analyst revisions · 21-session follow-up"):
+        st.caption("Dec 28, 2026 through Jan 27, 2027. The initial Dec 24 basket is excluded. Each qualifying day counts once against SPY after modeled stock costs.")
+        try:
+            from analysis.late_target_study import report
+            study = report(root)
+            counts = study["counts"]
+            st.write(" · ".join(f"{label} {counts.get(key,0)}" for key,label in (
+                ("scored","Scored"),("no_match","No match"),("missed","Missed"),
+                ("pending","Registered"),("future","Upcoming"),("ready","Awaiting registration"),
+                ("due","Awaiting prices"))))
+            if any(k.startswith("error_") for k in counts):
+                st.warning("Some study records require verification.")
+            if study["mean_pp"] is not None:
+                st.metric("Mean daily gap vs SPY", f"{study['mean_pp']:+.2f} pp")
+                st.caption(f"Days ahead of SPY · {study['wins']} of {counts['scored']}")
+        except (ImportError, OSError, ValueError, KeyError, TypeError):
+            st.warning("Follow-up study unavailable.")
+
+
 def predictions(root, path):
     st.subheader("Prediction review")
     st.caption("One-session stock returns after modeled costs vs SPY. Each complete trading day has equal weight. Groups can overlap.")

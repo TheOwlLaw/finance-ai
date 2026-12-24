@@ -5,7 +5,7 @@ import sys
 from tempfile import TemporaryDirectory
 from time import sleep
 
-from analysis import leader_lag_forward, truce_forecast, late_targets
+from analysis import leader_lag_forward, truce_forecast, late_targets, late_target_study
 from finance_ai.afternoon_breadth import load, store
 from finance_ai.forecast_outcomes import FORECASTS, archive, outcome, validate
 from finance_ai.timeutils import parse_timestamp, utc_now
@@ -55,8 +55,14 @@ def cycle():
             states[key] = refresh(Path.cwd(), key, utc_now(), check)
         except Exception as exc:
             states[key] = type(exc).__name__
-    print(utc_now().isoformat(), states, flush=True)
-    return all(v == "scored" for v in states.values())
+    try:
+        report = late_target_study.report(Path.cwd(), publish)
+        counts = report["counts"]
+        finished = sum(counts.get(k,0) for k in ("scored","missed","no_match")) == 21
+    except Exception as exc:
+        report, finished = type(exc).__name__, False
+    print(utc_now().isoformat(), states, report, flush=True)
+    return finished and all(v == "scored" for v in states.values())
 
 
 if __name__ == "__main__":

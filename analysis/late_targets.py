@@ -21,15 +21,15 @@ BASKET = ("COST","DIS","WMT")
 PIN = "bd99ef82e63cec307b3bedf9110d5b5cb084bc3ba6c59c1e1483bc8155954cca"
 
 
-def select(rows, plan):
+def select(rows, plan, cutoff=CUTOFF):
     chosen, seen = {}, set()
     for article, version, symbol, title, created, observed in rows:
         if article in seen:
             continue
         seen.add(article)
         start, end = parse_timestamp(created), parse_timestamp(observed)
-        if (not start or not end or symbol not in plan["issuers"] or end > CUTOFF
-                or start < CUTOFF-timedelta(days=1)
+        if (not start or not end or symbol not in plan["issuers"] or end > cutoff
+                or start < cutoff-timedelta(days=1)
                 or not timedelta(hours=6) < end-start <= timedelta(hours=24)):
             continue
         if title.count("$") == 2 and target_change(plan, symbol, title) == "up":
@@ -37,22 +37,22 @@ def select(rows, plan):
     return chosen
 
 
-def inputs():
+def inputs(cutoff=CUTOFF):
     path = archive_path(Settings.from_env().database_path)
     plan = json.loads(Path("config/issuer_headline_v2.json").read_bytes())
     with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as db:
         rows = db.execute("SELECT article,version,symbols,title,created,observed FROM stories ORDER BY rowid")
-        return select(rows,plan)
+        return select(rows,plan,cutoff)
 
 
-def score(raw):
+def score(raw, basket=BASKET, day=DAY):
     growth = {}
-    for s in (*BASKET,"SPY"):
+    for s in (*basket,"SPY"):
         bars = daily_prices(raw[s])
-        if set(bars) != {DAY}:
+        if set(bars) != {day}:
             raise ValueError("Wrong forecast session")
-        growth[s] = bars[DAY]["c"]/bars[DAY]["o"]
-    gaps = {s:100*(growth[s]*.999/1.001-growth["SPY"]) for s in BASKET}
+        growth[s] = bars[day]["c"]/bars[day]["o"]
+    gaps = {s:100*(growth[s]*.999/1.001-growth["SPY"]) for s in basket}
     gap = mean(gaps.values())
     return dict(components_pp=gaps, net_excess_pp=gap, beat=gap>1e-10)
 
