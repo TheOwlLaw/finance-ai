@@ -5,7 +5,7 @@ import sys
 from tempfile import TemporaryDirectory
 from time import sleep
 
-from analysis import leader_lag_forward, truce_forecast
+from analysis import leader_lag_forward, truce_forecast, late_targets
 from finance_ai.afternoon_breadth import load, store
 from finance_ai.forecast_outcomes import FORECASTS, archive, outcome, validate
 from finance_ai.timeutils import parse_timestamp, utc_now
@@ -49,7 +49,8 @@ def refresh(root, key, now, check):
 
 def cycle():
     states = {}
-    for key, check in (("fxi", truce_forecast.check), ("lag", leader_lag_forward.check)):
+    for key, check in (("fxi", truce_forecast.check), ("lag", leader_lag_forward.check),
+                       ("targets", late_targets.check)):
         try:
             states[key] = refresh(Path.cwd(), key, utc_now(), check)
         except Exception as exc:
