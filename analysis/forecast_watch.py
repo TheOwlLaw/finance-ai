@@ -5,7 +5,7 @@ import sys
 from tempfile import TemporaryDirectory
 from time import sleep
 
-from analysis import leader_lag_forward, truce_forecast, late_targets, late_target_study
+from analysis import leader_lag_forward, truce_forecast, late_targets, late_target_study, late_target_sector
 from finance_ai.afternoon_breadth import load, store
 from finance_ai.forecast_outcomes import FORECASTS, archive, outcome, validate
 from finance_ai.timeutils import parse_timestamp, utc_now
@@ -61,10 +61,18 @@ def cycle():
         finished = sum(counts.get(k,0) for k in ("scored","missed","no_match")) == 21
     except Exception as exc:
         report, finished = type(exc).__name__, False
-    print(utc_now().isoformat(), states, report, flush=True)
+    # Score benchmarks independently so unavailable sector bars never suppress a call.
+    try:
+        rows = late_target_sector.report(Path.cwd(), publish)
+        missing = {r["session"]: r["status"] for r in rows if r["status"] != "scored"}
+        sectors = dict(scored=len(rows)-len(missing), retry=missing)
+        finished = finished and not missing and len(rows) == report["counts"].get("scored", 0) + 1
+    except Exception as exc:
+        sectors, finished = type(exc).__name__, False
+    print(utc_now().isoformat(), states, report, sectors, flush=True)
     return finished and all(v == "scored" for v in states.values())
 
 
 if __name__ == "__main__":
-    while not cycle() and "--watch" in sys.argv:
+    while not cycle() and "--watch" in sys.argv and utc_now() < parse_timestamp("2027-01-28T00:00:00Z"):
         sleep(300)

@@ -36,3 +36,20 @@ class SectorCheck(TestCase):
             self.raw["DIS"][0]["c"] = 120
             with self.assertRaises(ValueError):
                 measure(*args)
+
+    @patch("builtins.print")
+    @patch("analysis.forecast_watch.late_target_sector.report")
+    @patch("analysis.forecast_watch.late_target_study.report")
+    @patch("analysis.forecast_watch.refresh")
+    def test_watch_retries_missing_sectors_after_primary_scores(self, refresh, primary, sector, output):
+        from analysis.forecast_watch import cycle
+        refresh.return_value = "scored"
+        primary.return_value = dict(counts=dict(scored=1, no_match=20))
+        initial = dict(session=DAY, status="scored")
+        follow = dict(session="2026-12-28", status="scored")
+        sector.side_effect = [TimeoutError(), [initial], [initial, dict(follow, status="KeyError")],
+                              [initial, follow]]
+        self.assertEqual([cycle() for _ in range(4)], [False, False, False, True])
+        self.assertEqual(refresh.call_count, 12)
+        self.assertEqual(primary.call_count, 4)
+        sector.assert_called_with(Path.cwd(), publish)

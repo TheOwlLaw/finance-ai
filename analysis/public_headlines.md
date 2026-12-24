@@ -76,3 +76,8 @@ twice and XLC once. Stock costs are included once. Both benchmark returns
 use the open and close without costs. Only complete follow-up days enter
 the equal-day average. The December 24 discovery basket is shown separately.
 This is descriptive attribution. Sector funds can hold the selected stocks.
+
+The forecast watcher automatically requests missing sector prices after
+primary scoring and retries on subsequent cycles while the PC is awake.
+The watch loop ends after all results are complete or at January 28, 2027
+00:00 UTC. The dashboard button remains available for manual retries.

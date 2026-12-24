@@ -101,6 +101,7 @@ def forecast_table(root):
             from analysis.late_target_sector import report as sector_report
             from analysis.forecast_watch import publish
             st.write("**Stock selection vs sector moves**")
+            st.caption("The local forecast service checks automatically every five minutes while running. Use the button for an immediate retry.")
             fetch = st.button("Update sector prices", help="Fetch only missing benchmarks for scored baskets.")
             rows = sector_report(root, publish if fetch else None)
             if rows:
