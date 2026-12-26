@@ -230,3 +230,19 @@ Omitting ANT and reweighting the remaining names reduced the mean to
 −0.019 points. Omitting December 23 reduced it to −0.650 points.
 The result depends on one stock and provides insufficient evidence
 to adopt this weighting or expand the six-hour collection window.
+
+#### Search coverage comparison
+
+Run `python -m analysis.purchase_search` for a read-only comparison of two
+Google News RSS queries over seven days. Both use the same publication
+cutoff and 75-result limit. Each local snapshot preserves actual retrieval
+times under `research_runs/purchase-search`. The production RSS purchase
+fallback uses a shorter one-day window. This comparison measures search
+coverage only and cannot reconstruct earlier availability.
+
+On December 26, 2026 the general query matched six titles among 25 results.
+The MarketBeat query matched five among 75. Four titles overlapped.
+One additional title referring to DXCM was absent from the local purchase
+archive and already over six hours old. Exact normalized title matches
+cannot resolve rewrites or verify a filing. Keep the existing forward
+intake unchanged pending evidence of timely incremental coverage.
