@@ -51,6 +51,21 @@ def render(database: Path):
                              column_config={"Source": st.column_config.LinkColumn("Source", display_text="Read")})
             else:
                 st.caption("No qualifying headlines with verified timestamps.")
+    with st.expander("Reported purchases without a ticker"):
+        from .purchase_context import untickered
+        st.caption("Secondary reports for manual verification. The ceiling is the reported upper bound. These headlines supply no ticker and never generate forecasts or orders.")
+        try:
+            pending = reports(database, untickered)
+        except (OSError, ValueError, sqlite3.Error):
+            st.caption("Purchase archive unavailable.")
+        else:
+            if pending:
+                st.dataframe([{"First seen (UTC)": r["observed"], "Named buyer": r["speaker"],
+                               "Company as reported": r["company"], "Reported ceiling": f"${r['ceiling']:,}",
+                               "Source": r["url"]} for r in pending], hide_index=True,
+                             column_config={"Source": st.column_config.LinkColumn(display_text="Review")})
+            else:
+                st.caption("No matching reports.")
     with st.expander("Additional purchase headlines"):
         from .purchase_context import DB as context_db
         from .official_watch import recent as context_history
