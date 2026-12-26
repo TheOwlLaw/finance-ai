@@ -148,3 +148,25 @@ costs. Every fixed entry minute had negative mean net excess in that
 period. The rebound failed to replicate. For increases, gross performance
 was close to SPY in both periods, so most of the net deficit came from
 modeled costs. Neither result supports reversing the trade direction.
+
+### Nvidia after the second close
+
+Run `python -m analysis.chip_calibration` with the local two-session archive.
+For each of five schedule offsets, use disjoint five-session blocks from
+2017 through December 21, 2026. Score blocks beginning in 2023 or later,
+updating only after each outcome. These years have been examined in prior
+research. They are a chronological replay with overlapping schedules.
+
+Compare the historical rate with the 40 nearest two-day leads over SOXX
+and SPY by squared distance. Add one success and one failure to each
+frequency estimate. A third comparison applies every earlier three-day
+close-to-close move to the observed two-day wealth, including the overnight
+gap. Lower Brier scores indicate smaller probability errors.
+
+On offset zero (199 scored blocks), predicting a five-day finish behind
+both funds scored 0.21974 for the historical rate, 0.18418 for neighbors
+and 0.17146 for carrying the observed lead. Carrying the lead beat neighbors
+on four of five schedules. For a fresh trade from the third open through
+the fifth close, the neighbor model lost to the historical rate on all
+five schedules. Keep the model out of trade selection. The original
+December 23 forecast remains fixed.
