@@ -69,6 +69,30 @@ def calculate(snapshot, corporate_actions):
                 economic_total_return_verified=False)
 
 
+def return_comparison(snapshot, supplemental):
+    """Compare accrued cash on the same initial capital as the price ledger."""
+    report = snapshot["report"]
+    if report.get("comparison_status") != "measured" or supplemental.get("status") != "provisional":
+        return None
+    budget = float(snapshot["plan"]["initial_cash_each_leg"])
+    if not math.isfinite(budget) or budget <= 0:
+        return None
+    rows = []
+    for key, label in (("strategy", "Momentum"), ("control", "SPY")):
+        price = report["returns_after_modeled_costs"][key]
+        cash = supplemental[key]
+        adjusted = price + cash / budget
+        if not all(math.isfinite(x) for x in (price, cash, adjusted)) or cash < 0:
+            return None
+        rows.append(dict(label=label, price=price, cash=cash, adjusted=adjusted))
+    price_gap = rows[0]["price"] - rows[1]["price"]
+    gap = rows[0]["adjusted"] - rows[1]["adjusted"]
+    if not (math.isclose(price_gap, report["excess_return"], abs_tol=1e-12)
+            and math.isclose(gap, supplemental["spread"], abs_tol=1e-12)):
+        return None
+    return dict(rows=rows, gap=gap, reversal=min(price_gap, gap) < -1e-12 and max(price_gap, gap) > 1e-12)
+
+
 def cache_path(database_path):
     return Path(str(database_path) + '.distributions.json')
 

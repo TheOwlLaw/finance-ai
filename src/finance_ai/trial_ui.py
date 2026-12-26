@@ -48,6 +48,22 @@ def window_text(next_open: str, plan: dict) -> str:
     return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')} | {eastern} | {utc}"
 
 
+def render_cash_returns(snapshot, supplemental):
+    from .trial_distributions import return_comparison
+    comparison = return_comparison(snapshot, supplemental)
+    if comparison is None:
+        st.warning("The distribution comparison could not be reconciled with the ledger.")
+    else:
+        st.dataframe([{"Allocation": r["label"], "Price return": f"{r['price']:+.2%}",
+                       "Cash accrued": f"${r['cash']:.4f}",
+                       "Estimated return with cash": f"{r['adjusted']:+.2%}"}
+                      for r in comparison["rows"]], hide_index=True)
+        st.metric("Estimated difference with distributions", f"{comparison['gap']*100:+.2f} pp")
+        if comparison["reversal"]:
+            st.warning("Including estimated cash distributions changes which allocation leads.")
+        st.caption("Both returns include modeled trading costs. Cash distributions are gross and held without reinvestment.")
+
+
 def entry_dates(snapshot):
     """Include earlier exposure even if the initial strategy target changed."""
     entry = snapshot['report'].get('entry_comparison')
@@ -318,10 +334,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             elif supplemental['status'] != 'provisional':
                 st.warning('Corporate actions require review. Distribution estimate withheld.')
             else:
-                with st.container(horizontal=True):
-                    st.metric('Momentum accrual', f"${supplemental['strategy']:.4f}")
-                    st.metric('SPY accrual', f"${supplemental['control']:.4f}")
-                    st.metric('Estimated difference with distributions', f"{supplemental['spread']*100:+.2f} pp")
+                render_cash_returns(snapshot, supplemental)
                 if supplemental['evidence']:
                     st.dataframe([{'Asset':e['action']['symbol'], 'Book':e['leg'],
                                    'Ex-date':e['action']['ex_date'], 'Eligible shares':e['shares'],

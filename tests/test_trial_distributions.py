@@ -66,3 +66,27 @@ class Distributions(unittest.TestCase):
             payload['actions'][0][1]['rate'] = 200
             path.write_text(json.dumps(payload))
             self.assertIsNone(cached_estimate(trial.database.path,snapshot))
+
+
+class CashComparisonTests(unittest.TestCase):
+    def setUp(self):
+        self.snapshot = example()
+        self.snapshot["plan"]["initial_cash_each_leg"] = 200
+        self.snapshot["report"]["returns_after_modeled_costs"] = dict(strategy=.03, control=.02)
+        self.cash = dict(status="provisional", strategy=1, control=4, spread=-.005)
+
+    def test_cash_can_reverse_the_lead(self):
+        from finance_ai.trial_distributions import return_comparison
+        result = return_comparison(self.snapshot, self.cash)
+        self.assertTrue(result["reversal"])
+        self.assertAlmostEqual(result["rows"][0]["adjusted"], .035)
+        self.assertAlmostEqual(result["rows"][1]["adjusted"], .04)
+        self.assertAlmostEqual(result["gap"], -.005)
+
+    def test_tie_and_unreconciled(self):
+        from finance_ai.trial_distributions import return_comparison
+        tie = dict(self.cash, control=3, spread=0)
+        self.assertFalse(return_comparison(self.snapshot, tie)["reversal"])
+        for update in (dict(status="review_required"),dict(control=-1),dict(spread=.5),
+                       dict(strategy=float("nan"))):
+            self.assertIsNone(return_comparison(self.snapshot, dict(self.cash, **update)))
