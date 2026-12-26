@@ -28,6 +28,8 @@ class TrioForward(TestCase):
             publish(folder/(self.days[-1]+".json"),self.record(63))
             result = snapshot(root,due(self.days[-1]),publish)
             self.assertTrue(result["beat"])
+            self.assertAlmostEqual(result["contributions_pp"]["GLD"],result["gap_pp"])
+            self.assertAlmostEqual(result["contributions_pp"]["QQQ"],0)
             self.assertAlmostEqual(result["gap_pp"],3*.999/1.001)
             broker.assert_not_called()
 

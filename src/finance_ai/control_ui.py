@@ -92,6 +92,8 @@ def forecast_table(root):
                 st.progress(trio["sessions"]/63, text=f"{trio['sessions']} of 63 sessions through {trio['through']}")
                 for col, label, key, unit in zip(st.columns(3), ("Portfolio","SPY","Gap"), ("basket_pct","spy_pct","gap_pp"), ("%","%"," pp")):
                     col.metric(label, f"{trio[key]:+.2f}{unit}")
+                st.caption("Contribution to the gap against SPY · " + " · ".join(
+                    f"{symbol} {gap:+.3f} pp" for symbol,gap in trio["contributions_pp"].items()))
                 if trio["status"] == "stale":
                     st.warning("Waiting for newer prices.")
                 if trio["beat"] is not None:

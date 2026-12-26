@@ -61,8 +61,12 @@ def validate(record, plan, now, expected=None):
     basket = 100*hold(dates,bars,TRIO,plan["bps"])[0]
     spy = 100*hold(dates,bars,["SPY"],plan["bps"])[0]
     gap = basket-spy
+    contributions = {s:(100*hold(dates,bars,[s],plan["bps"])[0]-spy)/len(TRIO)
+                     for s in TRIO if s != "SPY"}
+    if abs(sum(contributions.values())-gap)>1e-8:
+        raise ValueError("Contribution mismatch")
     return dict(status="complete" if n==63 else "interim", sessions=n, through=dates[-1],
-                basket_pct=basket, spy_pct=spy, gap_pp=gap, beat=gap>1e-10 if n==63 else None)
+                contributions_pp=contributions, basket_pct=basket, spy_pct=spy, gap_pp=gap, beat=gap>1e-10 if n==63 else None)
 
 
 def snapshot(root, now, publish=None):

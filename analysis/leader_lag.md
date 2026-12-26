@@ -149,3 +149,24 @@ the latest cumulative comparison. Earlier missed snapshots stay absent.
 The original studies retain their January deadline. The three-fund
 watcher and its local recovery helper run through April 1, 2027 UTC
 unless all results finish earlier.
+
+### Selection sensitivity across 56 portfolios
+
+Run `python -m analysis.trio_selection` for all equal-dollar triples from
+the eight-fund universe with 10 bp per fill. Rank median cumulative returns
+across the same 21 overlapping schedules. SPY, QQQ and GLD ranked second
+in the earlier period and first in the later period. All 11 earlier and
+all four later portfolios ahead of SPY held QQQ. The earlier winner
+(QQQ, SPY and TLT) ranked tenth later and lagged SPY by 32.19 percentage
+points of cumulative return.
+
+A separate rule buys the previous complete 63-session block's top trio
+at the next open, liquidating each block at its last close. This drops
+the first block of each period. It beat SPY in 17 of 38 earlier blocks
+and 12 of 36 later blocks. Median gaps were -0.685 and -1.435 pp.
+These shared assets and time spans make the comparisons dependent.
+
+For the existing forward study, each fund's contribution to excess return
+is one third of its net return minus one third of SPY's net return.
+The SPY sleeve contributes zero. The other two contributions sum to the
+original gap without changing the portfolio or its score.
