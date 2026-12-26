@@ -16,8 +16,13 @@ def score(days, prices, bps):
 
 
 def snapshot(root, now):
+    def with_context(days, prices, bps):
+        original = score(days, prices, bps)
+        if len(days) == 5:
+            original["last_three"] = score(days[2:], prices, bps)["excess"]
+        return original
     return comparison_snapshot(root, now, "analysis/chip_forward_registration.json",
-                               NAME, PIN, FUNDS, score)
+                               NAME, PIN, FUNDS, with_context)
 
 
 def render_chip(root):
@@ -59,6 +64,11 @@ def render_chip(root):
             st.write("   ·   ".join(f"{s} {gap*100:+.2f} pp" for s, gap in data["excess"].items()))
             if data["trails_both"] is not None:
                 st.write("Prediction matched" if data["trails_both"] else "Prediction did not match")
+        if n >= 2:
+            st.caption("Dec 26 research review · In 89 separate historical windows with at least the Dec 24 two-session leads, Nvidia ended behind both funds only 3 times. The threshold was chosen after seeing the lead.")
+            if "last_three" in data:
+                st.write("Dec 28 open to Dec 30 close · Separate from the five-session score")
+                st.write(" · ".join(f"NVDA vs {s} {gap*100:+.2f} pp" for s, gap in data["last_three"].items()))
         if data["next"]:
             st.caption(data["next"].strftime("Next scheduled measurement on %b %d at %H:%M %Z"))
         st.caption("Historical context · Nvidia trailed both funds in 185 of 501 five-session periods. "

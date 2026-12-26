@@ -30,3 +30,17 @@ class ReversalTests(TestCase):
         row, = samples(days, prices)
         self.assertEqual(row["first"], 4)
         self.assertEqual(summarize([row], row["lead"]), {"n":0})
+
+    def test_second_day_filter_and_later_open(self):
+        days = list(range(5))
+        prices = {s:{d:dict(o=100,c=100) for d in days} for s in FUNDS}
+        prices["NVDA"][1]["c"] = 106
+        prices["NVDA"][2]["o"] = 110
+        prices["NVDA"][4]["c"] = 101
+        threshold = {"SPY":.04, "SOXX":.03}
+        self.assertFalse(list(disjoint(days,prices,threshold)))
+        row, = disjoint(days,prices,threshold,observed=2)
+        self.assertFalse(row["reversed"])
+        self.assertAlmostEqual(row["remaining"]["SPY"],(101/110-1)*9990/10010)
+        with self.assertRaises(ValueError):
+            list(samples(days,prices,observed=5))
