@@ -237,3 +237,16 @@ deadline and restarts only on failure. Its process lock is local to the
 host. It does not coordinate machines or prevent another trading worker
 on Windows. Keep the cloud trading worker disabled until local execution
 and automatic recovery are stopped and broker reconciliation passes.
+
+### Offline forecast verification
+
+The forward snapshot includes the scorer's three research directories.
+From the reviewed checkout with the project installed, run
+`python -m deploy.private.verify_forecasts PATH_TO_RESTORED_FORWARD_COPY`
+before starting services. The command verifies the existing manifest,
+reconstructs the original basket and follow-up registrations from archived
+stories, checks the momentum input and recalculates saved outcomes and
+sector comparisons. It expects at least the December 26 checkpoint.
+A pending momentum result is expected until its prices have been saved.
+Keep the original source manifest separately for comparison. The local
+manifest alone cannot establish provenance if the entire copy is replaced.

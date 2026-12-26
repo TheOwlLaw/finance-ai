@@ -20,6 +20,11 @@ REGISTERED = {
 }
 FOLDERS = (MARKET, OPTIONS, INVENTORY, QUOTES, *REGISTERED)
 MANIFEST = 'forward-manifest.json'
+SCORING = {
+    'research_runs/forecast-outcomes': r'(fxi|targets|lag)\.json',
+    'research_runs/late-targets-v1': r'\d{4}-\d{2}-\d{2}\.(call|score)\.json',
+    'research_runs/late-target-sector': r'\d{4}-\d{2}-\d{2}\.json',
+}
 
 
 def digest(value):
@@ -27,6 +32,11 @@ def digest(value):
 
 
 def files(root):
+    for folder, pattern in SCORING.items():
+        for path in sorted((root/folder).glob("*.json")):
+            if not re.fullmatch(pattern, path.name):
+                raise ValueError("Unexpected scoring filename")
+            yield path.relative_to(root).as_posix()
     for folder in FOLDERS:
         directory = root / folder
         if not directory.is_dir():
@@ -82,6 +92,10 @@ def inspect(root):
         record = json.loads(raw)
         day = Path(name).name[:10]
         folder = Path(name).parent.as_posix()
+        if folder in SCORING:
+            if digest(record["payload"]) != record["sha"]:
+                raise ValueError("Invalid scoring archive")
+            continue
         if folder in REGISTERED:
             expected = REGISTERED[folder]
             if Path(name).name=='registration.json':
@@ -137,7 +151,7 @@ def inspect(root):
 def prepare(root, output):
     names = list(files(root))
     output.mkdir(mode=0o700)
-    for folder in ('data', *FOLDERS):
+    for folder in ('data', *FOLDERS, *SCORING):
         (output / folder).mkdir(parents=True)
     with readonly(safe(root, NEWS)) as source, closing(sqlite3.connect(output / NEWS)) as dest:
         source.backup(dest)

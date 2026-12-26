@@ -108,3 +108,28 @@ class ForwardSnapshotTests(unittest.TestCase):
         source.unlink()
         with self.assertRaisesRegex(ValueError, 'Unmatched inventory'):
             snap.inspect(self.root)
+
+    def test_scoring_files_preserved_and_checked(self):
+        for name in ("forecast-outcomes/fxi.json", "late-targets-v1/2026-12-28.call.json",
+                     "late-target-sector/2026-12-24.json"):
+            path = self.root/"research_runs"/name
+            path.parent.mkdir()
+            payload = {"test": name}
+            path.write_text(json.dumps(dict(payload=payload,sha=snap.digest(payload))))
+        manifest = snap.prepare(self.root,self.dest)
+        self.assertEqual(manifest, snap.verify(self.dest))
+        target = self.dest/path.relative_to(self.root)
+        target.write_text(json.dumps(dict(payload={},sha=snap.digest(payload))))
+        with self.assertRaisesRegex(ValueError,"Invalid scoring archive"):
+            snap.verify(self.dest)
+        target.unlink()
+        with self.assertRaisesRegex(ValueError,"differs from manifest"):
+            snap.verify(self.dest)
+
+    def test_unexpected_score_file_not_exported(self):
+        folder = self.root/"research_runs/forecast-outcomes"
+        folder.mkdir()
+        (folder/"credentials.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError,"Unexpected scoring filename"):
+            snap.prepare(self.root,self.dest)
+        self.assertFalse(self.dest.exists())
