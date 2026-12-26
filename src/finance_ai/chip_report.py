@@ -26,6 +26,19 @@ def render_chip(root):
     with st.expander("Nvidia | Export policy forecast"):
         st.write("The forecast is that Nvidia will trail both the semiconductor fund SOXX and the broad market fund SPY.")
         st.caption("December 23–30, 2026 · First open to fifth close · 0.10% per side · Research only")
+        st.caption("Dec 26 review · The [Congressional Record](https://www.govinfo.gov/content/pkg/CREC-2026-12-21/pdf/CREC-2026-12-21.pdf#page=132) records passage of S. 6088. The [Dec 25 article](https://www.finanzen.ch/nachrichten/aktien/nvidia-aktie-trump-unterzeichnet-gesetz-gegen-chip-exporte-nach-china-trotz-bedenken-1036852887) describes intent to sign. The forecast predates that article.")
+        from .chip_evidence import references
+        from .config import Settings
+        import sqlite3
+        try:
+            matches = references(Settings.from_env(root).database_path)
+            if matches:
+                for seen, url in matches:
+                    st.caption(f"[White House reference]({url}) · First captured {seen}. Review the text before inferring enactment.")
+            else:
+                st.caption("No matching White House reference in the local archive. Coverage may be incomplete.")
+        except (OSError, ValueError, sqlite3.Error):
+            st.caption("Local White House archive unavailable.")
         try:
             data = snapshot(root, utc_now())
         except (ValueError, KeyError, TypeError, OSError):
