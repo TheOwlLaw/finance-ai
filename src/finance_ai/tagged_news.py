@@ -70,6 +70,14 @@ def collect(market, symbols, database, plan=None):
                     observed=observed.isoformat(),more_available=bool(token))
 
 
+def acceptable_url(url):
+    try:
+        parsed = urlsplit(url or "")
+        return parsed.scheme == "https" and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 def save_page(rows,observed,symbols,database,plan):
     new = fresh = skipped = revisions = 0
     with closing(sqlite3.connect(archive_path(database))) as db, db:
@@ -82,7 +90,7 @@ def save_page(rows,observed,symbols,database,plan):
             tags = sorted(symbols.intersection(r.get('symbols') or []))
             url = r.get('url') or ''
             title = (r.get('headline') or '').strip()
-            if not (r.get('id') and title and tags and urlsplit(url).scheme=='https' and urlsplit(url).hostname):
+            if not (r.get('id') and title and tags and acceptable_url(url)):
                 skipped += 1
                 continue
             article = str(r['id'])

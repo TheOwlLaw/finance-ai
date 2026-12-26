@@ -13,7 +13,7 @@ from finance_ai.config import Settings
 from finance_ai.form4_forward import clients
 from finance_ai.headline_study import target_change
 from finance_ai.strategy_experiment import digest
-from finance_ai.tagged_news import archive_path, watchlist
+from finance_ai.tagged_news import acceptable_url, archive_path, watchlist
 from finance_ai.timeutils import parse_timestamp, utc_now
 
 
@@ -27,6 +27,7 @@ def fetch(market, symbols, start, end):
         data = market._get("/v1beta1/news?" + urlencode(params))
         for r in data["news"]:
             item = [r[k] for k in ("headline","created_at","updated_at","symbols")]
+            item.append(acceptable_url(r.get("url")))
             if not r["id"] or rows.setdefault(str(r["id"]),item) != item:
                 raise ValueError("Missing ID or conflicting article")
         token = data.get("next_page_token")
@@ -41,7 +42,7 @@ def fetch(market, symbols, start, end):
 
 def compare(rows, local, start, end, symbols, plan):
     counts, targets = Counter(), Counter()
-    for article,(title,created,updated,tags) in rows.items():
+    for article,(title,created,updated,tags,eligible_url) in rows.items():
         published, changed = parse_timestamp(created), parse_timestamp(updated)
         if not published or not changed or changed < published:
             counts["invalid_time"] += 1
@@ -54,7 +55,9 @@ def compare(rows, local, start, end, symbols, plan):
             counts["unmapped"] += 1
             continue
         first = local.get(article)
-        if not first:
+        if not first and not eligible_url:
+            label = "link_filtered"
+        elif not first:
             label = "absent"
         elif first[0] is None:
             label = "conflict"
@@ -81,7 +84,7 @@ def audit(day):
     root = Path.cwd()
     symbols = watchlist(root)
     plan = json.loads((root/"config/issuer_headline_v2.json").read_bytes())
-    path = root/"research_runs/news-reconciliation"/(str(day)+"-"+digest(sorted(symbols))[:12]+".json")
+    path = root/"research_runs/news-reconciliation-v2"/(str(day)+"-"+digest(sorted(symbols))[:12]+".json")
     if not path.exists():
         path.parent.mkdir(parents=True,exist_ok=True)
         rows = fetch(clients()[1],symbols,start,end)

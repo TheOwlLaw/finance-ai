@@ -308,7 +308,8 @@ def panel(path, root):
         checked, result = st.session_state.get("news_check", (None, None))
         if checked == day and result:
             labels = {"within_6h":"Within 6 hours", "late":"Over 6 hours", "after_cutoff":"After UTC day",
-                      "absent":"Missing locally", "conflict":"Version or time mismatch"}
+                      "link_filtered":"Missing with ineligible link", "absent":"Missing locally",
+                      "conflict":"Version or time mismatch"}
             st.dataframe([{"First capture": label, "Stories": result["articles"].get(key, 0),
                            "Target increases": result["numeric_increases"].get(key, 0)}
                           for key, label in labels.items()], hide_index=True, width="stretch")
