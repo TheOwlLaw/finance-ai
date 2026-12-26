@@ -214,3 +214,19 @@ time changed the earlier-entry advantage from -1.144 to +0.511 pp.
 Published time does not establish accessibility. Using the eventual
 headline list is retrospective and cannot measure how a faster feed would
 select stocks in real time. This sample supports no timing change.
+
+#### Concentration by reported buyer
+
+The December 16–23 replay also gives each distinct reported buyer name
+equal weight within a session, then divides that weight among its tickers.
+The original seven-day ticker exclusion runs first. Names come from
+headlines and do not establish identity or ownership.
+
+On December 23 one name had seven stocks and the other had only ANT.
+Equal buyer weights therefore increased ANT from 12.5% to 50% of that
+basket. The three-session mean gap against SPY rose from +0.224 to
++1.072 percentage points after costs, with just one winning day.
+Omitting ANT and reweighting the remaining names reduced the mean to
+−0.019 points. Omitting December 23 reduced it to −0.650 points.
+The result depends on one stock and provides insufficient evidence
+to adopt this weighting or expand the six-hour collection window.

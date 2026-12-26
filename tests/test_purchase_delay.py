@@ -46,3 +46,15 @@ class DelayedReports(TestCase):
         self.assertEqual(baskets([row],calendar,latency=61),{"2026-12-18":["A"]})
         with self.assertRaises(ValueError):
             baskets([row],calendar[1:],latency=60)
+
+    def test_speaker_weights_and_first_receipt(self):
+        from analysis.purchase_delay import speaker_balance
+        day = "2026-12-17"
+        rows = [dict(symbol=s, speaker=name, observed=day+"T14:00Z", published=day+"T06:00Z",
+                     url=str(i)) for i,(s,name) in enumerate([("A","x"),("B","x"),("C","y"),("A","y")])]
+        groups = baskets(rows[::-1], [dict(date=day,open="09:30")], attribution=True)
+        prices = {s:{day:dict(o=100,c=110 if s=="C" else 100)} for s in ("A","B","C","SPY")}
+        result = speaker_balance(groups, prices)
+        self.assertEqual(result["counts"][day], [1,2])
+        self.assertAlmostEqual(result["mean_pp"], 105*.999/1.001-100)
+        self.assertEqual(result["omit_day_pp"], {})

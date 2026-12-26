@@ -14,7 +14,7 @@ from finance_ai.strategy_experiment import digest
 from finance_ai.timeutils import parse_timestamp, utc_now
 
 
-def baskets(rows, calendar, *, latency=None):
+def baskets(rows, calendar, *, latency=None, attribution=False):
     previous, groups = {}, defaultdict(list)
     for row in sorted(rows, key=lambda r:(parse_timestamp(r["observed"]),r["url"])):
         seen, pub = parse_timestamp(row["observed"]), parse_timestamp(row["published"])
@@ -28,7 +28,7 @@ def baskets(rows, calendar, *, latency=None):
             raise ValueError("Invalid latency or truncated publication calendar")
         available = seen if latency is None else min(seen, pub+timedelta(minutes=latency))
         day = next(d for d in calendar if stamp(d,"open") >= available+timedelta(minutes=15))
-        groups[day["date"]].append(symbol)
+        groups[day["date"]].append((row["speaker"], symbol) if attribution else symbol)
         previous[symbol] = seen
     return dict(groups)
 
@@ -70,6 +70,20 @@ def paired(actual, earlier, prices):
                 mean_delta_pp=mean(deltas.values()), faster_pp=mean(original.values())+mean(deltas.values()))
 
 
+def speaker_balance(groups, prices):
+    """Equal sessions, equal speakers per session, equal names per speaker."""
+    daily, counts = {}, {}
+    for day, pairs in groups.items():
+        buckets = defaultdict(list)
+        for speaker, symbol in pairs:
+            buckets[speaker].append(symbol)
+        counts[day] = sorted(map(len, buckets.values()))
+        daily[day] = mean(measure({day: names}, prices)["mean_pp"] for names in buckets.values())
+    return dict(counts=counts, daily_pp=daily, mean_pp=mean(daily.values()),
+                omit_day_pp={d: mean(v for k, v in daily.items() if k != d)
+                             for d in daily if len(daily) > 1})
+
+
 def run():
     start, end = "2026-12-16", "2026-12-24"
     rows = [r for r in reports(Settings.from_env().database_path,purchase)
@@ -94,6 +108,12 @@ def run():
     print(len(rows),groups)
     prices = {s:daily_prices(v) for s,v in saved["raw"].items()}
     print(measure(groups,prices))
+    attributed = baskets(rows, saved["calendar"], attribution=True)
+    print(speaker_balance(attributed, prices))
+    for symbol in sorted({s for names in groups.values() for s in names}):
+        reduced = {d: [pair for pair in pairs if pair[1] != symbol] for d, pairs in attributed.items()}
+        if all(reduced.values()):
+            print("without", symbol, speaker_balance(reduced, prices)["mean_pp"])
     for minutes in (0, 60, 360):
         earlier = baskets(rows, saved["calendar"], latency=minutes)
         print(minutes, earlier, paired(groups, earlier, prices))
