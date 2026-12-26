@@ -170,3 +170,23 @@ For the existing forward study, each fund's contribution to excess return
 is one third of its net return minus one third of SPY's net return.
 The SPY sleeve contributes zero. The other two contributions sum to the
 original gap without changing the portfolio or its score.
+
+## Can bond and equity momentum time QQQ?
+
+Run `python -m analysis.qqq_timing` with the cached panels. Fit on the earlier
+panel through 2016 using disjoint 21-session blocks. Group by whether QQQ beat
+SPY and TLT beat IEF over the preceding 63 sessions. Shrink each group by ten
+observations at the pooled win rate. Predict QQQ outperformance from entry
+open to session 21 close. Hold QQQ above 50% probability and SPY otherwise.
+The portfolio carries overnight until the next rebalance open.
+
+Across 21 overlapping start offsets in April 2017 through December 2026,
+median cumulative price returns at 10 basis points per side were 362.5%
+for switching, 415.6% for QQQ and 252.5% for SPY. At 30 basis points the
+figures were 320.5%, 413.5% and 251.1%. Switching lost to QQQ on every
+offset. Median Brier loss rose from 0.2451 for the constant forecast to
+0.2503 for timing. Only three offsets improved forecast loss. The weakest
+bucket barely crossed the decision threshold at 49.95%.
+
+Reject this rule. The offsets share data and earlier research on the same
+sample informed the choice of QQQ. These are exploratory comparisons.
