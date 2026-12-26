@@ -40,3 +40,9 @@ def coverage(polls, cutoff):
 def audit(root, cutoffs):
     polls = list(observations(root))
     return {cutoff:coverage(polls,cutoff) for cutoff in cutoffs}
+
+
+def study_label(status, item):
+    if status == "no_match" and not item["continuous"]:
+        return "Coverage incomplete"
+    return status.replace("_", " ").capitalize()

@@ -32,3 +32,11 @@ class CoverageTests(TestCase):
             self.assertEqual(result["polls"],1)
             self.assertEqual(result["longest_minutes"],1020.)
             self.assertEqual(coverage([],self.cutoff)["longest_minutes"],1080.)
+
+    def test_unobserved_days_are_not_negative_evidence(self):
+        from finance_ai.news_coverage import study_label
+        empty = coverage([], self.cutoff)
+        self.assertEqual(study_label("no_match", empty), "Coverage incomplete")
+        self.assertEqual(study_label("scored", empty), "Scored")
+        self.assertEqual(study_label("missed", empty), "Missed")
+        self.assertEqual(study_label("no_match", dict(continuous=True)), "No match")

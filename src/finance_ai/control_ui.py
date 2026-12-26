@@ -44,7 +44,7 @@ def coverage_rows(root, now_day):
     from datetime import timedelta
     from analysis.late_target_study import schedule, session
     from analysis.late_targets import CUTOFF
-    from .news_coverage import audit
+    from .news_coverage import audit, study_label
 
     now = utc_now()
     days = [(day, cutoff) for day, cutoff in schedule(root) if cutoff <= now]
@@ -53,7 +53,7 @@ def coverage_rows(root, now_day):
     for day, cutoff in days:
         try:
             status, _ = session(root/"research_runs/late-targets-v1", day, cutoff, now)
-            results[cutoff] = status.replace("_", " ").capitalize()
+            results[cutoff] = study_label(status, polls[cutoff])
         except (OSError, TypeError, ValueError, KeyError, IndexError):
             results[cutoff] = "Check archive"
     return [{"News day (UTC)": (cutoff-timedelta(days=1)).date().isoformat(),
@@ -88,9 +88,16 @@ def forecast_table(root):
         try:
             from analysis.late_target_study import report
             study = report(root)
-            counts = study["counts"]
+            counts = study["counts"].copy()
+            coverage = coverage_rows(root, utc_now().date())
+            incomplete = sum(row["Study"] == "Coverage incomplete" for row in coverage)
+            if incomplete > counts.get("no_match", 0):
+                coverage_rows.clear()
+                raise ValueError("Coverage snapshot changed")
+            counts["no_match"] = counts.get("no_match", 0) - incomplete
+            counts["incomplete"] = incomplete
             st.write(" · ".join(f"{label} {counts.get(key,0)}" for key,label in (
-                ("scored","Scored"),("no_match","No match"),("missed","Missed"),
+                ("scored","Scored"),("no_match","No match"),("incomplete","Coverage incomplete"),("missed","Missed"),
                 ("pending","Registered"),("future","Upcoming"),("ready","Awaiting registration"),
                 ("due","Awaiting prices"))))
             if any(k.startswith("error_") for k in counts):
@@ -115,8 +122,8 @@ def forecast_table(root):
                 st.caption("Waiting for the first scored basket.")
             st.caption("Each stock carries equal weight. The gap vs SPY equals the stock gap vs sectors plus the sector gap vs SPY, in percentage points.")
             st.write("**News collection coverage**")
-            st.dataframe(coverage_rows(root, utc_now().date()), hide_index=True, width="stretch")
-            st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
+            st.dataframe(coverage, hide_index=True, width="stretch")
+            st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Empty baskets with gaps are counted as incomplete. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
         except (ImportError, OSError, ValueError, KeyError, TypeError):
             st.warning("Follow-up study unavailable.")
 
