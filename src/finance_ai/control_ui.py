@@ -9,7 +9,7 @@ import streamlit as st
 
 from .entry_report import readiness
 from .momentum_context import load_context
-from .forecast_outcomes import FORECASTS, outcome
+from .forecast_outcomes import FORECASTS, breakdown
 from .timeutils import parse_timestamp, utc_now
 from .headline_study import scorecard
 from .operator_pause import change, token, PAUSE
@@ -69,19 +69,31 @@ def forecast_table(root):
     st.caption("Research only · The table uses the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
     rows = []
     now = utc_now()
+    components = {}
     for key, (label, due, _, _) in FORECASTS.items():
         status = "Pending" if now < parse_timestamp(due) else "Awaiting verified prices"
-        gap = "—"
+        values = {}
         try:
-            result = outcome(root, key, now)
+            result = breakdown(root, key, now)
             if result is not None:
-                status = "Correct" if result[1] else "Missed"
-                gap = f"{result[0]:+.3f} pp"
-        except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError):
+                status = "Correct" if result["hit"] else "Missed"
+                values = result
+        except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError, ArithmeticError):
             status = "Check archive"
-        rows.append({"Prediction": label, "Score after": local_time(due), "Status": status, "Net gap": gap})
+        def points(field):
+            return f"{values[field]:+.3f} pp" if values else "—"
+        rows.append({"Prediction": label, "Score after": local_time(due), "Status": status,
+                     "Price gap": points("gross"), "Adjustment": points("adjustment"), "Net gap": points("net")})
+        if key == "targets":
+            components = values.get("components", {})
     st.dataframe(rows, hide_index=True, width="stretch")
-
+    st.caption("Adjustment shows the effect on the gap. FXI has a fixed hurdle. The analyst basket pays 0.10% per side on stocks only. SPY and DBC both pay 0.10% per side in their comparison.")
+    if components:
+        with st.expander("Analyst basket · each stock against SPY"):
+            st.dataframe([{"Stock": symbol, "Before costs": f"{c['gross']:+.3f} pp",
+                           "After costs": f"{c['net']:+.3f} pp"} for symbol,c in components.items()],
+                         hide_index=True)
+            st.caption("Each stock has equal initial weight. These are components of one forecast.")
 
     with st.expander("SPY, QQQ and gold vs SPY · 63 sessions"):
         st.caption("Dec 28, 2026 to Mar 30, 2027 · Equal initial dollars in SPY, QQQ and GLD. Adjusted prices with 0.10% per side. Research only.")

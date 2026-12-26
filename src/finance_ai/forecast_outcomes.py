@@ -39,3 +39,37 @@ def outcome(root, key, now):
     if not path.exists():
         return None
     return validate(key, load(path), now)
+
+def breakdown(root, key, now):
+    """Separate relative price moves from the registered cost or hurdle."""
+    from statistics import mean
+    from math import isclose
+    from .insider_experiment import daily_prices
+
+    path = archive(root, key)
+    if not path.exists():
+        return None
+    record = load(path)
+    net, hit = validate(key, record, now)
+    if key == "targets":
+        from analysis.late_targets import BASKET
+        picks, benchmark = BASKET, "SPY"
+    elif key == "fxi":
+        picks, benchmark = ("FXI",), "SPY"
+    else:
+        picks, benchmark = ("SPY",), "DBC"
+
+    def growth(symbol):
+        bars = daily_prices(record["raw"][symbol])
+        return bars[max(bars)]["c"] / bars[min(bars)]["o"]
+
+    base = growth(benchmark)
+    components = {}
+    for symbol in picks:
+        gross = 100 * (growth(symbol) - base)
+        scored = record["components_pp"][symbol] if key == "targets" else net
+        components[symbol] = dict(gross=gross, net=scored)
+    if not isclose(mean(c["net"] for c in components.values()), net, abs_tol=1e-10):
+        raise ValueError("Components do not reconcile")
+    gross = mean(c["gross"] for c in components.values())
+    return dict(gross=gross, adjustment=net-gross, net=net, hit=hit, components=components)

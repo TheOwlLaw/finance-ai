@@ -28,6 +28,24 @@ class ForecastTests(TestCase):
             check.assert_called_once()
             self.assertAlmostEqual(outcome(root,"fxi",self.now)[0],.9)
 
+    def test_cost_breakdown(self):
+        from finance_ai.forecast_outcomes import breakdown, archive
+        from analysis.forecast_watch import publish
+        from analysis.late_targets import BASKET, PIN, score as score_targets
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertIsNone(breakdown(root,"targets",self.now))
+            publish(archive(root,"fxi"),dict(self.result,key="fxi"))
+            self.assertAlmostEqual(breakdown(root,"fxi",self.now)["adjustment"],-.1)
+            raw = {s:[dict(t="2026-12-24T05:00:00Z",o=100,c=100 if s=="SPY" else 100.1)]
+                   for s in (*BASKET,"SPY")}
+            publish(archive(root,"targets"),dict(key="targets",status="scored",source=PIN,
+                    checked=self.now.isoformat(),raw=raw,**score_targets(raw)))
+            result = breakdown(root,"targets",self.now)
+            self.assertAlmostEqual(result["gross"],.1)
+            self.assertAlmostEqual(result["net"],-.1)
+            self.assertFalse(result["hit"])
+
     def test_conflicting_results(self):
         for change in (dict(beat=False), dict(net_excess_pp=999), dict(checked="2026-12-24T18:10:00Z"),
                        dict(checked="2026-12-24T18:21:00Z")):
@@ -45,6 +63,13 @@ class ForecastTests(TestCase):
         gap, hit = validate("lag",record,parse_timestamp(record["checked"]))
         self.assertTrue(hit)
         self.assertAlmostEqual(gap,.999/1.001)
+        from finance_ai.forecast_outcomes import breakdown, archive
+        from analysis.forecast_watch import publish
+        with TemporaryDirectory() as folder:
+            publish(archive(Path(folder),"lag"), record)
+            detail = breakdown(Path(folder),"lag",parse_timestamp(record["checked"]))
+            self.assertAlmostEqual(detail["gross"],1)
+            self.assertAlmostEqual(detail["net"],gap)
         raw["DBC"].pop()
         with self.assertRaises(ValueError):
             lag_score(raw,dates)
