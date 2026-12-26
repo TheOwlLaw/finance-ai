@@ -52,3 +52,26 @@ class SearchTest(TestCase):
             self.assertEqual(hourly(Path(folder),self.now+timedelta(minutes=10)),"recorded")
             self.assertEqual(hourly(Path(folder),self.now+timedelta(days=40)),"ended")
             run.assert_called_once()
+
+    def test_closed_hours_and_bad_archive(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from analysis.forecast_watch import publish
+        from analysis.purchase_search import coverage, QUERIES
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.assertIsNone(coverage(root,self.now))
+            folder = root/"research_runs/purchase-search"
+            for i in (0,2):
+                anchor = self.now + timedelta(hours=i)
+                path = folder/anchor.strftime("hour-%Y%m%dT%HZ.json")
+                publish(path, dict(anchor=anchor.isoformat(), searches={
+                    k:dict(query=q+" when:7d", hits={}) for k,q in QUERIES.items()}))
+            with self.assertRaises(ValueError):
+                coverage(root,self.now)
+            result = coverage(root,self.now+timedelta(hours=3,minutes=59))
+            self.assertEqual(result["missing"],[self.now+timedelta(hours=1)])
+            self.assertEqual(result["polls"],2)
+            path.write_text("{}")
+            with self.assertRaises(KeyError):
+                coverage(root,self.now+timedelta(hours=4))

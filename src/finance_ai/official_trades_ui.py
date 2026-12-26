@@ -8,12 +8,44 @@ import streamlit as st
 from .official_trades import EXAMPLE, TradeMonitor, assess
 
 
-def render(database: Path):
+def render_search_comparison(root):
+    from analysis.purchase_search import coverage
+    from .timeutils import utc_now
+    try:
+        report = coverage(root, utc_now())
+    except (ValueError, TypeError, AttributeError, KeyError, OSError):
+        st.warning("Hourly search records could not be verified.")
+        return
+    if not report:
+        st.caption("No paired searches recorded yet.")
+        return
+    counts = report["counts"]
+    cols = st.columns(3)
+    cols[0].metric("Paired checks", report["polls"])
+    cols[1].metric("Missing hours", len(report["missing"]))
+    cols[2].metric("Found within 6 hours", f'{counts["total"]-counts["late"]} of {counts["total"]}')
+    st.caption(f'Latest check started {report["latest"]:%b %d, %Y at %H:%M UTC}. '
+               "Coverage starts with the first saved pair and excludes the unfinished hour from gaps.")
+    if report["missing"]:
+        st.warning(f'Most recent missing hour began {report["missing"][-1]:%b %d at %H:%M UTC}.')
+    st.dataframe([{"Search": name, "Found first": counts[key+"_first"],
+                   "Only found here": counts[key+"_only"]}
+                  for name,key in (("General","general"), ("MarketBeat","focused"))],
+                 hide_index=True)
+    st.caption(f'{counts["same_poll"]} timely ties. {counts["late"]} headlines arrived late. '
+               "The table counts timely headlines only. Both searches use Google News. "
+               "These observations cannot verify a purchase or trigger an order.")
+
+
+def render(database: Path, project_root=None):
     from .trial_ui import local_sleep_history, local_transition_history
     root = database.parent
     st.title("Public official trade monitor")
     st.caption("Public disclosures • Documented connections • Evidence-led review")
     st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
+    if project_root is not None:
+        with st.expander("Which search finds purchase reports sooner?", expanded=True):
+            render_search_comparison(project_root)
     with st.expander("News search activity"):
         try:
             history = search_history(database)

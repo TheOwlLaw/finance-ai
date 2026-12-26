@@ -90,6 +90,30 @@ def compare_first(samples):
     return counts
 
 
+def coverage(root, now):
+    """Check archived UTC slots from the first paired poll through the last closed hour."""
+    from datetime import datetime, timezone
+    end = parse_timestamp("2027-01-28T00:00Z")
+    now = now.astimezone(timezone.utc)
+    closed = min(end, now.replace(minute=0, second=0, microsecond=0))
+    slots = {}
+    for path in sorted((root/"research_runs/purchase-search").glob("hour-*.json")):
+        slot = datetime.strptime(path.name, "hour-%Y%m%dT%HZ.json").replace(tzinfo=timezone.utc)
+        sample = load(path)
+        anchor = parse_timestamp(sample["anchor"])
+        if slot >= end or not slot <= anchor <= now or anchor >= slot+timedelta(hours=1, minutes=2):
+            raise ValueError("Unexpected search slot")
+        slots[slot] = sample
+    if not slots:
+        return None
+    first = min(slots)
+    elapsed = int((closed-first).total_seconds()//3600)
+    missing = [first+timedelta(hours=i) for i in range(elapsed)
+               if first+timedelta(hours=i) not in slots]
+    return dict(polls=len(slots), latest=parse_timestamp(slots[max(slots)]["anchor"]),
+                missing=missing, counts=compare_first(slots.values()))
+
+
 if __name__ == "__main__":
     import sys
     if "--summary" in sys.argv:
