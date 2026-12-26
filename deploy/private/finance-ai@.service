@@ -1,0 +1,32 @@
+[Unit]
+Description=Finance AI private paper research (%i)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/finance-ai/ready
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=finance-ai
+Group=finance-ai
+WorkingDirectory=/srv/finance-ai
+EnvironmentFile=/etc/finance-ai/host.env
+ExecStart=/srv/finance-ai/.venv/bin/python /srv/finance-ai/deploy/private/service.py %i
+Restart=always
+RestartSec=30
+KillMode=control-group
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/finance-ai/data /srv/finance-ai/logs /srv/finance-ai/research_runs /srv/finance-ai/backups
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+MemoryMax=700M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

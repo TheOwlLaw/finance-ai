@@ -1,0 +1,8 @@
+{
+  "id": "earnings-reaction-portfolio-diagnostic-v1",
+  "event_plan_hash": "cf93fd319bec6203030f0297f4870b7393247d21a9914fffa2b4c0543d7e6ecf",
+  "initial_cash": 100000,
+  "event_allocation": 0.20,
+  "max_concurrent_events": 3,
+  "purpose": "Supplementary portfolio diagnostic declared after the original event screen was rejected. Reuses the guidance study funding rules and cannot change the original decision."
+}

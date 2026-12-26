@@ -1,0 +1,8 @@
+{
+  "id":"cross-market-shadow-v1",
+  "symbols":["SPY","QQQ","EFA","EEM","IEF","TLT","GLD","DBC"],
+  "sectors":["XLB","XLE","XLF","XLI","XLK","XLP","XLU","XLV","XLY"],
+  "context":["HYG","LQD","UUP","USO","DBA","DBB"],
+  "rule":"Use the mean of 21, 63 and 126 session returns scaled by sample daily volatility over 21 sessions times square root of the horizon. Require positive 21 and 63 session returns, close above 50-session mean and positive score. Pick the highest eligible score, alphabetical ties, otherwise cash. Volume, sector breadth, credit ratio and commodity components are diagnostics only.",
+  "evaluation":"Freeze the first observed forecast for each signal date before the next regular open. Compare the next open through the 21st close against SPY and the original momentum target at 10 bp per fill each, including terminal sales. Cash earns zero. Overlapping daily signals are dependent. No broker orders."
+}

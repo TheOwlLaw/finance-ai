@@ -13,7 +13,7 @@ import time
 
 from .providers.feeds import fetch_bytes
 from .timeutils import utc_now
-from .filing_exhibits import CLAIM_VERSION, guidance_statements, select_exhibit_links, summarize_guidance
+from .filing_exhibits import CLAIM_VERSION, SUPPORTED_CLAIM_VERSIONS, guidance_statements, select_exhibit_links, summarize_guidance
 
 
 ITEMS = {
@@ -56,16 +56,26 @@ class FilingText(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag in ('script', 'style', 'head', 'ix:hidden'):
             self.depth += 1
+        elif not self.depth and tag in ('p','div','h1','h2','h3','h4','h5','h6','li','tr','table','section','article','br'):
+            self.parts.append('\n')
+        elif not self.depth and tag in ('td','th'):
+            self.parts.append(' ')
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style', 'head', 'ix:hidden') and self.depth:
             self.depth -= 1
+        elif not self.depth and tag in ('p','div','h1','h2','h3','h4','h5','h6','li','tr','table','section','article'):
+            self.parts.append('\n')
+        elif not self.depth and tag in ('td','th'):
+            self.parts.append(' ')
 
     def handle_data(self, data):
         if not self.depth:
             self.parts.append(data)
 
-    def text(self):
+    def text(self, preserve_blocks=False):
+        if preserve_blocks:
+            return '\n'.join(' '.join(line.split()) for line in ''.join(self.parts).splitlines() if line.strip())
         return ' '.join(' '.join(self.parts).split())
 
 
@@ -76,7 +86,7 @@ def normalize_cik(value):
     return text.zfill(10)
 
 
-def parse_submissions(payload: bytes, issuer: dict, observed_at, lookback_days: int) -> list[dict]:
+def parse_submissions(payload: bytes, issuer: dict, observed_at, lookback_days: int, filing_dates=None) -> list[dict]:
     """Keep original API time strings; do not treat them as public availability."""
     data = json.loads(payload)
     cik = normalize_cik(issuer['cik'])
@@ -101,7 +111,9 @@ def parse_submissions(payload: bytes, issuer: dict, observed_at, lookback_days: 
         if form not in ('8-K', '8-K/A'):
             continue
         filed = date.fromisoformat(recent['filingDate'][index])
-        if not observed_at.date() - timedelta(days=lookback_days) <= filed <= observed_at.date():
+        low, high = (tuple(date.fromisoformat(day) for day in filing_dates) if filing_dates else
+                     (observed_at.date() - timedelta(days=lookback_days), observed_at.date()))
+        if not low <= filed <= high:
             continue
         accession = recent['accessionNumber'][index]
         document = recent['primaryDocument'][index]
@@ -147,7 +159,14 @@ class SecFilingResearch:
         for name, default in (('max_exhibits_per_scan', 6), ('max_exhibits_per_filing', 3)):
             if not isinstance(policy.get(name, default), int) or not 1 <= policy.get(name, default) <= 20:
                 raise ValueError('exhibit limits must be integers from 1 to 20')
+        if policy.get('filing_dates'):
+            low, high = (date.fromisoformat(day) for day in policy['filing_dates'])
+            if low > high or high > self.clock().date():
+                raise ValueError('historical filing dates are invalid or in the future')
         self._last_request = None
+        self.claim_version = policy.get('claim_parser_version',CLAIM_VERSION)
+        if self.claim_version not in SUPPORTED_CLAIM_VERSIONS:
+            raise ValueError('unsupported filing claim parser version')
 
     def _request(self, url, accept):
         if self._last_request is not None:
@@ -172,10 +191,11 @@ class SecFilingResearch:
             parents = [dict(row) for row in connection.execute('SELECT * FROM corporate_filing_documents ORDER BY filed_on DESC,accession DESC')]
             known = {(row[0], row[1]) for row in connection.execute('SELECT accession,document_url FROM corporate_filing_exhibits')}
         issuers = {(normalize_cik(row['cik']), row['symbol']) for row in self.policy['issuers']}
-        cutoff = self.clock().date() - timedelta(days=self.policy['lookback_days'])
+        low, high = (tuple(date.fromisoformat(day) for day in self.policy['filing_dates']) if self.policy.get('filing_dates') else
+                     (self.clock().date() - timedelta(days=self.policy['lookback_days']), self.clock().date()))
         pending = []
         for parent in parents:
-            if (parent['cik'], parent['symbol']) not in issuers or date.fromisoformat(parent['filed_on']) < cutoff:
+            if (parent['cik'], parent['symbol']) not in issuers or not low <= date.fromisoformat(parent['filed_on']) <= high:
                 continue
             try:
                 raw = Path(parent['raw_path']).read_bytes()
@@ -202,16 +222,16 @@ class SecFilingResearch:
                 if not payload or len(payload) > self.policy['max_document_bytes']:
                     raise ValueError('exhibit is empty or exceeds the byte limit')
                 parser = FilingText(); parser.feed(payload.decode('utf-8', errors='replace')); parser.close()
-                full_text = parser.text()
+                full_text = parser.text(preserve_blocks=self.claim_version!= 'explicit-guidance-statements-v1')
                 if len(full_text) < 100 or re.search(r'access denied|undeclared automated|request rate threshold|your request originates', full_text[:3000], re.I):
                     raise ValueError('exhibit response is not readable evidence')
                 text = full_text[:self.policy['max_text_characters']]
-                claims = guidance_statements(text)
+                claims = guidance_statements(text,version=self.claim_version)
                 digest, path = self._archive(payload, '.document')
                 with self.database.connect() as connection:
                     cursor = connection.execute('INSERT OR IGNORE INTO corporate_filing_exhibits VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                         (link['accession'], link['document_url'], link['label'], link['discovered_at'], observed,
-                         digest, str(path), text, int(len(full_text)>len(text)), json.dumps(claims), CLAIM_VERSION))
+                         digest, str(path), text, int(len(full_text)>len(text)), json.dumps(claims), self.claim_version))
                     if cursor.rowcount == 1:
                         report['exhibits_captured'] += 1
                         report['guidance_statements_captured'] += len(claims)
@@ -227,14 +247,22 @@ class SecFilingResearch:
             known = {row[0] for row in connection.execute('SELECT accession FROM corporate_filing_documents')}
         report = {'started_at': started.isoformat(), 'issuers': len(self.policy['issuers']),
                   'issuers_ok': 0, 'discovered': 0, 'captured': 0, 'already_captured': 0,
-                  'deferred': 0, 'errors': [], 'research_only': True}
+                  'deferred': 0, 'errors': [], 'research_only': True,
+                  'metadata_8k_rows': 0, 'excluded_by_declared_filter': 0, 'unknown_item_rows': 0}
         pending = []
         for issuer in self.policy['issuers']:
             try:
                 payload = self._request(f"https://data.sec.gov/submissions/CIK{normalize_cik(issuer['cik'])}.json", 'application/json')
                 observed = self.clock()
                 digest, _ = self._archive(payload, '.json')
-                rows = parse_submissions(payload, issuer, observed, self.policy['lookback_days'])
+                rows = parse_submissions(payload, issuer, observed, self.policy['lookback_days'], self.policy.get('filing_dates'))
+                report['metadata_8k_rows'] += len(rows)
+                report['unknown_item_rows'] += sum(not row['items'] for row in rows)
+                eligible = [row for row in rows if
+                            (not self.policy.get('required_form') or row['form'] == self.policy['required_form']) and
+                            (not self.policy.get('required_item') or self.policy['required_item'] in row['items'])]
+                report['excluded_by_declared_filter'] += len(rows) - len(eligible)
+                rows = eligible
                 report['issuers_ok'] += 1
                 report['discovered'] += len(rows)
                 for row in rows:
@@ -280,17 +308,20 @@ class SecFilingResearch:
         return report
 
 
-def read_filing_research(database_path: Path) -> dict:
+def read_filing_research(database_path: Path, limit: int | None = 200) -> dict:
     """Read local data without creating a DB or requesting a filing."""
     if not Path(database_path).exists():
         return {'documents': [], 'latest_run': None}
+    if limit is not None and (not isinstance(limit, int) or limit < 1):
+        raise ValueError('filing read limit must be positive or None')
     uri = Path(database_path).resolve().as_uri() + '?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute('BEGIN')
         if not connection.execute("SELECT 1 FROM sqlite_master WHERE name='corporate_filing_documents'").fetchone():
             return {'documents': [], 'latest_run': None}
-        rows = [dict(row) for row in connection.execute('SELECT * FROM corporate_filing_documents ORDER BY filed_on DESC,accession DESC LIMIT 200')]
+        rows = [dict(row) for row in connection.execute('SELECT * FROM corporate_filing_documents ORDER BY filed_on DESC,accession DESC LIMIT ?',
+                                                      (limit if limit is not None else -1,))]
         latest = connection.execute('SELECT report_json FROM corporate_filing_runs ORDER BY id DESC LIMIT 1').fetchone()
         exhibits = ([dict(row) for row in connection.execute('SELECT * FROM corporate_filing_exhibits')]
                     if connection.execute("SELECT 1 FROM sqlite_master WHERE name='corporate_filing_exhibits'").fetchone() else [])

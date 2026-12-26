@@ -1,0 +1,11 @@
+{
+  "id": "quarterly-outlook-growth-v1",
+  "symbols": ["AMD", "NVDA"],
+  "benchmark": "SPY",
+  "holding_sessions": 5,
+  "minimum_growth": 0.10,
+  "cost_bps": [10, 30],
+  "periods": ["2024", "2025", "2026"],
+  "rule": "Original Item 2.02 filings in the existing guidance corpus. Compare consecutive fiscal quarter revenue outlook midpoints from adjacent filings for the same issuer. Select growth of at least 10 percent. Enter at the second session open strictly after filing and exit at the fifth close. Charge both sides against gross SPY.",
+  "gate": "At least two priced signals per year, positive mean excess in each year and each issuer at both costs, no missing prices or conflicting estimates. Reused historical panel and issuer selection based on wording make this exploratory only."
+}

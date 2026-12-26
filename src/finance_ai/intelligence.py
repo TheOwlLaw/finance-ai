@@ -19,6 +19,7 @@ class AssetProfile:
     sector: str = ""
     industry: str = ""
     cik: str | None = None
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -73,18 +74,23 @@ class StockImpact:
 class CompanyAssetIntelligence:
     """Deterministic, point-in-time candidate discovery over a sourced asset graph."""
 
-    VERSION = "company-asset-intelligence-v3"
+    VERSION = "company-asset-intelligence-v4"
 
     def __init__(self, assets: tuple[AssetProfile, ...], relationships: tuple[AssetRelationship, ...],
                  rules: tuple[MechanismRule, ...]) -> None:
         self.assets = {asset.symbol.upper(): asset for asset in assets}
+        self.alias_patterns = {
+            symbol: re.compile(r"(?<!\w)(?:" + "|".join(re.escape(alias) for alias in asset.aliases) + r")(?!\w)")
+            for symbol, asset in self.assets.items() if asset.aliases
+        }
         self.relationships = relationships
         self.rules = rules
 
     @classmethod
     def from_json(cls, path: Path) -> "CompanyAssetIntelligence":
         payload = json.loads(path.read_text(encoding="utf-8"))
-        assets = tuple(AssetProfile(**row) for row in payload.get("assets", []))
+        assets = tuple(AssetProfile(**{**row, "aliases": tuple(row.get("aliases", ()))})
+                       for row in payload.get("assets", []))
         relationships = tuple(AssetRelationship(
             source_symbol=row["source_symbol"].upper(), target=row["target"].lower(),
             relationship_type=row["relationship_type"], direction=row.get("direction", "mixed"),
@@ -125,13 +131,16 @@ class CompanyAssetIntelligence:
         return CompanyAssetIntelligence(tuple(assets.values()), self.relationships, self.rules)
 
     def analyze(self, title: str, summary: str, as_of: datetime) -> tuple[StockImpact, ...]:
-        text = f"{title}\n{summary}".lower()
+        original_text = f"{title}\n{summary}"
+        text = original_text.lower()
         found: dict[tuple[str, str, str], StockImpact] = {}
         for asset in self.assets.values():
             name = asset.name.lower()
             ticker_hit = f"${asset.symbol.lower()}" in text
             name_hit = len(name) >= 5 and name in text
-            if ticker_hit or name_hit:
+            alias_pattern = self.alias_patterns.get(asset.symbol.upper())
+            alias_hit = alias_pattern.search(original_text) if alias_pattern else None
+            if ticker_hit or name_hit or alias_hit:
                 found[(asset.symbol, "explicit_company_mention", "direct")] = StockImpact(
                     asset.symbol, "explicit_company_mention", "mixed", "direct", 0.65, 3600,
                     f"The source explicitly names {asset.name} ({asset.symbol}); direction requires event analysis.",

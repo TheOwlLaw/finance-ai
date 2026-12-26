@@ -59,6 +59,7 @@ class ObserverService:
                  asset_intelligence: CompanyAssetIntelligence | None = None) -> None:
         self.database = database
         self.sources = sources
+        self._schedule_refresh_at: dict[str, float] = {}
         self.mapper = mapper
         self.market_data = market_data
         self.impact_estimator = impact_estimator or DeterministicImpactEstimator()
@@ -70,27 +71,45 @@ class ObserverService:
             self.database.seed_asset_intelligence(self.asset_intelligence, utc_now())
 
     def run_once(self, force: bool = True) -> dict[str, int]:
+        with self.database.ingestion_session():
+            return self._ingest(force)
+
+    def _ingest(self, force: bool) -> dict[str, int]:
         totals = {"seen": 0, "created": 0, "versions": 0, "scheduled": 0, "theses": 0,
                   "reactions": 0, "stock_impacts": 0}
+        scheduled_news = {s.name for s in self.sources
+                          if not force and getattr(s,'source_type',None)=='news_aggregator'}
+        selected = self.database.next_news_provider(scheduled_news,utc_now()) if scheduled_news else None
         for source in self.sources:
             started = utc_now()
             polling_seconds = int(getattr(source, "polling_seconds", 60))
             metadata = dict(getattr(source, "metadata", {}))
             self.database.register_provider(source.name, type(source).__name__, polling_seconds, metadata)
+            if source.name in scheduled_news and source.name != selected:
+                continue
             if not force and not self.database.provider_due(source.name, started):
                 continue
             run_id = self.database.start_ingestion(source.name, started)
+            search_kind = None
             seen = created = versions = 0
             try:
                 schedule_error = None
                 fetch_schedule = getattr(source, "fetch_schedule", None)
-                if fetch_schedule:
+                if fetch_schedule and (force or time.monotonic() >= self._schedule_refresh_at.get(source.name, 0)):
                     try:
-                        releases = fetch_schedule()
+                        releases = list(fetch_schedule())
                         totals["scheduled"] += self.database.store_scheduled_releases(releases, utc_now())
+                        # The database retains releases for matching on every headline poll.
+                        if releases:
+                            self._schedule_refresh_at[source.name] = time.monotonic() + 900
                     except Exception as exc:
                         schedule_error = f"schedule: {type(exc).__name__}: {exc}"
-                records = source.fetch()
+                try:
+                    fetch_started = utc_now()
+                    records = source.fetch()
+                    fetched_at = utc_now()
+                finally:
+                    search_kind = getattr(source,'search_kind',None)
                 for record in records:
                     seen += 1
                     matched = self.database.match_scheduled_release(
@@ -126,12 +145,21 @@ class ObserverService:
                         totals["theses"] += self._classify(event_id, self.database.event_version(event_id), event, estimate.score)
                     created += int(is_created)
                     versions += int(is_version)
+                # Resume can occur mid-request or after retrieval. Preserve the
+                # evidence, but require a new poll after a full entry-window gap.
+                processed_at = utc_now()
+                interrupted = (not fetch_started <= fetched_at <= processed_at or
+                               (processed_at - fetch_started).total_seconds() >= 600)
+                if interrupted:
+                    schedule_error = 'poll interrupted or clock changed' + (
+                        f' | {schedule_error}' if schedule_error else '')
                 status = "degraded" if schedule_error else "ok"
-                self.database.finish_ingestion(run_id, status, seen, created, schedule_error)
+                self.database.finish_ingestion(run_id, status, seen, created, schedule_error, search_kind=search_kind)
                 cursor = source.cursor(records) if hasattr(source, "cursor") else None
-                self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, True, cursor)
+                self.database.mark_provider_poll(source.name, min(fetched_at, processed_at),
+                                                 polling_seconds, not interrupted, cursor)
             except Exception as exc:
-                self.database.finish_ingestion(run_id, "error", seen, created, f"{type(exc).__name__}: {exc}")
+                self.database.finish_ingestion(run_id, "error", seen, created, f"{type(exc).__name__}: {exc}", search_kind=search_kind)
                 self.database.mark_provider_poll(source.name, utc_now(), polling_seconds, False)
             totals["seen"] += seen
             totals["created"] += created
@@ -180,11 +208,11 @@ class ObserverService:
             written += self._classify(int(row["id"]), int(row["latest_version"]), event, float(row["impact_score"]))
         return {"events": len(events), "theses": written}
 
-    def enrich_existing(self) -> dict[str, int]:
+    def enrich_existing(self, *, limit: int = 1000) -> dict[str, int]:
         if not self.asset_intelligence:
             return {"events": 0, "stock_impacts": 0, "exposures": 0}
         self.database.seed_asset_intelligence(self.asset_intelligence, utc_now())
-        rows = self.database.events_missing_stock_intelligence(self.asset_intelligence.VERSION)
+        rows = self.database.events_missing_stock_intelligence(self.asset_intelligence.VERSION, limit=limit)
         impacts_written = exposures_written = 0
         for row in rows:
             event = Event(

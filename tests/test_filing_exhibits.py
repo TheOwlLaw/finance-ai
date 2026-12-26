@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from finance_ai.filing_exhibits import guidance_statements, select_exhibit_links, summarize_guidance
-from finance_ai.filing_research import SecFilingResearch, read_filing_research
+from finance_ai.filing_research import FilingText, SecFilingResearch, read_filing_research
 from finance_ai.storage import Database
 from test_filing_research import NOW, DOCUMENT, policy, submissions
 
@@ -46,6 +46,24 @@ class GuidanceStatementTests(unittest.TestCase):
     def test_no_implicit_or_numeric_surprise_is_invented(self):
         self.assertEqual(guidance_statements('Outlook: revenues of $50–52 billion, previously $48–50 billion. EPS $5.20.'), [])
         self.assertEqual(guidance_statements('Management expects growth next quarter and a positive earnings surprise.'), [])
+
+    def test_historical_growth_before_an_outlook_heading_is_not_a_revision(self):
+        text='Diluted earnings per share increased 16% Business Outlook The company will provide forward-looking guidance on its conference call.'
+        self.assertEqual(guidance_statements(text),[])
+        legacy=guidance_statements(text,version='explicit-guidance-statements-v1')
+        self.assertEqual(legacy[0]['statement_direction'],'raised')
+        self.assertEqual(legacy[0]['parser_version'],'explicit-guidance-statements-v1')
+
+    def test_block_headings_do_not_join_separate_clauses_in_v2_text(self):
+        parser=FilingText(); parser.feed('<p>The company increased earnings.</p><h2>Business Outlook</h2><p>Management will discuss projections.</p>')
+        text=parser.text(preserve_blocks=True)
+        self.assertIn('earnings.\nBusiness Outlook\n',text)
+        self.assertEqual(guidance_statements(text),[])
+
+    def test_raising_guidance_by_a_percentage_still_matches(self):
+        claims=guidance_statements('Company raises its revenue guidance by 5%.')
+        self.assertEqual(claims[0]['statement_direction'],'raised')
+        self.assertEqual(claims[0]['parser_version'],'explicit-guidance-statements-v2')
 
     def test_repeated_wording_is_one_filing_and_mixed_directions_are_not_collapsed(self):
         raised = guidance_statements('Company raises revenue guidance.')

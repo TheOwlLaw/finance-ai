@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import re
 from pathlib import Path
 
 from .models import Exposure
@@ -17,6 +18,26 @@ class MappingRule:
     expected_abs_move_low: float = 0.0
     expected_abs_move_high: float = 0.003
     horizon_seconds: int = 3600
+
+
+_COURT_PENALTY = re.compile(
+    r"\b(?:motion for sanctions|rule 11 sanctions|discovery sanctions|"
+    r"(?:attorney|lawyer|counsel)s? (?:faces?|risks?|hit with|ordered to pay) sanctions|"
+    r"(?:judge|court) (?:weighs|threatens|imposes) sanctions (?:against|on) (?:a |an )?(?:lawyer|attorney)s?|"
+    r"sanctions (?:for|over) (?:citing|filing|judge.shopping)|ai.related sanctions)\b"
+)
+_ECONOMIC = re.compile(
+    r"\b(?:ofac|specially designated nationals|treasury|sanctions against (?:russia|iran|china)|embargo|asset freeze|export controls?|"
+    r"(?:economic|financial|trade|international|secondary|u\.?s\.?|eu|uk|iranian|russian) sanctions)\b"
+)
+
+
+def matches(rule, text):
+    if not any(keyword in text for keyword in rule.keywords):
+        return False
+    if rule.category == "sanctions" and _COURT_PENALTY.search(text):
+        return bool(_ECONOMIC.search(text))
+    return True
 
 
 class DeterministicMapper:
@@ -42,16 +63,14 @@ class DeterministicMapper:
         return cls(rules)
 
     def map(self, title: str, summary: str) -> tuple[Exposure, ...]:
-        text = f"{title}\n{summary}".lower()
         found: dict[tuple[str, str], Exposure] = {}
-        for rule in self.rules:
-            if any(keyword in text for keyword in rule.keywords):
-                for symbol in rule.symbols:
-                    exposure = Exposure(rule.category, symbol, rule.rationale)
-                    found[(rule.category, symbol)] = exposure
+        for rule in self.matching_rules(title, summary):
+            for symbol in rule.symbols:
+                exposure = Exposure(rule.category, symbol, rule.rationale)
+                found[(rule.category, symbol)] = exposure
         return tuple(found[key] for key in sorted(found))
 
     def matching_rules(self, title: str, summary: str) -> tuple[MappingRule, ...]:
         text = f"{title}\n{summary}".lower()
-        return tuple(rule for rule in self.rules if any(keyword in text for keyword in rule.keywords))
+        return tuple(rule for rule in self.rules if matches(rule, text))
 

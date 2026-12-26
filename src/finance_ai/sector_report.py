@@ -1,0 +1,59 @@
+"""Offline readout for the one-session semiconductor forecast."""
+from datetime import timedelta
+from math import isfinite
+
+from .afternoon_breadth import load
+from .insider_experiment import daily_prices
+from .leadership_forward import stamp
+from .strategy_experiment import digest
+from .timeutils import parse_timestamp, utc_now
+
+PIN = "3940a383602766a0ef86a4d9fa2b21e83f8dbb0229514f21ad2b8f1a57fc294d"
+
+
+def snapshot(root, now):
+    call = load(root/"analysis/sector_event_dec24.json")
+    if digest(call) != PIN:
+        raise ValueError("Forecast changed")
+    day = call["day"]
+    due = stamp(day, "close") + timedelta(minutes=16)
+    result = dict(threshold=call["median_pp"], due=due, gap=None)
+    path = root/"research_runs/chip-sector-v1/outcome.json"
+    if now < due or not path.exists():
+        return result
+    outcome = load(path)
+    if outcome["registration"] != PIN or not due <= parse_timestamp(outcome["checked"]) <= now:
+        raise ValueError("Invalid measurement")
+    def move(symbol):
+        prices = daily_prices(outcome["raw"][symbol])
+        if list(prices) != [day["date"]]:
+            raise ValueError("Wrong session")
+        bar = prices[day["date"]]
+        return bar["c"]/bar["o"]-1
+    gap = 100*abs(move("SOXX")-move("SPY"))
+    if not isfinite(gap):
+        raise ValueError("Invalid gap")
+    return dict(result, gap=gap, passed=gap > result["threshold"])
+
+
+def render_sector(root):
+    import streamlit as st
+    with st.expander("Chip export news · December 24"):
+        now = utc_now()
+        try:
+            data = snapshot(root, now)
+        except (OSError, ValueError, TypeError, KeyError, ArithmeticError, AttributeError):
+            st.warning("Unable to verify the semiconductor forecast.")
+            return
+        st.write(f"Forecast  ·  SOXX and SPY open-to-close returns will differ by more than "
+                 f"{data['threshold']:.4f} percentage points in either direction.")
+        st.caption("Only 2 of 22 shortened sessions from 2016 through December 17, 2026 "
+                   "exceeded this gap. Those sessions include five December 24 dates, all below "
+                   "the threshold. This small sample includes days without policy news.")
+        if data["gap"] is None:
+            st.caption("Waiting for closing prices." if now >= data["due"] else
+                       data["due"].strftime("Measurement due %b %d at %H:%M %Z"))
+        else:
+            st.metric("Absolute difference in percentage points", f"{data['gap']:.4f}")
+            st.write("Forecast correct" if data["passed"] else "Forecast missed")
+        st.caption("This test measures the size of the move. It generates no orders.")

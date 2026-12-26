@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import streamlit as st
 
+from .filing_exhibits import annual_guidance_ranges
 from .filing_research import read_filing_research
 
 
@@ -65,6 +66,13 @@ def render(database_path: Path):
             if exhibit['text_truncated']:
                 st.caption('Exhibit text and feature extraction were truncated at the configured limit. The full response is archived locally.')
             st.caption(f"Statement parser: {exhibit['parser_version']}. Matches describe document wording, not verified surprises or price predictions.")
+            ranges = annual_guidance_ranges(exhibit['text_content'])
+            if ranges:
+                st.subheader('Full-year guidance ranges')
+                st.caption('Calculated from the selected exhibit on review. Midpoints are arithmetic averages. No analyst consensus or prior outlook is compared.')
+                st.dataframe([{'Year': str(r['year']), 'Metric': r['metric'], 'Unit': r['unit'],
+                               'Low': r['low'], 'Midpoint': r['midpoint'], 'High': r['high'],
+                               'Source wording': r['evidence']} for r in ranges], hide_index=True, width='stretch')
             claims = exhibit['guidance_statements']
             if claims:
                 st.dataframe([{'Statement direction': row['statement_direction'], 'Source wording': row['evidence']}

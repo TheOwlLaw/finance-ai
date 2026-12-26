@@ -1,0 +1,104 @@
+"""Save the first verified measurement for each fixed forecast."""
+from pathlib import Path
+import os
+import sys
+from tempfile import TemporaryDirectory
+from time import sleep
+
+from analysis import leader_lag_forward, truce_forecast, late_targets, late_target_study, late_target_sector
+from finance_ai.afternoon_breadth import load, store
+from finance_ai.forecast_outcomes import FORECASTS, archive, outcome, validate
+from finance_ai.timeutils import parse_timestamp, utc_now
+
+
+def publish(path, record):
+    """Expose a complete record once, even when two scoring jobs race."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder)/path.name
+        store(staged, record)
+        with staged.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        if load(staged) != record:
+            raise ValueError("Forecast write mismatch")
+        try:
+            # Windows rename refuses to overwrite. POSIX rename would replace.
+            if os.name == "nt":
+                staged.rename(path)
+            else:
+                os.link(staged, path)
+        except FileExistsError:
+            # The caller independently validates the winning record.
+            pass
+
+
+def refresh(root, key, now, check):
+    prior = outcome(root, key, now)
+    if prior is not None:
+        return "scored"
+    if now < parse_timestamp(FORECASTS[key][1]):
+        return "pending"
+    record = dict(key=key, **check())
+    validate(key, record, utc_now())
+    path = archive(root, key)
+    publish(path, record)
+    if outcome(root, key, utc_now()) is None:
+        raise ValueError("Forecast publication missing")
+    return "scored"
+
+
+def cycle():
+    states = {}
+    for key, check in (("fxi", truce_forecast.check), ("lag", leader_lag_forward.check),
+                       ("targets", late_targets.check)):
+        try:
+            states[key] = refresh(Path.cwd(), key, utc_now(), check)
+        except Exception as exc:
+            states[key] = type(exc).__name__
+    try:
+        report = late_target_study.report(Path.cwd(), publish)
+        counts = report["counts"]
+        finished = sum(counts.get(k,0) for k in ("scored","missed","no_match")) == 21
+    except Exception as exc:
+        report, finished = type(exc).__name__, False
+    # Score benchmarks independently so unavailable sector bars never suppress a call.
+    try:
+        rows = late_target_sector.report(Path.cwd(), publish)
+        missing = {r["session"]: r["status"] for r in rows if r["status"] != "scored"}
+        sectors = dict(scored=len(rows)-len(missing), retry=missing)
+        finished = finished and not missing and len(rows) == report["counts"].get("scored", 0) + 1
+    except Exception as exc:
+        sectors, finished = type(exc).__name__, False
+    print(utc_now().isoformat(), states, report, sectors, flush=True)
+    return finished and all(v == "scored" for v in states.values())
+
+
+def refresh_all():
+    now = utc_now()
+    # Allow a week to retrieve missing prices. Session registration still
+    # closes before each open, even when the scorer resumes after downtime.
+    done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
+    try:
+        from analysis.trio_forward import snapshot
+        result = snapshot(Path.cwd(), now, publish)
+        print(now.isoformat(), "trio", result, flush=True)
+        return done and result["status"] == "complete"
+    except Exception as exc:
+        print(now.isoformat(), "trio", type(exc).__name__, flush=True)
+        return False
+
+
+if __name__ == "__main__":
+    while True:
+        finished = refresh_all()
+        if os.name == "nt":
+            try:
+                from analysis.purchase_search import hourly
+                status = hourly(Path.cwd(), utc_now())
+                if status == "captured":
+                    print(utc_now().isoformat(), "paired purchase searches saved", flush=True)
+            except Exception as exc:
+                print(utc_now().isoformat(), "purchase search", type(exc).__name__, flush=True)
+        if finished or "--watch" not in sys.argv or utc_now() >= parse_timestamp("2027-04-02T00:00:00Z"):
+            break
+        sleep(300)

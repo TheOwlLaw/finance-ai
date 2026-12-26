@@ -18,7 +18,7 @@ NOW=datetime(2026,12,14,14,36,tzinfo=UTC)
 
 
 def plan():
-    return json.loads((Path(__file__).resolve().parents[1]/'config'/'paper_trial_v1.json').read_text())
+    return json.loads((Path(__file__).resolve().parents[1]/'config'/'paper_trial_v1.json').read_text(encoding='utf-8'))
 
 
 class Broker:
@@ -90,6 +90,35 @@ class PaperTrialTests(unittest.TestCase):
         self.broker=Broker(); self.market=Market(self.broker); self.history=History(self.broker)
         self.executor=PaperExecutionService(self.db,self.broker,self.market,PaperRiskLimits(200,1000,1000),armed=True)
         self.plan=plan(); self.trial=ProspectivePaperTrial(self.db,self.executor,self.history,self.plan)
+    def test_batch_signal_matches_serial_and_cached_target_is_bound(self):
+        self.history.poison = True
+        reference = self.trial.preview(NOW, persist=False)
+        def batch(symbols, start, end):
+            return {s: self.history.daily_bars(s, start, end) for s in reversed(symbols)}
+        with patch.object(self.history, 'daily_bars_batch', create=True, side_effect=batch) as fetch:
+            self.assertEqual(self.trial.preview(NOW), reference)
+            self.assertEqual(self.trial.preview(NOW), reference)
+            fetch.assert_called_once()
+        with self.db.connect() as db:
+            db.execute("UPDATE paper_trial_signals SET target='QQQ'")
+        with self.assertRaisesRegex(ValueError, 'evidence mismatch'):
+            self.trial.preview(NOW)
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_daily_batch_pages_and_rejects_partial_or_unexpected_results(self):
+        from finance_ai.providers.alpaca_data import AlpacaMarketData
+        market = AlpacaMarketData('key', 'secret', 'sip')
+        def fetch():
+            return market.daily_bars_batch(['DBC','SPY'], 'start', 'end')
+        first = dict(bars={'DBC':[1]}, next_page_token='next')
+        with patch.object(market, '_get', side_effect=[first,dict(bars={'DBC':[2],'SPY':[3]})]) as request:
+            self.assertEqual(fetch(), {'DBC':[1,2], 'SPY':[3]})
+            for part in ('page_token=next', 'feed=sip', 'adjustment=all', 'timeframe=1Day'):
+                self.assertIn(part, request.call_args.args[0])
+        for pages in ([first,first], [dict(bars={'DBC':[1]})], [dict(bars={'OTHER':[1]})]):
+            with patch.object(market, '_get', side_effect=pages), self.assertRaises(ValueError):
+                fetch()
+
     def tearDown(self): self.temp.cleanup()
     def arm(self): return self.trial.arm(self.broker.now)
     def cycle(self): return self.trial.run_once(self.broker.now)
@@ -106,6 +135,134 @@ class PaperTrialTests(unittest.TestCase):
     def test_closed_market_arms_without_orders_and_waits(self):
         self.broker.is_open=False; self.arm()
         self.assertEqual(self.cycle()['status'],'waiting_market_open')
+        self.assertEqual(self.broker.submit_calls,0)
+
+    def test_preflight_uses_next_session_without_persisting_a_signal_or_order(self):
+        self.arm()
+        self.broker.is_open = False
+        close = NOW.replace(hour=22)
+        next_open = (NOW + timedelta(days=1)).replace(minute=30)
+        with self.db.connect() as connection:
+            before = connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0]
+        with patch.object(self.broker, 'clock', return_value={
+                'is_open': False, 'timestamp': close.isoformat(), 'next_open': next_open.isoformat()}):
+            result = self.trial.entry_preflight()
+        self.assertEqual(result['status'], 'preflight_passed')
+        self.assertEqual(result['signal_session'], NOW.date().isoformat())
+        self.assertEqual(result['target'], 'DBC')
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders(), [])
+        with self.db.connect() as connection:
+            self.assertEqual(connection.execute('SELECT count(*) FROM paper_trial_signals').fetchone()[0], before)
+
+    def test_preflight_identifies_hold_without_clearing_it(self):
+        self.arm()
+        clock = dict(is_open=False, timestamp=NOW.replace(hour=22).isoformat(),
+                     next_open=(NOW+timedelta(days=1)).replace(minute=30).isoformat())
+        with patch.object(self.broker, 'clock', return_value=clock):
+            for reason, code in [('official provider health failure','provider_health'),
+                                 ('private diagnostic','other_execution_hold')]:
+                self.db.set_execution_frozen(True,reason)
+                result = self.trial.entry_preflight()
+                self.assertEqual(result['status'],'preflight_blocked')
+                self.assertEqual(result['execution']['hold'],code)
+                self.assertTrue(self.db.execution_frozen())
+                self.assertNotIn('private diagnostic',str(result))
+        self.assertEqual(self.broker.submit_calls,0)
+
+    def test_preflight_rejects_daily_loss_and_nonfinite_power(self):
+        self.arm()
+        clock = dict(is_open=False, timestamp=NOW.replace(hour=22).isoformat(),
+                     next_open=(NOW+timedelta(days=1)).replace(minute=30).isoformat())
+        account = dict(self.broker.account(),buying_power='inf',currency='CAD',
+                       equity=10000-self.trial.executor.limits.max_daily_loss)
+        with patch.object(self.broker, 'clock', return_value=clock), patch.object(
+                self.broker,'account',return_value=account):
+            result = self.trial.entry_preflight()
+        self.assertEqual(result['status'],'preflight_blocked')
+        for key in ('buying_power_sufficient','within_daily_loss_limit','account_usd'):
+            self.assertFalse(result['checks'][key])
+        self.assertEqual(self.broker.submit_calls,0)
+
+    def test_first_buy_requires_enough_power_for_both_legs(self):
+        self.arm()
+        account = dict(self.broker.account(), buying_power='150')
+        with patch.object(self.broker, 'account', return_value=account):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+        account['buying_power'] = '199.80'
+        with patch.object(self.broker, 'account', return_value=account):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+        account['buying_power'] = '99.90'
+        with patch.object(self.broker, 'account', return_value=account):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
+    def test_two_spy_legs_share_one_position_limit(self):
+        self.history.favorite = 'SPY'
+        self.arm()
+        self.executor.limits = PaperRiskLimits(200, 150, 1000)
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_cash_signal_requires_only_control_power(self):
+        with patch("finance_ai.paper_trial.choose_target", return_value=None), patch.object(
+                self.broker, 'account', return_value=dict(self.broker.account(), buying_power='100')):
+            self.arm()
+            self.assertEqual(self.cycle()['status'], 'submitted')
+        self.assertEqual(self.broker.submit_calls, 1)
+        self.assertEqual(self.trial.orders()[0]['symbol'], 'SPY')
+
+    def test_invalid_account_blocks_initial_and_pending_buys(self):
+        self.arm()
+        for field, value in (('last_equity', None), ('equity', 'NaN'), ('buying_power', 'inf'),
+                             ('currency', 'CAD'), ('last_equity', True), ('equity', 'unknown')):
+            account = self.broker.account()
+            if value is None:
+                del account[field]
+            else:
+                account[field] = value
+            with patch.object(self.broker, 'account', return_value=account):
+                result = self.cycle()
+            self.assertEqual(result['status'], 'risk_gate_blocked', field)
+            self.assertEqual(self.broker.submit_calls, 0)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+
+    def test_unknown_position_value_blocks_buy(self):
+        self.arm()
+        positions = [dict(symbol=s, qty='0', market_value='nan') for s in ('DBC', 'SPY')]
+        with patch.object(self.broker, 'positions', return_value=positions):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('position value', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_invalid_buying_power_does_not_prevent_stop_sale(self):
+        self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
+        account = dict(self.broker.account(), buying_power='NaN', last_equity=None)
+        with patch.object(self.broker, 'account', return_value=account):
+            self.assertEqual(self.cycle()['status'], 'liquidating')
+
+    def test_elapsed_window_and_grouped_quote_restrictions(self):
+        from finance_ai.trial_ledger import read_trial_snapshot
+        self.arm()
+        self.market.stale=True
+        for _ in range(2):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+            self.broker.now += timedelta(seconds=30)
+        self.broker.now=NOW.replace(minute=46)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.broker.now+=timedelta(seconds=30)
+        self.assertEqual(self.cycle()['status'],'entry_window_elapsed')
+        rows=read_trial_snapshot(self.db,self.trial.trial_id)['blocks']
+        self.assertEqual([r['status'] for r in rows],
+                         ['entry_window_elapsed','missed_window','risk_gate_blocked'])
+        self.assertIn('stale',rows[-1]['reason'])
+        self.assertEqual(rows[-1]['cycles'],2)
+        self.assertLess(rows[-1]['first_seen'],rows[-1]['last_seen'])
         self.assertEqual(self.broker.submit_calls,0)
 
     def test_entry_window_and_stale_quote_do_not_create_broker_orders(self):
@@ -130,6 +287,56 @@ class PaperTrialTests(unittest.TestCase):
         report=self.trial.report()
         self.assertAlmostEqual(report['excess_return'],0)
         self.assertLess(report['returns_after_modeled_costs']['strategy'],0)
+
+    def test_stale_control_quote_blocks_first_strategy_order_and_can_recover(self):
+        self.arm()
+        valid_quote = self.market.latest_quote
+        def quote(symbol):
+            bid, ask, observed = valid_quote(symbol)
+            return bid, ask, observed - timedelta(minutes=1) if symbol == 'SPY' else observed
+        with patch.object(self.market, 'latest_quote', side_effect=quote):
+            blocked = self.cycle()
+        self.assertEqual(blocked['status'], 'risk_gate_blocked')
+        self.assertIn('SPY trial quote', blocked['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.cycle()['status'], 'order_recovered_or_submitted')
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
+    def test_missing_lookup_after_accepted_post_does_not_resubmit(self):
+        self.arm()
+        self.broker.timeout_after_submit=True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        with patch.object(self.broker, 'order_by_client_id', return_value=None):
+            for _ in range(2):
+                self.assertEqual(self.cycle()['status'], 'unresolved_order_waiting')
+                self.assertEqual(self.broker.submit_calls, 1)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+        self.assertEqual(self.cycle()['status'], 'rebalance_completed')
+
+    def test_freeze_during_last_reservation_prevents_submission(self):
+        self.arm()
+        reserve = self.trial._reserve
+        def freeze(symbols, now):
+            reserve(symbols, now)
+            if len(symbols)==1:
+                self.db.set_execution_frozen(True, 'manual hold')
+        with patch.object(self.trial, '_reserve', side_effect=freeze):
+            self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_recovered_plan_requires_original_target(self):
+        self.arm()
+        self.market.stale=True
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.market.stale=False
+        with self.db.connect() as db:
+            db.execute("UPDATE paper_trial_decisions SET target='QQQ'")
+        with self.assertRaisesRegex(ValueError, 'signal evidence'):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 0)
 
     def test_lost_post_response_is_recovered_without_duplicate_order(self):
         self.arm(); self.broker.timeout_after_submit=True
@@ -168,6 +375,223 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.trial.books()['control']['positions'],first_control)
         self.assertEqual(self.executor.reconcile()['status'],'ok')
 
+    def block_control_after_first_fill(self):
+        self.arm()
+        original = self.market.latest_quote
+        def quote(symbol):
+            if symbol=='SPY' and self.broker.rows:
+                return 99.99,100.01,self.broker.now-timedelta(minutes=1)
+            return original(symbol)
+        with patch.object(self.market,'latest_quote',side_effect=quote):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,1)
+        self.assertIsNone(self.trial.report()['excess_return'])
+
+    def test_stop_retires_only_unclaimed_control_and_sells_strategy(self):
+        self.block_control_after_first_fill()
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.positions(),[])
+        self.assertEqual(self.broker.submit_calls,2)
+        self.assertEqual([o['status'] for o in self.trial.orders() if o['leg']=='control'],['local_expired'])
+
+    def test_loss_stop_precedes_retry_of_control(self):
+        self.block_control_after_first_fill()
+        self.broker.price=70
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.trial.report()['stop_reason'],'loss_stop')
+        self.assertFalse(any(o['symbol']=='SPY' for o in self.broker.rows.values()))
+
+    def test_stop_does_not_discard_unknown_control(self):
+        self.block_control_after_first_fill()
+        with self.db.connect() as c:
+            c.execute("UPDATE paper_trial_orders SET status='unknown' WHERE leg='control'")
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'unresolved_order_waiting')
+        self.assertEqual(self.broker.submit_calls,1)
+
+    def test_timeout_before_control_does_not_rewind_completed_session(self):
+        self.arm()
+        self.broker.timeout_after_submit=True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        self.broker.now=NOW+timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'submitted')
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.broker.now+=timedelta(minutes=1)
+        self.assertEqual(self.cycle()['status'],'monitoring')
+        report=self.trial.report()
+        self.assertEqual(report['last_rebalance_session'],'2026-12-15')
+        self.assertEqual(report['comparison_status'],'measured')
+        self.assertEqual(self.broker.submit_calls,2)
+        with self.db.connect() as c:
+            rows=c.execute('SELECT status FROM paper_trial_decisions ORDER BY execution_session')
+            self.assertEqual([r[0] for r in rows],['superseded','completed'])
+
+    def test_delayed_control_fill_shows_skew_without_rebuying_strategy(self):
+        self.block_control_after_first_fill()
+        self.broker.now=NOW.replace(minute=46)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.broker.now=NOW+timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'submitted')
+        self.assertIsNone(self.trial.report()['excess_return'])
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.assertEqual(self.trial.report()['first_fill_skew_seconds'],86400)
+        self.assertEqual(self.broker.submit_calls,2)
+
+    def canceled_partial_exit(self,days=1):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        self.broker.now += timedelta(days=days)
+        self.trial.request_stop()
+        self.broker.partial = True
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        sale, = [r for r in self.broker.rows.values() if r['side']=='sell']
+        self.assertEqual(self.cycle()['status'],'waiting_order_fills')
+        self.broker.cancel_order(sale['id'])
+        self.broker.partial = False
+        return sale
+
+    def test_stop_sells_only_remaining_shares_after_partial_cancel(self):
+        sale = self.canceled_partial_exit()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        sales = [r for r in self.broker.rows.values() if r['side']=='sell' and r['symbol']==sale['symbol']]
+        self.assertEqual(len(sales),2)
+        self.assertNotEqual(sales[0]['client_order_id'],sales[1]['client_order_id'])
+        self.assertAlmostEqual(float(sales[0]['filled_qty']),float(sales[1]['filled_qty']),places=8)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_remainder_rechecks_cancellation_on_every_retry(self):
+        sale = self.canceled_partial_exit()
+        with patch.object(self.broker,'open_orders',return_value=[sale]):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        sale['status']='partially_filled'
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,3)
+        sale['status']='canceled'
+        self.assertEqual(self.cycle()['status'],'order_recovered_or_submitted')
+        self.assertEqual(self.broker.submit_calls,4)
+
+    def test_same_day_stop_respects_cap_and_resumes_next_session(self):
+        self.canceled_partial_exit(days=0)
+        result = self.cycle()
+        self.assertEqual((result['status'],result['leg']),('liquidating','control'))
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.broker.now += timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.positions(),[])
+
+    def expire_rebalance_sale(self):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        session = self.broker.calendar('2026-12-14','2027-02-20')[21]['date']
+        self.broker.now = datetime.fromisoformat(session+'T14:36:00+00:00')
+        self.history.favorite = 'GLD'
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.broker.now += timedelta(hours=1)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.assertEqual(self.cycle()['status'],'entry_window_elapsed')
+        sale, = [row for row in self.trial.orders() if row['side']=='sell']
+        self.assertEqual(sale['status'],'local_expired')
+        self.assertEqual(self.broker.submit_calls,2)
+        return sale['client_order_id']
+
+    def test_stop_after_expired_rebalance_sale(self):
+        key = self.expire_rebalance_sale()
+        self.trial.request_stop()
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertIn(key,self.broker.rows)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_stop_cannot_reclaim_expired_sale_with_prior_quote(self):
+        key = self.expire_rebalance_sale()
+        self.trial.request_stop()
+        now = self.broker.now.isoformat()
+        with self.db.connect() as c:
+            c.execute('INSERT INTO paper_trial_quotes VALUES (?,99,100,?,?,?)',(key,now,now,'iex'))
+        self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.assertNotIn(key,self.broker.rows)
+        self.assertEqual(self.broker.submit_calls,2)
+
+    def test_stop_retries_same_session_exit_after_entry_cutoff(self):
+        self.arm()
+        self.cycle()
+        self.cycle()
+        self.broker.now += timedelta(hours=2)
+        self.trial.request_stop()
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        planned, = [r for r in self.trial.orders() if r['side']=='sell']
+        self.assertEqual(planned['status'],'planned')
+        self.assertEqual(self.broker.submit_calls,2)
+        self.broker.is_open=False
+        self.assertEqual(self.cycle()['status'],'waiting_market_open')
+        self.broker.is_open=True
+        self.assertEqual(self.cycle()['status'],'order_recovered_or_submitted')
+        self.assertIn(planned['client_order_id'],self.broker.rows)
+        self.assertEqual(self.cycle()['status'],'liquidating')
+        self.assertEqual(self.cycle()['status'],'stopped')
+        self.assertEqual(self.broker.submit_calls,4)
+        self.assertEqual(self.broker.positions(),[])
+
+    def test_prior_day_stop_exit_expires_without_rewriting_completed_entry(self):
+        self.arm()
+        self.cycle()
+        self.assertEqual(self.cycle()['status'],'rebalance_completed')
+        self.trial.request_stop()
+        with patch.object(self.broker,'asset',return_value={'tradable':False}):
+            self.assertEqual(self.cycle()['status'],'risk_gate_blocked')
+        self.broker.now += timedelta(days=1)
+        self.assertEqual(self.cycle()['status'],'missed_window')
+        self.assertEqual(self.broker.submit_calls,2)
+        with self.db.connect() as db:
+            status = db.execute('SELECT status FROM paper_trial_decisions').fetchone()[0]
+        self.assertEqual(status,'completed')
+        self.assertEqual(self.cycle()['status'],'liquidating')
+
+    def test_stop_claim_crosses_early_close(self):
+        self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
+        self.broker.now = NOW.replace(hour=17, minute=59, second=59)
+        clock = [self.broker.now]
+        calendar = self.broker.calendar
+        claim = self.trial._claim_submission
+        submitted = self.broker.submit_calls
+
+        def short_day(start, end):
+            rows = calendar(start, end)
+            rows[-1]["close"] = "13:00"
+            return rows
+
+        def pause(*args):
+            result = claim(*args)
+            clock[0] += timedelta(seconds=1)
+            return result
+
+        with patch.object(self.broker, "calendar", side_effect=short_day), patch.object(
+                self.trial, "_claim_submission", side_effect=pause), patch.object(
+                self.trial, "_clock_time", side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result["status"], "risk_gate_blocked")
+        self.assertIn("session", result["reason"])
+        self.assertEqual(self.broker.submit_calls, submitted)
+        self.assertEqual(self.trial.state()["status"], "stopping")
+        self.broker.now = NOW + timedelta(days=1)
+        self.assertEqual(self.cycle()["status"], "missed_window")
+        self.assertEqual(self.cycle()["status"], "liquidating")
+        self.assertEqual(self.broker.submit_calls, submitted+1)
+
     def test_stop_liquidates_both_legs_and_does_not_restart(self):
         self.arm(); self.cycle(); self.cycle(); self.trial.request_stop()
         self.assertEqual(self.cycle()['status'],'liquidating')
@@ -193,6 +617,34 @@ class PaperTrialTests(unittest.TestCase):
             c.execute('INSERT INTO paper_trial_leases VALUES (?,?,?)',(self.trial.trial_id,'other',(NOW+timedelta(hours=1)).isoformat()))
         self.assertEqual(self.cycle()['status'],'another_cycle_running')
         self.assertEqual(self.broker.submit_calls,0)
+
+    def _simulate_stale_expiry(self, mutation, expected):
+        self.arm()
+        self.market.stale = True
+        self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+        self.market.stale = False
+        self.broker.now = NOW.replace(hour=15,minute=0)
+        expire = self.trial._expire_local
+
+        def race(row, current):
+            with self.db.connect() as c:
+                self.assertEqual(c.execute(mutation).rowcount, 1)
+            expire(row, current)
+
+        with patch.object(self.trial,'_expire_local',side_effect=race):
+            result = self.cycle()
+        self.assertEqual(result['status'],'risk_gate_blocked')
+        self.assertIn('cannot expire',result['reason'])
+        self.assertEqual(self.trial.orders()[0]['status'],expected)
+        self.assertEqual(self.broker.submit_calls,0)
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT status FROM paper_trial_decisions').fetchone()[0],'planned')
+
+    def test_expiry_preserves_claimed_order(self):
+        self._simulate_stale_expiry("UPDATE paper_trial_orders SET status='submitting'",'submitting')
+
+    def test_expiry_lost_lease(self):
+        self._simulate_stale_expiry("UPDATE paper_trial_leases SET owner='replacement'",'planned')
 
     def test_known_unsubmitted_order_expires_after_window_instead_of_hanging(self):
         self.arm(); self.market.stale=True
@@ -233,6 +685,105 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(self.cycle()['status'],'liquidating')
         self.assertEqual(self.cycle()['status'],'completed')
         self.assertEqual(self.trial.report()['stop_reason'],'evaluation_horizon_reached')
+
+    def test_pause_after_claim_does_not_submit_stale_order(self):
+        self.arm()
+        clock = [NOW]
+        claim = self.trial._claim_submission
+
+        def pause(*args):
+            result = claim(*args)
+            clock[0] += timedelta(seconds=16)
+            return result
+
+        with patch.object(self.trial, '_claim_submission', side_effect=pause), patch.object(
+                self.trial, '_clock_time', side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('expired', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM paper_trial_quotes').fetchone()[0], 0)
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+
+    def test_changed_claim_preserves_broker_evidence_after_pause(self):
+        self.arm()
+        clock = [NOW]
+        claim = self.trial._claim_submission
+
+        def pause(*args):
+            result = claim(*args)
+            with self.db.connect() as c:
+                c.execute("UPDATE paper_trial_orders SET broker_order_id='observed' WHERE status='submitting'")
+            clock[0] += timedelta(seconds=16)
+            return result
+
+        with patch.object(self.trial, '_claim_submission', side_effect=pause), patch.object(
+                self.trial, '_clock_time', side_effect=lambda _: clock[0]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('changed trial claim', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['broker_order_id'], 'observed')
+        with self.db.connect() as c:
+            self.assertEqual(c.execute('SELECT count(*) FROM paper_trial_quotes').fetchone()[0], 1)
+
+    def test_stale_second_clock_leaves_order_unclaimed(self):
+        self.arm()
+        fresh = self.broker.clock()
+        stale = dict(fresh, timestamp=(NOW-timedelta(seconds=31)).isoformat())
+        with patch.object(self.broker, 'clock', side_effect=[fresh, stale]):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('stale', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+        self.cycle()
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
+    def test_resume_during_quote_requires_new_cycle(self):
+        self.arm()
+        now = [NOW]
+        def suspended(symbol):
+            now[0] += timedelta(minutes=12)
+            return 99.99, 100.01, NOW
+        with patch('finance_ai.paper_trial.utc_now', side_effect=lambda: now[0]), patch.object(
+                self.market, 'latest_quote', side_effect=suspended):
+            result = self.trial.run_once()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('discontinuity', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+
+    def test_counterpart_expires_during_strategy_quote(self):
+        self.arm()
+        clock = [NOW]
+        def delayed(symbol):
+            if symbol == 'DBC':
+                clock[0] = NOW + timedelta(seconds=16)
+            return 99.99, 100.01, clock[0]
+        with patch.object(self.trial, '_clock_time', side_effect=lambda _: clock[0]), patch.object(
+                self.market, 'latest_quote', side_effect=delayed):
+            result = self.cycle()
+        self.assertEqual(result['status'], 'risk_gate_blocked')
+        self.assertIn('expired', result['reason'])
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.assertEqual(self.trial.orders()[0]['status'], 'planned')
+
+    def test_mark_uses_completion_time_and_rejects_expired_first_leg(self):
+        self.arm()
+        self.cycle()
+        with patch.object(self.trial, '_clock_time', return_value=NOW+timedelta(seconds=4)):
+            self.trial._mark(NOW, '2026-12-14')
+        with self.db.connect() as db:
+            latest = db.execute('SELECT observed_at FROM paper_trial_marks ORDER BY id DESC').fetchone()
+        self.assertEqual(latest[0], (NOW+timedelta(seconds=4)).isoformat(timespec='microseconds'))
+        from finance_ai.paper_trial import TrialGateError
+        with patch.object(self.trial, '_clock_time', side_effect=[NOW,NOW,NOW+timedelta(seconds=16)]):
+            with self.assertRaisesRegex(TrialGateError,'expired'):
+                self.trial._mark(NOW,'2026-12-14')
 
     def test_explicit_clock_is_stable_when_broker_response_latencies_differ(self):
         original=self.broker.clock

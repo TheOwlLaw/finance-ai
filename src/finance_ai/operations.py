@@ -24,12 +24,12 @@ def backup_database(source: Path, destination_dir: Path, observed_at: datetime) 
 
 
 def operational_health(database) -> dict:
-    rows = database.dashboard_rows()
-    providers_ok = bool(rows["health"]) and all(row["status"] == "ok" for row in rows["health"])
-    frozen = bool(rows["execution_control"] and rows["execution_control"][0]["frozen"])
+    # Use the pilot's exact provider check, including active feeds with no completed poll.
+    providers_ok = database.providers_healthy()
+    frozen = database.execution_frozen()
     return {"status": "degraded" if frozen or not providers_ok else "ok",
             "providers_ok": providers_ok, "execution_frozen": frozen,
-            "pending_reactions": len(database.due_reactions(utc_now()))}
+            "pending_reactions": database.due_reaction_count(utc_now())}
 
 
 def supervise(database) -> dict:

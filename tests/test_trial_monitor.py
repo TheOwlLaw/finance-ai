@@ -48,6 +48,119 @@ class TrialMonitorTests(unittest.TestCase):
         self.assertEqual(snapshot['report']['status'],'stopping')
         self.assertEqual(snapshot['report']['stop_reason'],'dashboard_stop_request')
 
+    def test_one_filled_leg_does_not_publish_a_benchmark_difference(self):
+        self.trial.arm(NOW)
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.trial.run_once(NOW)
+        original_quote = self.trial.market.latest_quote
+        def quote(symbol):
+            bid, ask, observed = original_quote(symbol)
+            return bid, ask, observed - timedelta(minutes=1) if symbol == 'SPY' else observed
+        with patch.object(self.trial.market, 'latest_quote', side_effect=quote):
+            self.assertEqual(self.trial.run_once(NOW)['status'], 'risk_gate_blocked')
+        snapshot = read_trial_snapshot(self.db, self.trial.trial_id)
+        self.assertEqual(snapshot['report']['comparison_status'], 'awaiting_matched_entry')
+        self.assertIsNone(snapshot['report']['excess_return'])
+        self.assertTrue(snapshot['marks'])
+        self.assertFalse(snapshot['comparison_marks'])
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        self.assertEqual(self.trial.report()['comparison_status'], 'measured')
+
+    def test_quote_claim_persisted_once_and_side_adjusted(self):
+        from finance_ai.trial_ledger import fill_comparison
+        self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        snapshot = read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(len(snapshot['orders']),2)
+        for row in snapshot['orders']:
+            q = row['fill_comparison']
+            self.assertAlmostEqual(q['mid_bps'],0)
+            self.assertAlmostEqual(q['touch_bps'],10000*(100/100.01-1))
+        with self.db.connect() as db:
+            quotes = db.execute('SELECT * FROM paper_trial_quotes').fetchall()
+        self.assertEqual(len(quotes),2)
+        sale = fill_comparison(dict(side='sell',filled_avg_price=99.98,filled_qty=.5),quotes[0])
+        self.assertAlmostEqual(sale['mid_bps'],2)
+        self.assertGreater(sale['touch_bps'],0)
+
+    def test_execution_costs_weight_partial_orders_and_flag_missing_quotes(self):
+        from finance_ai.trial_ledger import execution_costs
+        books = {'strategy':dict(modeled_cost=.2),'control':dict(modeled_cost=0)}
+        buy = dict(leg='strategy',side='buy',filled_qty=.5,filled_avg_price=101,
+                   fill_comparison=dict(bid=99,ask=101))
+        sale = dict(buy,side='sell',filled_qty=.25,filled_avg_price=201,
+                    fill_comparison=dict(bid=199,ask=201))
+        result = execution_costs([buy,sale,dict(buy,filled_qty=0)],books)
+        self.assertEqual(result['strategy'],dict(filled=2,covered=2,midpoint_gap=.25,
+                                                weighted_bps=25,modeled_cost=.2))
+        self.assertIsNone(result['control']['weighted_bps'])
+        del sale['fill_comparison']
+        partial = execution_costs([buy,sale],books)['strategy']
+        self.assertEqual(partial['covered'],1)
+        self.assertIsNone(partial['midpoint_gap'])
+        self.assertIsNone(partial['weighted_bps'])
+
+    def test_quote_write_failure_rolls_back_claim(self):
+        self.trial.arm(NOW)
+        with self.db.connect() as db:
+            db.execute("""CREATE TRIGGER reject_quote BEFORE INSERT ON paper_trial_quotes
+                          BEGIN SELECT RAISE(ABORT,'fixture'); END""")
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.trial.run_once(NOW)
+        self.assertEqual(self.broker.submit_calls,0)
+        self.assertEqual(self.trial.orders()[0]['status'],'planned')
+
+    def test_same_timestamp_pretrade_mark_is_excluded_and_later_return_rebased(self):
+        self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        def quote(symbol):
+            price = 102 if symbol == 'DBC' else 100
+            return price-.01, price+.01, self.broker.now
+        with patch.object(self.trial.market, 'latest_quote', side_effect=quote):
+            self.trial.run_once(NOW)
+        snapshot = read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(len(snapshot['marks']),2)
+        self.assertEqual(len(snapshot['comparison_marks']),1)
+        first = snapshot['comparison_marks'][0]
+        entry = snapshot['report']['entry_comparison']
+        self.assertAlmostEqual(entry['initial_gap'],.01998)
+        self.assertIsNone(entry['subsequent_excess'])
+        self.broker.now = NOW+timedelta(seconds=60)
+        self.trial.run_once(self.broker.now)
+        report = self.trial.report()
+        self.assertAlmostEqual(report['excess_return'],0)
+        self.assertAlmostEqual(report['entry_comparison']['subsequent_excess'],
+                               first['control_equity']/first['strategy_equity']-1)
+
+    def test_delayed_control_fill_uses_later_shared_valuation(self):
+        self.trial.arm(NOW)
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.trial.run_once(NOW)
+        self.broker.now = NOW+timedelta(seconds=90)
+        self.trial.run_once(self.broker.now)
+        self.trial.run_once(self.broker.now)
+        report = self.trial.report()
+        self.assertEqual(report['first_fill_skew_seconds'],90)
+        self.assertIsNone(report['entry_comparison']['subsequent_excess'])
+        self.assertEqual(self.broker.submit_calls,2)
+
+    def test_completed_cash_decision_has_measurable_spy_control(self):
+        with patch('finance_ai.paper_trial.choose_target', return_value=None):
+            self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        report = self.trial.report()
+        self.assertEqual(report['comparison_status'], 'measured')
+        self.assertEqual(report['returns_after_modeled_costs']['strategy'], 0)
+        self.assertGreater(report['excess_return'], 0)
+        self.assertIsNone(report['first_fill_skew_seconds'])
+        self.assertAlmostEqual(report['entry_comparison']['initial_gap'],report['excess_return'])
+
     def test_missing_and_tampered_trial_do_not_fabricate_results(self):
         self.assertEqual(read_trial_snapshot(self.db,'missing')['report'],{'status':'not_armed'})
         self.trial.arm(NOW)

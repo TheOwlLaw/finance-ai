@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+from threading import local
 
 from .analytics import (calibration_table, normalized_reason, reaction_features,
                         rejection_stage, signal_type_for)
@@ -293,6 +294,24 @@ CREATE TABLE IF NOT EXISTS paper_trial_orders (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     raw_json TEXT
+);
+CREATE TABLE IF NOT EXISTS paper_trial_blocks (
+    trial_id TEXT NOT NULL REFERENCES paper_trials(trial_id),
+    session TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    cycles INTEGER NOT NULL,
+    PRIMARY KEY(trial_id,session,status,reason)
+);
+CREATE TABLE IF NOT EXISTS paper_trial_quotes (
+    client_order_id TEXT PRIMARY KEY REFERENCES paper_trial_orders(client_order_id),
+    bid REAL NOT NULL CHECK(bid>0),
+    ask REAL NOT NULL CHECK(ask>=bid),
+    quoted_at TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    feed TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS paper_trial_order_updates (
     payload_hash TEXT PRIMARY KEY,
@@ -657,9 +676,30 @@ CREATE INDEX IF NOT EXISTS idx_shadow_status ON shadow_signals(evaluation_status
 class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
+        self._ingestion = local()
+
+    @contextmanager
+    def ingestion_session(self):
+        """Reuse one idle handle on this thread, never a transaction."""
+        with self.connect() as connection:
+            self._ingestion.idle = connection
+            try:
+                yield
+            finally:
+                self._ingestion.idle = None
 
     @contextmanager
     def connect(self):
+        idle = getattr(self._ingestion, 'idle', None)
+        if idle is not None:
+            # Nested calls must still see only committed writes.
+            self._ingestion.idle = None
+            try:
+                with idle:
+                    yield idle
+            finally:
+                self._ingestion.idle = idle
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
@@ -677,6 +717,7 @@ class Database:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            self._ensure_column(connection, "ingestion_runs", "search_kind", "TEXT")
             self._ensure_column(connection, "sources", "adapter_type", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(connection, "sources", "polling_seconds", "INTEGER NOT NULL DEFAULT 60")
             self._ensure_column(connection, "sources", "metadata_json", "TEXT NOT NULL DEFAULT '{}'")
@@ -859,6 +900,26 @@ class Database:
                 written += cursor.rowcount
         return written
 
+    def next_news_provider(self, names, now):
+        """Share one scheduled news slot, including across worker restarts."""
+        with self.connect() as c:
+            stamps = {r[0]:parse_timestamp(r[1]) for r in c.execute(
+                "SELECT provider,last_polled_at FROM provider_state") if r[0] in names}
+            if any(t and (now-t).total_seconds()<60 for t in stamps.values()):
+                return None
+            if names and all(stamps.get(n) for n in names):
+                # One recovery turn for an isolated failure. An unpolled feed
+                # or two consecutive attempts by the same feed take precedence.
+                slots = ','.join('?' for _ in names)
+                recent = c.execute(f"""SELECT provider,status FROM ingestion_runs
+                    WHERE provider IN ({slots}) AND status!='running'
+                    ORDER BY id DESC LIMIT 2""",tuple(names)).fetchall()
+                if (len(recent)==2 and recent[0][1]=='error' and recent[1][1]=='ok'
+                        and recent[0][0]!=recent[1][0]):
+                    return recent[0][0]
+        # Never-polled feeds go first, then the oldest attempted feed.
+        return min(names,key=lambda n:(stamps.get(n) is not None, stamps.get(n), n))
+
     def provider_due(self, provider: str, now: datetime) -> bool:
         with self.connect() as connection:
             row = connection.execute("SELECT next_poll_at FROM provider_state WHERE provider=?", (provider,)).fetchone()
@@ -878,13 +939,45 @@ class Database:
     def store_scheduled_releases(self, releases, observed_at: datetime) -> int:
         written = 0
         with self.connect() as connection:
+            releases = list(releases)
+            # Retire provisional monthly rows when the national feed covers January.
+            january = {}
+            for item in releases:
+                if item.provider == 'BLS' and item.expected_release_at.month == 1:
+                    january.setdefault(item.expected_release_at.year, []).append(item)
+                if item.provider == 'BEA' and item.source_metadata.get('uid'):
+                    connection.execute("""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='BEA' AND status='upcoming' AND external_id!=?
+                        AND json_extract(metadata_json,'$.uid')=?""",
+                        (item.external_id,item.source_metadata['uid']))
+            for year, items in january.items():
+                if {'cpi','jobs','ppi'}.issubset({r.category for r in items}):
+                    connection.execute("""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='BLS' AND status='upcoming' AND external_id LIKE ?""",
+                        (f'january-{year}-%',))
+            calendars = {}
+            for item in releases:
+                if (item.provider == 'Federal Reserve'
+                        and item.source_metadata.get('calendar_version') == 'fomc-regular-v2'):
+                    calendars.setdefault(item.expected_release_at.year, set()).add(item.external_id)
+            for year, ids in calendars.items():
+                if len(ids) != 8:
+                    raise ValueError('Partial regular FOMC calendar')
+                placeholders = ','.join('?' for _ in ids)
+                connection.execute(
+                    f"""UPDATE scheduled_releases SET status='superseded'
+                        WHERE provider='Federal Reserve' AND external_id LIKE ?
+                        AND category='monetary_policy' AND external_id NOT IN ({placeholders})
+                        AND status!='superseded'""", (f'fomc-{year}-%', *sorted(ids)))
             for release in releases:
                 cursor = connection.execute(
                     """INSERT INTO scheduled_releases(provider, external_id, title, category, expected_release_at,
                        canonical_url, metadata_json, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                        ON CONFLICT(provider, external_id) DO UPDATE SET title=excluded.title, category=excluded.category,
                        expected_release_at=excluded.expected_release_at, canonical_url=excluded.canonical_url,
-                       metadata_json=excluded.metadata_json, last_seen_at=excluded.last_seen_at""",
+                       metadata_json=excluded.metadata_json, last_seen_at=excluded.last_seen_at,
+                       status=CASE WHEN scheduled_releases.status='superseded' THEN 'upcoming'
+                                   ELSE scheduled_releases.status END""",
                     (release.provider, release.external_id, release.title, release.category,
                      isoformat(release.expected_release_at), release.canonical_url,
                      json.dumps(release.source_metadata, sort_keys=True), isoformat(observed_at), isoformat(observed_at)),
@@ -900,7 +993,7 @@ class Database:
         with self.connect() as connection:
             candidates = connection.execute(
                 """SELECT external_id, expected_release_at FROM scheduled_releases
-                   WHERE provider=? AND category=? AND expected_release_at BETWEEN ? AND ?
+                   WHERE provider=? AND category=? AND status!='superseded' AND expected_release_at BETWEEN ? AND ?
                    ORDER BY ABS(julianday(expected_release_at)-julianday(?)) LIMIT 5""",
                 (provider, category, isoformat(window_start), isoformat(window_end), isoformat(event_time)),
             ).fetchall()
@@ -936,6 +1029,17 @@ class Database:
                    ON CONFLICT(id) DO UPDATE SET frozen=excluded.frozen, reason=excluded.reason,
                    updated_at=excluded.updated_at""",
                 (int(frozen), reason, isoformat(utc_now())),
+            )
+
+    def freeze_for_provider_failure(self) -> None:
+        # A transient outage must never replace an existing, non-recoverable hold.
+        with self.connect() as connection:
+            connection.execute(
+                """INSERT INTO execution_control(id, frozen, reason, updated_at)
+                   VALUES (1, 1, 'official provider health failure', ?)
+                   ON CONFLICT(id) DO UPDATE SET frozen=1, reason=excluded.reason,
+                   updated_at=excluded.updated_at WHERE execution_control.frozen=0""",
+                (isoformat(utc_now()),),
             )
 
     def clear_execution_freeze_if_reason(self, reason: str) -> bool:
@@ -1080,9 +1184,10 @@ class Database:
     def providers_healthy(self) -> bool:
         with self.connect() as connection:
             rows = connection.execute(
-                """SELECT r.status FROM ingestion_runs r JOIN provider_state p ON p.provider=r.provider
-                   WHERE p.active=1 AND r.id IN (SELECT MAX(id) FROM ingestion_runs
-                   WHERE status!='running' GROUP BY provider)"""
+                """SELECT r.status FROM provider_state p LEFT JOIN ingestion_runs r
+                   ON r.id=(SELECT MAX(i.id) FROM ingestion_runs i
+                            WHERE i.provider=p.provider AND i.status!='running')
+                   WHERE p.active=1"""
             ).fetchall()
             return bool(rows) and all(row["status"] == "ok" for row in rows)
 
@@ -1388,11 +1493,11 @@ class Database:
             )
             return int(cursor.lastrowid)
 
-    def finish_ingestion(self, run_id: int, status: str, seen: int, created: int, error: str | None = None) -> None:
+    def finish_ingestion(self, run_id: int, status: str, seen: int, created: int, error: str | None = None, *, search_kind: str | None = None) -> None:
         with self.connect() as connection:
             connection.execute(
-                "UPDATE ingestion_runs SET completed_at=?, status=?, records_seen=?, records_created=?, error=? WHERE id=?",
-                (isoformat(utc_now()), status, seen, created, error, run_id),
+                "UPDATE ingestion_runs SET completed_at=?, status=?, records_seen=?, records_created=?, error=?, search_kind=? WHERE id=?",
+                (isoformat(utc_now()), status, seen, created, error, search_kind, run_id),
             )
 
     def store_record(self, record: SourceRecord, event: Event, horizons: tuple[int, ...]) -> tuple[int, bool, bool]:
@@ -1664,6 +1769,14 @@ class Database:
                 )]
                 result.append(item)
             return result
+
+    def due_reaction_count(self, now: datetime) -> int:
+        """Count the whole due queue independently of the processing batch size."""
+        with self.connect() as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM reaction_schedule WHERE status='pending' AND due_at<=?",
+                (isoformat(now),),
+            ).fetchone()[0]
 
     def due_reactions(self, now: datetime, limit: int = 100) -> list[sqlite3.Row]:
         with self.connect() as connection:

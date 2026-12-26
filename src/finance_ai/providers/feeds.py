@@ -27,7 +27,11 @@ def fetch_bytes(url: str, user_agent: str, timeout: int = 20, attempts: int = 3,
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return response.read()
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500:
+                # Do not repeat invalid requests or immediately retry throttled feeds.
+                if exc.code != 408:
+                    raise
             if attempt + 1 >= attempts:
                 raise
             time.sleep(0.5 * (2 ** attempt))
@@ -93,6 +97,71 @@ class LinkCollector(HTMLParser):
         if tag == "a" and self._href is not None:
             self.links.append((self._href, " ".join(" ".join(self._text).split())))
             self._href = None
+
+
+class PublicationMetadata(HTMLParser):
+    """Collect explicit article publication instants, excluding modification times."""
+    def __init__(self):
+        super().__init__()
+        self.values = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == 'meta' and attributes.get('property', '').lower() == 'article:published_time':
+            self.values.append(attributes.get('content', ''))
+
+
+def article_publication_time(payload: bytes):
+    parser = PublicationMetadata()
+    parser.feed(payload.decode('utf-8', errors='replace'))
+    parsed = [parse_timestamp(value) for value in parser.values]
+    if not parsed or any(value is None for value in parsed) or len(set(parsed)) != 1:
+        return None
+    return parsed[0]
+
+
+class ArticleBody(HTMLParser):
+    """Extract the first entry-content div, excluding executable/style content."""
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.blocked = 0
+        self.finished = False
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if self.finished:
+            return
+        if tag == 'div':
+            if self.depth:
+                self.depth += 1
+            elif 'entry-content' in dict(attrs).get('class', '').split():
+                self.depth = 1
+        if self.depth and tag in ('script', 'style'):
+            self.blocked += 1
+
+    def handle_endtag(self, tag):
+        if self.depth and tag in ('script', 'style') and self.blocked:
+            self.blocked -= 1
+        if self.depth and tag == 'div':
+            self.depth -= 1
+            if not self.depth:
+                self.finished = True
+
+    def handle_data(self, text):
+        if self.depth and not self.blocked:
+            self.parts.append(text)
+
+
+def article_body_text(payload: bytes, limit: int = 12000) -> tuple[str, bool]:
+    if limit < 1:
+        raise ValueError('Article text limit must be positive')
+    parser = ArticleBody()
+    parser.feed(payload.decode('utf-8', errors='replace'))
+    if not parser.finished:
+        return '', False
+    text = ' '.join(' '.join(parser.parts).split())
+    return text[:limit], len(text) > limit
 
 
 def parse_html_listing(payload: bytes, provider: str, base_url: str, path_fragments: tuple[str, ...],

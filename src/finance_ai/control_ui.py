@@ -1,0 +1,356 @@
+"""Local-only paper trading overview."""
+from datetime import timedelta
+import os
+from pathlib import Path
+import sqlite3
+
+import pandas as pd
+import streamlit as st
+
+from .entry_report import readiness
+from .momentum_context import load_context
+from .forecast_outcomes import FORECASTS, breakdown
+from .timeutils import parse_timestamp, utc_now
+from .headline_study import scorecard
+from .operator_pause import change, token, PAUSE
+from .storage import Database
+from .trial_ledger import read_trial_snapshot, request_trial_stop
+from .trial_monitor import runtime_snapshot
+from .trial_ui import LOCAL, local_time, window_text
+
+TRIAL = "momentum-forward-paper-v1"
+
+
+def curve(snapshot):
+    if snapshot["report"]["comparison_status"] != "measured":
+        return pd.DataFrame()
+    frame = pd.DataFrame(snapshot["comparison_marks"])
+    budget = snapshot["plan"]["initial_cash_each_leg"]
+    return pd.DataFrame({
+        "Time": pd.to_datetime(frame.observed_at, utc=True).dt.tz_convert(LOCAL),
+        "Strategy": (frame.strategy_equity / budget - 1)*100,
+        "SPY": (frame.control_equity / budget - 1)*100,
+    })
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def studies(root, path):
+    # Include paired sector and peer comparisons.
+    return scorecard(root, str(path))
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def coverage_rows(root, now_day):
+    from datetime import timedelta
+    from analysis.late_target_study import schedule, session
+    from analysis.late_targets import CUTOFF
+    from .news_coverage import audit, study_label
+
+    now = utc_now()
+    days = [(day, cutoff) for day, cutoff in schedule(root) if cutoff <= now]
+    polls = audit(root, [CUTOFF] + [cutoff for _, cutoff in days])
+    results = {CUTOFF: "Initial example"}
+    for day, cutoff in days:
+        try:
+            status, _ = session(root/"research_runs/late-targets-v1", day, cutoff, now)
+            results[cutoff] = study_label(status, polls[cutoff])
+        except (OSError, TypeError, ValueError, KeyError, IndexError):
+            results[cutoff] = "Check archive"
+    return [{"News day (UTC)": (cutoff-timedelta(days=1)).date().isoformat(),
+             "Study": results[cutoff], "Verified polls": item["polls"],
+             "Limited polls": item["limited"], "Longest gap (min)": item["longest_minutes"],
+             "Coverage": "No polls verified" if not item["polls"] else
+                         "Regular" if item["continuous"] else "Gaps or limits"}
+            for cutoff,item in sorted(polls.items(), reverse=True)]
+
+
+def forecast_table(root):
+    st.subheader("Upcoming and scored forecasts")
+    st.caption("Research only · The table uses the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
+    rows = []
+    now = utc_now()
+    components = {}
+    for key, (label, due, _, _) in FORECASTS.items():
+        status = "Pending" if now < parse_timestamp(due) else "Awaiting verified prices"
+        values = {}
+        try:
+            result = breakdown(root, key, now)
+            if result is not None:
+                status = "Correct" if result["hit"] else "Missed"
+                values = result
+        except (OSError, ValueError, TypeError, KeyError, IndexError, ImportError, ArithmeticError):
+            status = "Check archive"
+        def points(field):
+            return f"{values[field]:+.3f} pp" if values else "—"
+        rows.append({"Prediction": label, "Score after": local_time(due), "Status": status,
+                     "Price gap": points("gross"), "Adjustment": points("adjustment"), "Net gap": points("net")})
+        if key == "targets":
+            components = values.get("components", {})
+    st.dataframe(rows, hide_index=True, width="stretch")
+    st.caption("Adjustment shows the effect on the gap. FXI has a fixed hurdle. The analyst basket pays 0.10% per side on stocks only. SPY and DBC both pay 0.10% per side in their comparison.")
+    if components:
+        with st.expander("Analyst basket · each stock against SPY"):
+            st.dataframe([{"Stock": symbol, "Before costs": f"{c['gross']:+.3f} pp",
+                           "After costs": f"{c['net']:+.3f} pp"} for symbol,c in components.items()],
+                         hide_index=True)
+            st.caption("Each stock has equal initial weight. These are components of one forecast.")
+
+    with st.expander("SPY, QQQ and gold vs SPY · 63 sessions"):
+        st.caption("Dec 28, 2026 to Mar 30, 2027 · Equal initial dollars in SPY, QQQ and GLD. Adjusted prices with 0.10% per side. Research only.")
+        try:
+            from analysis.trio_forward import snapshot
+            trio = snapshot(root, now)
+            if "sessions" in trio:
+                st.progress(trio["sessions"]/63, text=f"{trio['sessions']} of 63 sessions through {trio['through']}")
+                for col, label, key, unit in zip(st.columns(3), ("Portfolio","SPY","Gap"), ("basket_pct","spy_pct","gap_pp"), ("%","%"," pp")):
+                    col.metric(label, f"{trio[key]:+.2f}{unit}")
+                st.caption("Contribution to the gap against SPY · " + " · ".join(
+                    f"{symbol} {gap:+.3f} pp" for symbol,gap in trio["contributions_pp"].items()))
+                if trio["status"] == "stale":
+                    st.warning("Waiting for newer prices.")
+                if trio["beat"] is not None:
+                    st.write("Beat SPY" if trio["beat"] else "Did not beat SPY")
+            else:
+                st.caption("Awaiting first verified close.")
+        except (ValueError, KeyError, TypeError, OSError):
+            st.warning("Three-fund records could not be verified.")
+
+    with st.expander("Late analyst revisions · 21-session follow-up"):
+        st.caption("Dec 28, 2026 through Jan 27, 2027. The initial Dec 24 basket is excluded. Each qualifying day counts once against SPY after modeled stock costs.")
+        try:
+            from analysis.late_target_study import report
+            study = report(root)
+            counts = study["counts"].copy()
+            coverage = coverage_rows(root, utc_now().date())
+            incomplete = sum(row["Study"] == "Coverage incomplete" for row in coverage)
+            if incomplete > counts.get("no_match", 0):
+                coverage_rows.clear()
+                raise ValueError("Coverage snapshot changed")
+            counts["no_match"] = counts.get("no_match", 0) - incomplete
+            counts["incomplete"] = incomplete
+            st.write(" · ".join(f"{label} {counts.get(key,0)}" for key,label in (
+                ("scored","Scored"),("no_match","No match"),("incomplete","Coverage incomplete"),("missed","Missed"),
+                ("pending","Registered"),("future","Upcoming"),("ready","Awaiting registration"),
+                ("due","Awaiting prices"))))
+            if any(k.startswith("error_") for k in counts):
+                st.warning("Some study records require verification.")
+            if study["mean_pp"] is not None:
+                st.metric("Mean daily gap vs SPY", f"{study['mean_pp']:+.2f} pp")
+                st.caption(f"Days ahead of SPY · {study['wins']} of {counts['scored']}")
+            from analysis.late_target_sector import report as sector_report
+            from analysis.forecast_watch import publish
+            st.write("**Stock selection vs sector moves**")
+            st.caption("The local forecast service checks automatically every five minutes while running. Use the button for an immediate retry.")
+            fetch = st.button("Update sector prices", help="Fetch only missing benchmarks for scored baskets.")
+            rows = sector_report(root, publish if fetch else None)
+            if rows:
+                st.dataframe(rows, hide_index=True, width="stretch")
+                gaps = [r["stock_minus_sector_pp"] for r in rows
+                        if r["sample"] == "follow-up" and r["status"] == "scored"]
+                if gaps:
+                    st.metric("Mean follow-up gap vs sectors", f"{sum(gaps)/len(gaps):+.2f} pp")
+                    st.caption(f"{len(gaps)} complete days. The initial basket is excluded from this average.")
+            else:
+                st.caption("Waiting for the first scored basket.")
+            st.caption("Each stock carries equal weight. The gap vs SPY equals the stock gap vs sectors plus the sector gap vs SPY, in percentage points.")
+            st.write("**News collection coverage**")
+            st.dataframe(coverage, hide_index=True, width="stretch")
+            st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Empty baskets with gaps are counted as incomplete. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
+        except (ImportError, OSError, ValueError, KeyError, TypeError):
+            st.warning("Follow-up study unavailable.")
+
+
+def predictions(root, path):
+    st.subheader("Prediction review")
+    st.caption("One-session stock returns after modeled costs vs SPY. Each complete trading day has equal weight. Groups can overlap.")
+    try:
+        rows = studies(root, path)
+    except (OSError, ValueError, KeyError, sqlite3.Error):
+        st.warning("Prediction history unavailable.")
+        return
+    if not rows:
+        st.info("Waiting for recorded predictions.")
+        return
+    data = pd.DataFrame([{
+        "Signal": r["cohort"], "Scored": r["scored"], "Beat SPY": r["wins"],
+        "Unscored": r["calls"] - r["scored"], "Complete days": r["complete_days"],
+        "Days ahead": r["winning_days"],
+        "Avg gap (pp)": 100*r["complete_excess"] if r["complete_days"] else None,
+        "Excl. best (pp)": 100*r["without_best_day"] if r["without_best_day"] is not None else None
+    } for r in rows])
+    st.dataframe(data, hide_index=True, width="stretch", height="auto",
+                 column_config={name: st.column_config.NumberColumn(format="%+.2f")
+                                for name in ("Avg gap (pp)", "Excl. best (pp)")})
+    st.caption("Excl. best removes one strongest complete day and averages the rest. A sign change means a single day can reverse the result.")
+    st.caption("Unscored includes pending prices and retries. Small samples can change quickly. Research results do not change the fixed trial.")
+
+    with st.expander("How much came from the sector?"):
+        st.caption("Only days with prices for every stock, SPY and each corresponding sector fund. Each day has equal weight. All gaps are percentage points.")
+        def pp(value):
+            return "—" if value is None else f"{100*value:+.2f}"
+        matched = [{"Signal": r["cohort"], "Days": r["paired_days"],
+                    "vs SPY": pp(r["paired_spy"]), "vs sector": pp(r["paired_sector"]),
+                    "Sector excl. best": pp(r["sector_without_best"]),
+                    "Overlaps": r["overlaps"], "Peer days": r["peer_days"],
+                    "vs peers": pp(r["peer_gap"])} for r in rows if r["paired_days"]]
+        if matched:
+            st.dataframe(matched, hide_index=True, width="stretch")
+            st.caption("Overlaps count stock and session matches with the comparison group. Peer returns exclude stocks covered by the same signal policy that day and require complete remaining comparison prices. Peers may belong to other sectors.")
+        else:
+            st.caption("Waiting for complete sector prices.")
+
+
+def show_selection(root, snap, runtime, step):
+    report = snap["report"]
+    opening = step.get("next_open")
+    if report["status"] != "armed" or report.get("first_session"):
+        signal = snap["signal"] or {}
+        st.metric("Last saved target", signal.get("target") or ("Cash" if signal else "Pending"))
+        st.caption("Signal session · " + signal.get("signal_session", "Unknown"))
+        return
+    preview = note = None
+    if opening and runtime["status"] == "running" and step.get("status") == "waiting_market_open":
+        try:
+            note, preview = readiness(root, opening, utc_now(), snap["plan"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+            note = ("warning", "Unable to verify the upcoming entry check.")
+    if not preview:
+        st.metric("Next entry candidate", "Pending")
+        if note:
+            (st.warning if note[0] == "warning" else st.caption)(note[1])
+        return
+    st.metric("Preliminary target", preview["target"] or "Cash")
+    day = preview["signal_session"]
+    st.caption("Signal session · " + day)
+    st.caption(note[1])
+    shadow = runtime["cycle"].get("cross_market") or {}
+    if shadow.get("status") != "recorded" or shadow.get("day") != day:
+        return
+    try:
+        context = load_context(root, day, shadow["sha"])
+        if context["original"] != preview["target"] or shadow["original"] != preview["target"]:
+            raise ValueError("Preview mismatch")
+        symbols = snap["plan"]["strategy"]["symbols"]
+        rows = context["rows"]
+        ranking = sorted(symbols, key=lambda s: (-rows[s]["full"], s))
+        table = [{"Asset": s, "126 days": f"{rows[s]['full']:+.2%}",
+                  "21 days": f"{rows[s]['month']:+.2%}"} for s in ranking]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        st.warning("The independent ranking could not confirm this preview.")
+        return
+    with st.expander("Why this selection?"):
+        st.caption("The trial selects the strongest positive 126-session return. The 21-session column shows recent momentum for context.")
+        st.dataframe(table, hide_index=True, width="stretch")
+
+
+@st.fragment(run_every=30)
+def panel(path, root):
+    db = Database(path)
+    snap = read_trial_snapshot(db, TRIAL)
+    report = snap["report"]
+    if report["status"] == "not_armed":
+        st.info("No paper trial is armed.")
+        return
+    session = Path(os.environ.get("FINANCE_AI_RUNTIME_SESSION", root/"logs"/"goal-paper-session.json"))
+    runtime = runtime_snapshot(session, root)
+    step = (runtime.get("cycle") or {}).get("prospective_trial") or {}
+    pause = token(db)
+    control = snap.get("execution_control") or {}
+    held = control.get("frozen") and control.get("reason") != PAUSE
+    with st.container(horizontal=True):
+        st.badge("Paper only", color="blue", icon=":material/science:")
+        st.badge("Worker " + runtime["status"].replace("_", " "),
+                 color="green" if runtime["status"] == "running" else "orange")
+        st.badge("Paused" if pause else "Safety hold" if held else report["status"].capitalize(),
+                 color="orange" if pause or held else "blue")
+        if st.button("Refresh", icon=":material/refresh:"):
+            coverage_rows.clear()
+            studies.clear()
+            st.rerun()
+    if report["status"] == "stopping":
+        st.warning("Stop requested. Positions may remain open until the worker can process exits.")
+    if held:
+        st.warning("Safety hold · " + str(control["reason"]))
+    if runtime["status"] != "running":
+        st.warning(runtime["reason"])
+    main, side = st.columns([2, 1], gap="medium")
+    with side, st.container(border=True):
+        st.subheader("Order controls")
+        st.caption("Pause blocks new paper buys and sells across this app, including exits. Existing orders may still fill. Research continues.")
+        if pause:
+            st.caption("Paused " + local_time(pause))
+            yes = st.checkbox("Allow automatic paper orders again", key="resume"+pause)
+            if st.button("Resume paper orders", disabled=not yes or bool(held), type="primary", width="stretch"):
+                change(db, pause)
+                st.rerun()
+        elif st.button("Pause paper orders", icon=":material/pause:", width="stretch", type="primary"):
+            change(db)
+            st.rerun()
+        with st.expander("End this trial"):
+            st.write("The worker will request cancellation of pending buys and close trial positions when trading is allowed. This cannot be undone.")
+            confirm = st.checkbox("End the trial and close paper positions")
+            if st.button("Request stop", disabled=not confirm or bool(pause or held) or report["status"] != "armed"):
+                request_trial_stop(db, TRIAL)
+                st.rerun()
+        st.divider()
+        show_selection(root, snap, runtime, step)
+        if step.get("next_open"):
+            st.write("**Next entry window**")
+            st.caption(window_text(step["next_open"], snap["plan"]))
+            st.caption("This PC must be awake. Quote and risk checks still apply.")
+    with main, st.container(border=True):
+        st.subheader("Strategy vs S&P 500")
+        budget = snap["plan"]["initial_cash_each_leg"]
+        st.caption(f"SPY tracks the index · ${budget:,.0f} per side · {snap['plan']['evaluation_sessions']} sessions")
+        frame = curve(snap)
+        cols = st.columns(3)
+        for col, (key, label) in zip(cols, [("strategy","Strategy"), ("control","SPY")]):
+            col.metric(label, "—" if frame.empty else f"{report['returns_after_modeled_costs'][key]:+.2%}")
+        cols[2].metric("Difference", "—" if frame.empty else f"{report['excess_return']*100:+.2f} pp")
+        if frame.empty:
+            st.info(report["comparison_status"].replace("_"," ").capitalize() +
+                    ". The chart starts once both allocations have a comparable valuation.")
+        else:
+            st.line_chart(frame, x="Time", y=["Strategy","SPY"], color=["#0D9488","#6479CF"],
+                          y_label="Return (%)", height=260)
+            st.caption("Last valuation · " + local_time(report["latest_mark_at"]))
+            st.download_button("Export returns", frame.to_csv(index=False), "paper-vs-spy.csv", "text/csv")
+        st.caption("Paper price returns include modeled costs and exclude dividends. Differences are in percentage points.")
+        st.write("**Paper orders**")
+        if snap["orders"]:
+            st.dataframe([{k:r[k] for k in ("execution_session","symbol","side","status","filled_qty","filled_avg_price")}
+                          for r in reversed(snap["orders"])], hide_index=True)
+        else:
+            st.caption("No orders recorded for this trial.")
+    forecast_table(root)
+    predictions(root, path)
+
+
+    with st.expander("Check news delays"):
+        st.caption("Compare a completed UTC day with Alpaca. The first check saves a research copy. Later checks reuse it. Forecasts and orders stay unchanged.")
+        yesterday = utc_now().date() - timedelta(days=1)
+        day = st.date_input("News date (UTC)", value=yesterday, max_value=yesterday)
+        if st.button("Check coverage"):
+            try:
+                from analysis.news_reconciliation import audit
+                st.session_state["news_check"] = (day, audit(day))
+            except Exception as exc:
+                st.session_state.pop("news_check", None)
+                st.warning(f"Coverage unavailable ({type(exc).__name__}).")
+        checked, result = st.session_state.get("news_check", (None, None))
+        if checked == day and result:
+            labels = {"within_6h":"Within 6 hours", "late":"Over 6 hours", "after_cutoff":"After UTC day",
+                      "link_filtered":"Missing with ineligible link", "absent":"Missing locally",
+                      "conflict":"Version or time mismatch"}
+            st.dataframe([{"First capture": label, "Stories": result["articles"].get(key, 0),
+                           "Target increases": result["numeric_increases"].get(key, 0)}
+                          for key, label in labels.items()], hide_index=True, width="stretch")
+            excluded = sum(n for key,n in result["articles"].items() if key not in labels)
+            st.caption(f"{excluded} excluded for timing or symbol coverage. Delay is measured from publication. Historical data cannot establish when a story first became available.")
+
+
+def render(path, root):
+    st.title("Trading control center")
+    st.caption("Local paper trading  /  US Central time  /  Status refreshes every 30 seconds")
+    Database(path).initialize()
+    panel(path, root)

@@ -1,0 +1,8 @@
+{
+  "id": "eia-dbc-intraday-v1",
+  "first_release": "2026-12-16",
+  "hypothesis": "DBC underperforms SPY after above-seasonal inventory changes and outperforms after below-seasonal changes. Seasonal deviations are not analyst surprises.",
+  "observation": "Use the first saved US commercial crude inventory snapshot only. Exclude captures later than 15 minutes after release, exact seasonal ties, and subsequent revisions.",
+  "measurement": "Round first observed time up to the next full minute and add 15 minutes. Measure 60 minutes from that minute open through the final minute close using raw SIP bars in one regular session. Require both endpoints for both symbols. Wait 16 minutes after exit. DBC pays 10 bp per side versus gross SPY. No short sales or orders.",
+  "screen": "After at least 30 measured releases and 10 per group, require negative mean excess for above-seasonal, positive mean excess for below-seasonal and greater than half correct in each group. Descriptive only."
+}

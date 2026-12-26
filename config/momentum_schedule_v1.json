@@ -1,0 +1,6 @@
+{
+  "id":"momentum-schedule-audit-v1",
+  "base_hash":"9ce2e40e3b33b19804be1959af0d787ecc79d4d20ee9836546222636e391532d",
+  "rule":"Use all original SIP periods and both original costs. Always initialize at first open. For each offset 0 through 20, rebalance whenever session index modulo 21 equals offset. Keep equal evaluation dates. Report min, median, max and positive excess count over SPY. Do not select an offset.",
+  "live":"Report the target and lead over the next best option including cash at the latest five settled sessions. Diagnostic only."
+}
