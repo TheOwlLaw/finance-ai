@@ -221,6 +221,16 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         prefix = 'Execution paused. Scheduled window ' if control.get('frozen') else 'Waiting for market open. Next entry window: '
         st.info(prefix+window_text(step['next_open'],plan),icon=':material/schedule:')
         if report['status']=='armed' and not report.get('first_session'):
+            if os.name == "nt" and not control.get("frozen"):
+                from .entry_calendar import reminder
+                event = reminder(step["next_open"], plan, utc_now())
+                if event:
+                    st.caption("Keep this PC awake and signed in through the window. "
+                               "Import this one-time reminder on a device that will be awake. "
+                               "It won't wake the PC or update if the schedule changes.")
+                    st.download_button("Download entry reminder", event,
+                                       file_name="paper-entry.ics", mime="text/calendar",
+                                       on_click="ignore")
             from .entry_report import summary as entry_summary
             try:
                 note = entry_summary(root, step['next_open'], utc_now(), plan)
