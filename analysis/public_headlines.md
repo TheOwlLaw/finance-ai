@@ -170,3 +170,28 @@ on four of five schedules. For a fresh trade from the third open through
 the fifth close, the neighbor model lost to the historical rate on all
 five schedules. Keep the model out of trade selection. The original
 December 23 forecast remains fixed.
+
+### Delayed official purchase reports
+
+Run `python -m analysis.purchase_delay` against the local archive. For
+December 16–23, 2026 UTC, the secondary news matcher returned 17 purchase
+headlines with tickers. All arrived over six hours after publication.
+The replay uses the first matching headline per URL and excludes repeats
+of each ticker within seven days of its last included receipt. These are
+unverified headline claims. No public filing or ownership is assumed.
+
+Allow 15 minutes after local receipt before the next eligible open.
+Equal-weight the stocks and measure adjusted SIP open to close, charging
+10 bp per side on stocks and zero on SPY. Require prices for all names.
+Weight the three sessions equally.
+
+| Session | Stocks | Gap vs SPY (pp) |
+| --- | ---: | ---: |
+| December 17 | 3 | -0.558 |
+| December 23 | 8 | +2.061 |
+| December 24 | 4 | -0.830 |
+
+The +0.224 pp mean drops to -0.694 pp without December 23. Several
+headlines came from the same buyer and collection batch. This exploratory
+replay cannot establish a repeatable edge or justify loosening the
+six-hour rule. It writes no forward scores or paper orders.
