@@ -1,5 +1,5 @@
 function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
-    if ($now -ge [datetime]::new(2027,1,28,0,0,0,[DateTimeKind]::Utc)) {
+    if ($now -ge [datetime]::new(2027,4,2,0,0,0,[DateTimeKind]::Utc)) {
         return @{mode='forecast';status='ended'}
     }
     if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/forecast_watch.py'))) {

@@ -47,6 +47,10 @@ def audit(root):
     saved = {p.stem for p in (root/"research_runs/late-target-sector").glob("*.json")}
     if sectors[late_targets.DAY] is None or saved != {d for d,v in sectors.items() if v}:
         raise ValueError("Missing or unpaired sector scores")
+    from analysis.trio_forward import registration, validate
+    trio = registration()
+    for path in (root/"research_runs/trio-forward").glob("*.json"):
+        validate(load(path),trio,now,path.stem)
     return dict(outcomes=results, study_files=len(expected), sectors=len(saved))
 
 

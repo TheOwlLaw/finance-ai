@@ -73,6 +73,19 @@ def cycle():
     return finished and all(v == "scored" for v in states.values())
 
 
+def refresh_all():
+    now = utc_now()
+    done = now >= parse_timestamp("2027-01-28T00:00:00Z") or cycle()
+    try:
+        from analysis.trio_forward import snapshot
+        result = snapshot(Path.cwd(), now, publish)
+        print(now.isoformat(), "trio", result, flush=True)
+        return done and result["status"] == "complete"
+    except Exception as exc:
+        print(now.isoformat(), "trio", type(exc).__name__, flush=True)
+        return False
+
+
 if __name__ == "__main__":
-    while not cycle() and "--watch" in sys.argv and utc_now() < parse_timestamp("2027-01-28T00:00:00Z"):
+    while not refresh_all() and "--watch" in sys.argv and utc_now() < parse_timestamp("2027-04-02T00:00:00Z"):
         sleep(300)

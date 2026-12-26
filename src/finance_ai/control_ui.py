@@ -66,7 +66,7 @@ def coverage_rows(root, now_day):
 
 def forecast_table(root):
     st.subheader("Upcoming and scored forecasts")
-    st.caption("Research only · Both start at the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
+    st.caption("Research only · The table uses the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
     rows = []
     now = utc_now()
     for key, (label, due, _, _) in FORECASTS.items():
@@ -82,6 +82,24 @@ def forecast_table(root):
         rows.append({"Prediction": label, "Score after": local_time(due), "Status": status, "Net gap": gap})
     st.dataframe(rows, hide_index=True, width="stretch")
 
+
+    with st.expander("SPY, QQQ and gold vs SPY · 63 sessions"):
+        st.caption("Dec 28, 2026 to Mar 30, 2027 · Equal initial dollars in SPY, QQQ and GLD. Adjusted prices with 0.10% per side. Research only.")
+        try:
+            from analysis.trio_forward import snapshot
+            trio = snapshot(root, now)
+            if "sessions" in trio:
+                st.progress(trio["sessions"]/63, text=f"{trio['sessions']} of 63 sessions through {trio['through']}")
+                for col, label, key, unit in zip(st.columns(3), ("Portfolio","SPY","Gap"), ("basket_pct","spy_pct","gap_pp"), ("%","%"," pp")):
+                    col.metric(label, f"{trio[key]:+.2f}{unit}")
+                if trio["status"] == "stale":
+                    st.warning("Waiting for newer prices.")
+                if trio["beat"] is not None:
+                    st.write("Beat SPY" if trio["beat"] else "Did not beat SPY")
+            else:
+                st.caption("Awaiting first verified close.")
+        except (ValueError, KeyError, TypeError, OSError):
+            st.warning("Three-fund records could not be verified.")
 
     with st.expander("Late analyst revisions · 21-session follow-up"):
         st.caption("Dec 28, 2026 through Jan 27, 2027. The initial Dec 24 basket is excluded. Each qualifying day counts once against SPY after modeled stock costs.")

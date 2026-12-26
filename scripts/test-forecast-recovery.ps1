@@ -23,5 +23,5 @@ $script:command = 'python -m analysis.forecast_watch_other'
 if ((Get-FinanceForecastStatus $start).status -ne 'check_started') {throw 'Missing fallback'}
 if ((Get-FinanceForecastStatus ($start.AddMinutes(4))).status -ne 'between_checks') {throw 'Too frequent'}
 if ((Get-FinanceForecastStatus ($start.AddMinutes(5))).status -ne 'check_started') {throw 'No retry'}
-if ((Get-FinanceForecastStatus ($start.AddDays(34))).status -ne 'ended' -or $script:launches -ne 2) {throw 'Study did not end'}
+if ((Get-FinanceForecastStatus ($start.AddDays(98))).status -ne 'ended' -or $script:launches -ne 2) {throw 'Study did not end'}
 Write-Output 'Forecast recovery tests passed'

@@ -1,5 +1,7 @@
 """Read-only prospective comparison. Never submit trades."""
-from datetime import timedelta
+from datetime import datetime, timedelta
+from finance_ai.strategy_experiment import NY
+from finance_ai.afternoon_breadth import load
 import json
 from pathlib import Path
 
@@ -12,10 +14,15 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 PIN = "f349ca88a0d4aeb2962a02b01e802796a261e1ddf2a2fa1bbbdb7b13f17a8c4b"
 
 
-def check():
+def registration():
     plan = json.loads(Path(__file__).with_name("trio_registration.json").read_bytes())
     if digest(plan)!=PIN or tuple(plan["symbols"])!=TRIO or len(plan["calendar"])!=63:
         raise ValueError("Registration mismatch")
+    return plan
+
+
+def check(publish=None, root=None):
+    plan = registration()
     days = plan["calendar"]
     broker, market = clients()
     calendar = broker.calendar(days[0],days[-1])
@@ -29,12 +36,51 @@ def check():
     if not n:
         return dict(status="pending", first=days[0], last=days[-1])
     raw = market.daily_bars_batch(TRIO,days[0],stamp(completed[-1],"close").isoformat())
-    dates, bars = normalize_bars(raw,TRIO,"SPY")
+    record = dict(pin=PIN, checked=now.isoformat(), raw=raw, through=days[n-1])
+    result = validate(record, plan, now)
+    if publish:
+        path = root/"research_runs/trio-forward"/(days[n-1]+".json")
+        publish(path,record)
+        return validate(load(path), plan, utc_now(), days[n-1])
+    return result
+
+
+def due(day):
+    return datetime.fromisoformat(day+"T16:16:00").replace(tzinfo=NY)
+
+
+def validate(record, plan, now, expected=None):
+    days = plan["calendar"]
+    n = days.index(record["through"])+1
+    if (record["pin"] != PIN or (expected and expected != record["through"]) or
+            not due(record["through"]) <= parse_timestamp(record["checked"]) <= now):
+        raise ValueError("Unexpected score identity or timing")
+    dates, bars = normalize_bars(record["raw"],TRIO,"SPY")
     if dates!=days[:n]:
         raise ValueError("Incomplete prices")
-    gap = 100*(hold(dates,bars,TRIO,plan["bps"])[0]-hold(dates,bars,["SPY"],plan["bps"])[0])
+    basket = 100*hold(dates,bars,TRIO,plan["bps"])[0]
+    spy = 100*hold(dates,bars,["SPY"],plan["bps"])[0]
+    gap = basket-spy
     return dict(status="complete" if n==63 else "interim", sessions=n, through=dates[-1],
-                gap_pp=gap, beat=gap>1e-10 if n==63 else None)
+                basket_pct=basket, spy_pct=spy, gap_pp=gap, beat=gap>1e-10 if n==63 else None)
+
+
+def snapshot(root, now, publish=None):
+    plan = registration()
+    completed = [d for d in plan["calendar"] if due(d) <= now]
+    folder = root/"research_runs/trio-forward"
+    for day in reversed(completed):
+        path = folder/(day+".json")
+        if path.exists():
+            result = validate(load(path),plan,now,day)
+            if day == completed[-1]:
+                return result
+            if not publish:
+                return dict(result,status="stale")
+            break
+    if completed and publish:
+        return check(publish,root)
+    return dict(status="awaiting prices" if completed else "pending")
 
 
 if __name__ == "__main__":

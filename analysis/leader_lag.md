@@ -136,8 +136,16 @@ date in each sample, fixed thirds beat SPY 19 of 39 and 17 of 37 times.
 Median gaps were -0.144 and -0.364 pp. Long-run gains did not translate
 to a typical winning quarter.
 
-Run `python -m analysis.trio_forward` for the separate, manually scored
+Run `python -m analysis.trio_forward` for the separate, automatically scored
 December 28, 2026 through March 30, 2027 comparison. The registered
 hypothesis is that fixed thirds beat SPY. Prices use adjusted SIP first
 open through last close with 10 bp per side for both portfolios. Interim
 marks assume liquidation and have no verdict. No account or order changes.
+
+The forecast watcher checks for a new completed session after 16:16
+New York time. It saves a verified cumulative price snapshot locally in
+research_runs/trio-forward. If the PC sleeps, the next check can recover
+the latest cumulative comparison. Earlier missed snapshots stay absent.
+The original studies retain their January deadline. The three-fund
+watcher and its local recovery helper run through April 1, 2027 UTC
+unless all results finish earlier.

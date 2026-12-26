@@ -21,6 +21,7 @@ REGISTERED = {
 FOLDERS = (MARKET, OPTIONS, INVENTORY, QUOTES, *REGISTERED)
 MANIFEST = 'forward-manifest.json'
 SCORING = {
+    'research_runs/trio-forward': r'\d{4}-\d{2}-\d{2}\.json',
     'research_runs/forecast-outcomes': r'(fxi|targets|lag)\.json',
     'research_runs/late-targets-v1': r'\d{4}-\d{2}-\d{2}\.(call|score)\.json',
     'research_runs/late-target-sector': r'\d{4}-\d{2}-\d{2}\.json',

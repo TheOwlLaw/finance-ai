@@ -232,7 +232,7 @@ New Linux worker logs are read alongside those files. Missing logs
 leave the corresponding coverage uncertain.
 
 The forecast process receives market data credentials with both paper
-enable flags forced off. It exits after scoring or at the January 28 UTC
+enable flags forced off. It exits after scoring or at the April 2 UTC
 deadline and restarts only on failure. Its process lock is local to the
 host. It does not coordinate machines or prevent another trading worker
 on Windows. Keep the cloud trading worker disabled until local execution
@@ -240,7 +240,7 @@ and automatic recovery are stopped and broker reconciliation passes.
 
 ### Offline forecast verification
 
-The forward snapshot includes the scorer's three research directories.
+The forward snapshot includes the scorer's research directories.
 From the reviewed checkout with the project installed, run
 `python -m deploy.private.verify_forecasts PATH_TO_RESTORED_FORWARD_COPY`
 before starting services. The command verifies the existing manifest,
