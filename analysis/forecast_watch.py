@@ -89,5 +89,16 @@ def refresh_all():
 
 
 if __name__ == "__main__":
-    while not refresh_all() and "--watch" in sys.argv and utc_now() < parse_timestamp("2027-04-02T00:00:00Z"):
+    while True:
+        finished = refresh_all()
+        if os.name == "nt":
+            try:
+                from analysis.purchase_search import hourly
+                status = hourly(Path.cwd(), utc_now())
+                if status == "captured":
+                    print(utc_now().isoformat(), "paired purchase searches saved", flush=True)
+            except Exception as exc:
+                print(utc_now().isoformat(), "purchase search", type(exc).__name__, flush=True)
+        if finished or "--watch" not in sys.argv or utc_now() >= parse_timestamp("2027-04-02T00:00:00Z"):
+            break
         sleep(300)

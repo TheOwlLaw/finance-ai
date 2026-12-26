@@ -246,3 +246,14 @@ One additional title referring to DXCM was absent from the local purchase
 archive and already over six hours old. Exact normalized title matches
 cannot resolve rewrites or verify a filing. Keep the existing forward
 intake unchanged pending evidence of timely incremental coverage.
+
+The local Windows forecast watcher saves one successful pair per UTC hour
+through January 27, 2027 while running. Failed requests can retry on the
+next cycle. Sleep and downtime leave gaps. Run
+`python -m analysis.purchase_search --summary` to count first receipts
+by normalized title and publication time. Reports first seen after six
+hours count as late. Earlier receipts found in the same poll count as ties.
+A title seen by one search alone can move into the first-seen category
+when the other search catches up. The initial snapshot includes older
+headlines. These counts measure observed search coverage, not vendor
+indexing speed. They never register forecasts or submit orders.
