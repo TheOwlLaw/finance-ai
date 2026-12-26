@@ -27,3 +27,22 @@ Positive drift means the stock ask rose more than SPY's ask, increasing
 relative entry cost. The baseline can include wide spreads. Missing quotes
 leave the corresponding price change unknown. These are exploratory
 observations from before the filing trial, with no assumed fills or returns.
+
+### Can later entry help the two multi-buyer stocks?
+
+Run `python -m analysis.cluster_hours` to compare CLNE and FMAO with
+contemporaneous SPY quotes for December 11–24, 2026. Each check takes
+the latest consolidated quote strictly before the indicated Eastern time,
+within 15 seconds. The existing screen requires valid two-sided prices and
+sizes, a spread of at most 15 basis points and alignment with SPY.
+
+| Time ET | Checks | No usable recent quote | Spread too wide | Passed |
+| --- | ---: | ---: | ---: | ---: |
+| 09:35 | 20 | 10 | 10 | 0 |
+| 10:30 | 20 | 15 | 5 | 0 |
+
+The same two stocks appear on ten days, including days before the
+registration. This exploratory replay only measures quote availability
+at two instants. It cannot establish whether orders would have filled at
+other times. Retain the execution checks and keep the five-session
+comparison separate from paper returns.
