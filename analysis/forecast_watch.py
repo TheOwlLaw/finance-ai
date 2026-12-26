@@ -75,7 +75,9 @@ def cycle():
 
 def refresh_all():
     now = utc_now()
-    done = now >= parse_timestamp("2027-01-28T00:00:00Z") or cycle()
+    # Allow a week to retrieve missing prices. Session registration still
+    # closes before each open, even when the scorer resumes after downtime.
+    done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot
         result = snapshot(Path.cwd(), now, publish)

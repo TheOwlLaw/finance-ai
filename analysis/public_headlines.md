@@ -41,7 +41,7 @@ Run `python -m analysis.forecast_watch --watch` locally. The scorer checks every
 
 ### Local scorer recovery
 
-The existing Windows sign-in watchdog checks for the forecast process. When absent, it launches one scoring pass at most once per five minutes until January 28, 2027 at 00:00 UTC. The last fallback output is in `logs/forecast-recovery.log` and `logs/forecast-recovery.err.log`. A detected process indicates presence only. Check the scoring log for successful completion. Recovery requires a signed-in, awake PC and cannot recreate missed pre-open registrations. No sleep settings or order permissions change. Run `scripts/test-forecast-recovery.ps1` to exercise the fallback with simulated processes.
+The existing Windows sign-in watchdog checks for the forecast process. When absent, it launches one scoring pass at most once per five minutes until April 2, 2027 at 00:00 UTC. The last fallback output is in `logs/forecast-recovery.log` and `logs/forecast-recovery.err.log`. A detected process indicates presence only. Check the scoring log for successful completion. Recovery requires a signed-in, awake PC and cannot recreate missed pre-open registrations. No sleep settings or order permissions change. Run `scripts/test-forecast-recovery.ps1` to exercise the fallback with simulated processes.
 
 ### Checking whether late news reflects collection delays
 
@@ -79,8 +79,11 @@ This is descriptive attribution. Sector funds can hold the selected stocks.
 
 The forecast watcher automatically requests missing sector prices after
 primary scoring and retries on subsequent cycles while the PC is awake.
-The watch loop ends after all results are complete or at January 28, 2027
-00:00 UTC. The dashboard button remains available for manual retries.
+The last scheduled close is January 27, 2027. Automatic recovery for these
+forecasts continues through February 3 UTC to allow for downtime or delayed
+prices. Missed pre-open calls stay missed. The dashboard button remains
+available for manual sector retries. The three-fund study continues separately
+in the same process until completion or April 2 at 00:00 UTC.
 
 ### Entry timing and sector exposure
 
