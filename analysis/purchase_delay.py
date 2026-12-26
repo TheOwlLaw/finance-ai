@@ -14,7 +14,7 @@ from finance_ai.strategy_experiment import digest
 from finance_ai.timeutils import parse_timestamp, utc_now
 
 
-def baskets(rows, calendar):
+def baskets(rows, calendar, *, latency=None):
     previous, groups = {}, defaultdict(list)
     for row in sorted(rows, key=lambda r:(parse_timestamp(r["observed"]),r["url"])):
         seen, pub = parse_timestamp(row["observed"]), parse_timestamp(row["published"])
@@ -23,7 +23,11 @@ def baskets(rows, calendar):
             continue
         if symbol in previous and seen-previous[symbol] < timedelta(days=7):
             continue
-        day = next(d for d in calendar if stamp(d,"open") >= seen+timedelta(minutes=15))
+        # Fix inclusion and deduplication at actual receipt. Only move the modeled entry.
+        if latency is not None and (latency < 0 or pub.date().isoformat() < calendar[0]["date"]):
+            raise ValueError("Invalid latency or truncated publication calendar")
+        available = seen if latency is None else min(seen, pub+timedelta(minutes=latency))
+        day = next(d for d in calendar if stamp(d,"open") >= available+timedelta(minutes=15))
         groups[day["date"]].append(symbol)
         previous[symbol] = seen
     return dict(groups)
@@ -41,6 +45,29 @@ def measure(groups, prices):
         raise ValueError("No completed baskets")
     return dict(daily_pp=by_day, mean_pp=mean(gaps), wins=sum(g>1e-10 for g in gaps),
                 without_best_pp=mean(gaps[:-1]) if len(gaps)>1 else None)
+
+
+def paired(actual, earlier, prices):
+    """Keep the original receipt-day weights even when faster intake splits a batch."""
+    def index(groups):
+        result = {}
+        for day, symbols in groups.items():
+            for symbol in symbols:
+                if symbol in result:
+                    raise ValueError("Expected one entry per symbol in this sample")
+                result[symbol] = day
+        return result
+    base, fast = index(actual), index(earlier)
+    if base.keys() != fast.keys() or any(fast[s] > base[s] for s in base):
+        raise ValueError("Changed sample or later entry")
+    original = measure(actual, prices)["daily_pp"]
+    deltas = {}
+    for day, names in actual.items():
+        gaps = [measure({fast[s]:[s]},prices)["mean_pp"] for s in names]
+        deltas[day] = mean(gaps)-original[day]
+    omissions = {d:mean(v for k,v in deltas.items() if k!=d) for d in deltas} if len(deltas)>1 else {}
+    return dict(omit_one_delta_pp=omissions, moved=sum(fast[s]!=base[s] for s in base), delta_by_batch=deltas,
+                mean_delta_pp=mean(deltas.values()), faster_pp=mean(original.values())+mean(deltas.values()))
 
 
 def run():
@@ -65,7 +92,11 @@ def run():
         raise ValueError("Archive mismatch")
     groups = baskets(rows,saved["calendar"])
     print(len(rows),groups)
-    print(measure(groups,{s:daily_prices(v) for s,v in saved["raw"].items()}))
+    prices = {s:daily_prices(v) for s,v in saved["raw"].items()}
+    print(measure(groups,prices))
+    for minutes in (0, 60, 360):
+        earlier = baskets(rows, saved["calendar"], latency=minutes)
+        print(minutes, earlier, paired(groups, earlier, prices))
 
 
 if __name__ == "__main__":

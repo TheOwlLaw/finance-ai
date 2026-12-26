@@ -23,3 +23,26 @@ class DelayedReports(TestCase):
         del prices["A"]["1"]
         with self.assertRaises(KeyError):
             measure(groups,prices)
+
+    def test_earlier_receipt_keeps_original_batch_weights(self):
+        from analysis.purchase_delay import paired
+        actual = {"2":["A","B"],"3":["C"]}
+        early = {"1":["A"],"2":["B","C"]}
+        prices = {s:{d:dict(o=100,c=100) for d in "123"} for s in ("SPY","A","B","C")}
+        prices["A"]["1"]["c"] = 104
+        prices["C"]["2"]["c"] = 99
+        result = paired(actual,early,prices)
+        self.assertEqual(result["moved"],2)
+        self.assertAlmostEqual(result["mean_delta_pp"],.5*.999/1.001)
+        self.assertAlmostEqual(result["omit_one_delta_pp"]["3"],2*.999/1.001)
+        for invalid in ({"1":["A"]},{"3":["A","B","C"]},{"1":["A","A","B","C"]}):
+            with self.assertRaises(ValueError):
+                paired(actual,invalid,prices)
+
+    def test_publication_timing_requires_calendar_and_buffer(self):
+        calendar = [dict(date="2026-12-"+d,open="09:30") for d in ("17","18")]
+        row = dict(symbol="A",observed="2026-12-17T23:00:00Z",published="2026-12-17T13:15:00Z",url="a")
+        self.assertEqual(baskets([row],calendar,latency=60),{"2026-12-17":["A"]})
+        self.assertEqual(baskets([row],calendar,latency=61),{"2026-12-18":["A"]})
+        with self.assertRaises(ValueError):
+            baskets([row],calendar[1:],latency=60)

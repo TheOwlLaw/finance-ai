@@ -195,3 +195,19 @@ The +0.224 pp mean drops to -0.694 pp without December 23. Several
 headlines came from the same buyer and collection batch. This exploratory
 replay cannot establish a repeatable edge or justify loosening the
 six-hour rule. It writes no forward scores or paper orders.
+
+#### Sensitivity to earlier receipt
+
+The same replay also models receipt at publication, one hour later and six
+hours later. All three assumptions moved 14 of the 15 stocks to the same
+earlier opens. Keep the 15-minute preparation time, original stock list,
+repeat exclusions and receipt-day weights fixed. Each stock uses SPY from
+its own modeled trading date. A split batch retains its original total weight.
+
+The hypothetical earlier entries averaged -0.325 pp against SPY, compared
+with +0.224 pp using local receipt. Earlier entry helped two batches but
+reduced the December 23 batch result by 2.670 pp. Dropping one batch at a
+time changed the earlier-entry advantage from -1.144 to +0.511 pp.
+Published time does not establish accessibility. Using the eventual
+headline list is retrospective and cannot measure how a faster feed would
+select stocks in real time. This sample supports no timing change.
