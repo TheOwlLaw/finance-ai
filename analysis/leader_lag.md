@@ -211,3 +211,20 @@ return weakened from +0.34 to +0.17. Starting at each of the first 21
 eligible signals gave recent positive-group medians from −1.16 to +1.75
 percentage points. These samples overlap. With few cases and unstable
 results, keep this exploratory measure out of the paper decision.
+
+### Replay with observed worker intervals
+
+Run `python -m analysis.entry_cadence --through 2026-12-26T15:52:32.647268Z`
+while the matching worker log is current. Omit the cutoff for updated results.
+Of 56 observed checks, one gap between checks exceeded the ten-minute
+window. Split at such gaps, then slide a complete ten-minute window by
+one minute from the first check in each segment. Round each check down
+to a whole second. Cross the 62 overlapping schedules with nine archived
+DBC and SPY IEX windows from December 14–24. Reserve five seconds for
+submission and enforce age, size, spread and timestamp alignment.
+
+549 scenarios passed on the first check and nine on retry. Median wait
+to a qualifying check was 45 seconds and maximum wait was 155 seconds.
+These schedules reuse both quotes and off-hours worker intervals.
+The analysis excludes the long interruption and cannot estimate uptime,
+order acceptance or fill probability. Keep the existing retry cadence.
