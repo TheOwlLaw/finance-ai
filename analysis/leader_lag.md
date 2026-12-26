@@ -93,3 +93,30 @@ from -0.497 to -0.352 percentage points. All scenarios reuse one day.
 The asks could change before a fill. The estimate omits order sequencing,
 additional broker gates and actual worker timing. It never enters trial
 equity or the registered 21-session forecast.
+
+### Position sizing by volatility
+
+Run `python -m analysis.volatility_sizing`. At each scheduled rebalance
+estimate the sample standard deviation of the previous 21 close-to-close
+returns for SPY and the selected fund. Divide SPY volatility by fund
+volatility and cap exposure at 100%. Use full exposure for zero fund
+volatility. Keep any remainder in cash at zero interest. A cash signal
+stays entirely in cash. Trade only the change in holdings at the next
+open and charge 10 bp per fill, including final liquidation. The fixed
+75% control rebalances to that weight whenever invested.
+
+Median cumulative return and maximum drawdown across 21 starting offsets,
+each using complete 21-session blocks, are shown in percent. Each column
+has its own median. The overlapping schedules are sensitivity checks.
+
+| Period | Scaled | Original | Fixed 75% | SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2007–2016 | 93.02 / -27.81 | 132.09 / -30.49 | 94.37 / -23.60 | 93.94 / -55.19 |
+| Jul 2017–Dec 2026 | 114.91 / -28.54 | 111.79 / -36.91 | 81.09 / -28.52 | 235.61 / -33.80 |
+
+Scaling reduced drawdown against the original on every offset. It beat
+the original on zero earlier and six later offsets, despite the higher
+later median. It trailed SPY on every later offset at both 10 and 30 bp.
+The December 24 close produced full DBC exposure. Keep the sizing change
+out of the frozen trial. These historical simulations use adjusted prices
+and omit intraday execution gates, loss stops and unfilled orders.
