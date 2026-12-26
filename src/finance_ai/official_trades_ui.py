@@ -234,6 +234,25 @@ def render(database: Path):
                 st.subheader(f"{row['symbol']} · {result['priority']}")
                 st.write(f"{row['owner']} · {row['relationship']} · {row['office']}")
                 st.write(f"Trade {row['trade_date']} → disclosed {row['disclosed_date']} ({result['disclosure_lag_days']} days)")
+                from .disclosure_returns import cutoff, compare
+                if not demo and cutoff(row):
+                    st.caption(f"Research only · First opening after {cutoff(row)} through the 21st close. "
+                               "Uses the later of disclosure and local import dates in New York. "
+                               "Stock costs 0.10% each way. SPY has no modeled costs.")
+                    if st.button("Compare purchase with SPY"):
+                        try:
+                            sample = compare(row)
+                        except Exception:
+                            st.warning("Unable to verify the calendar, broker clock or all 21 matched prices.")
+                        else:
+                            st.write(f"{sample['entry']} to {sample['exit']}")
+                            if "gap_pp" in sample:
+                                cols = st.columns(3)
+                                cols[0].metric("Stock after costs", f"{sample['stock']:+.2%}")
+                                cols[1].metric("SPY", f"{sample['spy']:+.2%}")
+                                cols[2].metric("Difference", f"{sample['gap_pp']:+.2f} pp")
+                            else:
+                                st.info("Waiting for the 21st close and price reporting delay.")
                 for flag in result["flags"]:
                     st.write("• " + flag)
                 if not result["flags"]:
@@ -296,7 +315,7 @@ def render(database: Path):
                       {"Signal": "Disclosure delay > 45 days", "Points": 15}], hide_index=True)
         st.write("Elevated: 50+ points. Review: 1–49. Zero: no rule triggered. Scores are uncalibrated review priorities, "
                  "not probabilities of wrongdoing. Timing is retrospective and uses supplied event links; same-day ordering is unknown. "
-                 "Repetition uses only imported trades and can be inflated by amendments. No market-return or portfolio comparison is performed.")
+                 "Repetition uses only imported trades and can be inflated by amendments. The optional SPY comparison for imported purchases is independent of review scores.")
         st.write("Coverage starts with manually normalized public disclosures; it is not a complete watchlist or real-time feed. "
                  "No automated source polling, email alerts, identity resolution, or amendment reconciliation is connected yet. "
                  "Review notes are local and append-only; they do not have authenticated reviewer identities.")
