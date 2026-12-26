@@ -228,3 +228,31 @@ to a qualifying check was 45 seconds and maximum wait was 155 seconds.
 These schedules reuse both quotes and off-hours worker intervals.
 The analysis excludes the long interruption and cannot estimate uptime,
 order acceptance or fill probability. Keep the existing retry cadence.
+
+### Does timing add value?
+
+Run `python -m analysis.timing_attribution` with both cached panels.
+For each of 21 starting offsets, use full 21-session blocks from the
+next open through the last close. Charge 10 bp per buy and sale,
+including final liquidation. Cash earns zero. The table shows median
+cumulative percentage returns across overlapping schedules.
+
+| Period | Momentum | SPY | Same mix held | Shifted sequence | Earlier weights held |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2007–2016 | 132.09 | 93.94 | 75.39 | 25.27 | — |
+| Jul 2017–Dec 2026 | 111.79 | 235.61 | 204.59 | 127.57 | 150.97 |
+
+The same-mix control buys each asset in proportion to how often the
+strategy chose it across that schedule. The shifted control rotates the
+entire sequence by every nonzero number of blocks and takes the median.
+Each rotation preserves asset counts. Changes at the endpoints can
+alter fees. Both controls use hindsight and serve only to diagnose timing.
+
+The earlier-weights control fixes initial weights from daily decisions
+in 2007–2016 and holds through each later window. Momentum beat this
+control on five of 21 later schedules. Neither beat SPY on any later
+schedule. Even without costs, later median momentum growth was 130.46%
+versus 236.28% for SPY. Execution improvements alone cannot explain
+this gap. The historical sample was examined repeatedly, so these
+comparisons remain exploratory. Keep the paper trial as an execution
+test and require separate forward evidence for any replacement.
