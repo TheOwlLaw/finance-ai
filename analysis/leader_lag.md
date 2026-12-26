@@ -190,3 +190,24 @@ bucket barely crossed the decision threshold at 49.95%.
 
 Reject this rule. The offsets share data and earlier research on the same
 sample informed the choice of QQQ. These are exploratory comparisons.
+
+## DBC and stock correlation
+
+Run `python -m analysis.dbc_correlation` with the cached panels. Select
+nonoverlapping 21-session DBC leadership trades from open to open, then
+split them by the sign of daily return correlation with SPY over the prior
+63 sessions. Both funds pay 10 basis points per side. The December 24
+reading was +0.073, close to zero.
+
+| Period | Prior correlation | DBC wins | Median gap vs SPY | Worst gap |
+| --- | --- | ---: | ---: | ---: |
+| 2006–2016 | Positive | 10/13 | +3.32 pp | −7.09 pp |
+| 2006–2016 | Zero or negative | 1/4 | −6.37 pp | −12.56 pp |
+| 2017–2026 | Positive | 10/19 | +0.86 pp | −11.23 pp |
+| 2017–2026 | Zero or negative | 5/10 | +0.14 pp | −14.94 pp |
+
+The rank correlation between the prior reading and subsequent excess
+return weakened from +0.34 to +0.17. Starting at each of the first 21
+eligible signals gave recent positive-group medians from −1.16 to +1.75
+percentage points. These samples overlap. With few cases and unstable
+results, keep this exploratory measure out of the paper decision.
