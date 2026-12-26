@@ -120,3 +120,24 @@ later median. It trailed SPY on every later offset at both 10 and 30 bp.
 The December 24 close produced full DBC exposure. Keep the sizing change
 out of the frozen trial. These historical simulations use adjusted prices
 and omit intraday execution gates, loss stops and unfilled orders.
+
+### Three-fund comparison
+
+Run `python -m analysis.trio_comparison`. Restrict the same momentum rule
+to SPY, QQQ and GLD and compare with equal initial dollars held without
+rebalancing. Use the schedules and costs above. At 10 bp per side, the
+median cumulative returns for rotation, fixed thirds and SPY respectively
+were 133.07%, 121.52% and 93.94% in the earlier period and 161.25%,
+269.61% and 235.61% in the later one. QQQ alone beat fixed thirds on all
+offsets in both periods. The funds were chosen after inspecting history.
+
+For consecutive complete 63-session blocks starting at the first eligible
+date in each sample, fixed thirds beat SPY 19 of 39 and 17 of 37 times.
+Median gaps were -0.144 and -0.364 pp. Long-run gains did not translate
+to a typical winning quarter.
+
+Run `python -m analysis.trio_forward` for the separate, manually scored
+December 28, 2026 through March 30, 2027 comparison. The registered
+hypothesis is that fixed thirds beat SPY. Prices use adjusted SIP first
+open through last close with 10 bp per side for both portfolios. Interim
+marks assume liquidation and have no verdict. No account or order changes.
