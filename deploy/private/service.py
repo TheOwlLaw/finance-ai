@@ -31,7 +31,7 @@ def child_environment(role, env):
         return dict(env)
     allowed = {'HOME', 'LANG', 'LC_ALL', 'PATH', 'TZ', 'PYTHONUNBUFFERED',
                'PYTHONDONTWRITEBYTECODE', 'FINANCE_AI_DB', 'FINANCE_AI_USER_AGENT'}
-    if role in {'downside', 'chip-forward', 'open-comparison', 'dal-window', 'revision-pair',
+    if role in {'forecast', 'downside', 'chip-forward', 'open-comparison', 'dal-window', 'revision-pair',
                 'commodity-forward', 'attention', 'afternoon', 'headline-quote', 'replay', 'ownership-quotes',
                 'form4-screen', 'form4-forward', 'form4-liquidity', 'form4-daily',
                 'glng-pair', 'dal-owner', 'owner-clusters', 'owner-quotes'}:
@@ -48,6 +48,8 @@ def command(role: str) -> list[str]:
         if not target.startswith('analysis.'):
             target = 'finance_ai.' + target
         return [sys.executable, '-m', target, *flags]
+    if role == 'forecast':
+        return [sys.executable, '-u', '-m', 'analysis.forecast_watch', '--watch']
     if role == 'worker':
         return [sys.executable, '-m', 'finance_ai.cli', 'serve']
     if role == 'filings':

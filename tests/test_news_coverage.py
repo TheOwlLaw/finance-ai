@@ -28,8 +28,10 @@ class CoverageTests(TestCase):
             text = '{"tagged_news":{"observed":"2026-12-23T23:00:00Z","status":"ok","coverage":"end"}}'
             (root/"logs/serve-x.err.log").write_text(text)
             (root/"logs/serve-x.log").write_text('broken\n{}\n'+text+'\n{"tagged_news":')
+            (root/"logs/worker-abc123.log").write_text(text.replace("23:00:00","23:30:00"))
+            (root/"logs/worker-abc123.err.log").write_text(text.replace("23:00:00","23:45:00"))
             result = audit(root,[self.cutoff])[self.cutoff]
-            self.assertEqual(result["polls"],1)
+            self.assertEqual(result["polls"],2)
             self.assertEqual(result["longest_minutes"],1020.)
             self.assertEqual(coverage([],self.cutoff)["longest_minutes"],1080.)
 

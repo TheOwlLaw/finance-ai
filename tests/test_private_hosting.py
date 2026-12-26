@@ -81,7 +81,12 @@ class PrivateHostingTests(unittest.TestCase):
         self.assertEqual(module.command('chip-policy')[1:], ['-m', 'analysis.chip_policy', '--watch'])
         public = ROOT / 'deploy/private/finance-ai@chip-policy.service.d/10-public.conf'
         self.assertIn('EnvironmentFile=', public.read_text().splitlines())
-        for role in (*module.WATCHERS, 'filings'):
+        self.assertEqual(module.command('forecast')[1:], ['-u','-m','analysis.forecast_watch','--watch'])
+        override = (ROOT / 'deploy/private/finance-ai@forecast.service.d/10-research.conf').read_text()
+        self.assertIn('Restart=on-failure', override.splitlines())
+        self.assertIn('late-targets-v1/2026-12-28.call.json', override)
+        self.assertIn('forecast-outcomes/targets.json', override)
+        for role in (*module.WATCHERS, 'filings', 'forecast'):
             env = module.child_environment(role, host)
             self.assertNotIn('OTHER_TOKEN', env)
             for key in ('ALPACA_API_KEY', 'ALPACA_SECRET_KEY'):

@@ -6,7 +6,7 @@ from .timeutils import parse_timestamp
 
 
 def observations(root):
-    for pattern in ("serve-*.log","goal-paper-*.log"):
+    for pattern in ("serve-*.log","goal-paper-*.log","worker-*.log"):
         for path in (root/"logs").glob(pattern):
             if path.name.endswith(".err.log"):
                 continue

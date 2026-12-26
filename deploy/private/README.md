@@ -214,3 +214,26 @@ filesystem privileges. There is no startup registration or wake task.
 Sleep can interrupt both collectors. A request lasting ten minutes or
 longer, running backward in time or containing a receipt outside the
 request interval is logged as interrupted and contributes no headlines.
+
+## Forecast scoring after the December 26 checkpoint
+
+The optional `finance-ai@forecast.service` runs the same forecast scorer as
+the Windows recovery job. Keep the instance override with the template.
+It checks for the original December 23 market snapshot, two measured
+outcomes and the first late-target registration before startup. These
+presence checks supplement the scorer's own record validation.
+
+For an approved handoff, stop local recovery and writers before taking
+the final snapshot. Preserve the news SQLite archive next to the ledger
+using its .news.sqlite3 suffix, the cross-market-shadow-v1 snapshot,
+forecast-outcomes, late-targets-v1 and late-target-sector directories.
+Retain prior serve and goal-paper logs privately for historical coverage.
+New Linux worker logs are read alongside those files. Missing logs
+leave the corresponding coverage uncertain.
+
+The forecast process receives market data credentials with both paper
+enable flags forced off. It exits after scoring or at the January 28 UTC
+deadline and restarts only on failure. Its process lock is local to the
+host. It does not coordinate machines or prevent another trading worker
+on Windows. Keep the cloud trading worker disabled until local execution
+and automatic recovery are stopped and broker reconciliation passes.
