@@ -76,3 +76,20 @@ reuse the same quotes. At the first eligible check with five seconds of
 delay, mean ask premiums over midpoint were 2.82 bp for DBC and 1.70 bp
 for SPY before the separate 10 bp modeled fee. Neither available depth
 nor a fill at the observed ask is guaranteed.
+
+### December 24 missed session
+
+The PC was asleep during entry. There were no trial orders. Run
+`python -m analysis.missed_window` with the local December 24 preflight
+and market data access to reproduce this separate, retrospective estimate.
+The preflight recorded DBC before the session. Use the first pair of IEX
+asks passing the age and spread screen for each of 87 possible offsets
+on an assumed 87-second polling cycle. Reserve five seconds for checks.
+Charge 10 bp per buy and mark each position at the last raw SIP minute
+close before the scheduled early close. No sale or exit fee is assumed.
+
+Across all offsets, DBC averaged -0.191% and SPY +0.226%. The gap ranged
+from -0.497 to -0.352 percentage points. All scenarios reuse one day.
+The asks could change before a fill. The estimate omits order sequencing,
+additional broker gates and actual worker timing. It never enters trial
+equity or the registered 21-session forecast.

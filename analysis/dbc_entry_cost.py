@@ -7,7 +7,7 @@ from statistics import mean
 from analysis.dbc_seconds import ROOT, NY, load, read, parse_timestamp
 
 
-def opportunities(quotes, start, seconds, plan, delay):
+def opportunities(quotes, start, seconds, plan, delay, *, asks=False):
     if not 0 <= delay < seconds:
         raise ValueError("Invalid check delay")
     times = [parse_timestamp(q["t"]) for q in quotes]
@@ -24,7 +24,7 @@ def opportunities(quotes, start, seconds, plan, delay):
             continue
         premium = (ask-bid)*10000/(ask+bid)
         if 2*premium <= plan["max_spread_bps"]:
-            result[offset] = premium
+            result[offset] = ask if asks else premium
     return result
 
 
