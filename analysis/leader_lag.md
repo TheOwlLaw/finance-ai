@@ -59,3 +59,20 @@ the open. Including the SPY-first alternative required additional trades,
 leaving minutes 5, 6, 8, 13 and 14. The mean gaps on those matched
 minutes were +2.248 pp for the strategy and +0.941 pp for SPY first.
 These scenarios reuse the same nine paths.
+
+### Quote availability before entry
+
+Run `python -m analysis.dbc_entry_cost` on the eight archived December
+14–23 IEX windows. At each whole second use only quotes strictly before
+that instant. Require both spreads within 15 bp and both ages within 15
+seconds through the assumed check delay. Count attempts finishing outside
+the window as unavailable. The 10-second mark alignment rule applies to
+valuations. This entry estimate omits separate order checks and fills.
+
+Of 4,800 sample seconds, 4,737 qualified immediately and 4,656 qualified
+with five seconds of delay. Each of 87 possible starting offsets per day
+found a paired opportunity when retrying every 87 seconds. These offsets
+reuse the same quotes. At the first eligible check with five seconds of
+delay, mean ask premiums over midpoint were 2.82 bp for DBC and 1.70 bp
+for SPY before the separate 10 bp modeled fee. Neither available depth
+nor a fill at the observed ask is guaranteed.
