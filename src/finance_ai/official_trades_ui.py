@@ -128,6 +128,8 @@ def render(database: Path, project_root=None):
                     st.caption("Waiting for the first registered basket.")
             except (ImportError, OSError, ValueError, KeyError):
                 st.caption("Quote comparison unavailable.")
+        with st.expander("Reported purchases vs sales"):
+            render_sales_pair(project_root)
         with st.expander("Additional purchase headlines • Disclosed by"):
             from analysis.disclosed_purchases import review as disclosed_review
             from .timeutils import utc_now as checked_now
@@ -620,3 +622,51 @@ def render_praise_forward(root,database):
             st.caption("No eligible independent reports recorded yet.")
     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
         st.caption("Independent search comparison unavailable.")
+
+
+def render_sales_pair(root):
+    from analysis import official_sales_pair as pair
+    from analysis.official_sales_prior import prior, summarize
+    if not (root/pair.sales.ROOT/"paired.json").exists():
+        st.caption("No paired study registered.")
+        return
+    try:
+        data = pair.check(root,write=False)
+        call = pair.plan(root)
+    except (OSError, ValueError, KeyError, TypeError):
+        st.warning("Could not verify the paired study.")
+        return
+    st.write(f"December 29, 2026 · Headlines attributed to {call['speaker']}")
+    st.caption("Both groups simulate buying the stocks. Delayed headlines do not verify ownership or trade dates. No orders are placed.")
+    rows = []
+    for key in ("purchases","sales"):
+        names = call["baskets"][key]
+        result = data.get("details",{}).get(key,{})
+        gap = result.get("gap_pp") if result.get("entered") else None
+        rows.append({"Group":key.title(),"Stocks":len(names),"Entered":result.get("entered"),
+                     "vs SPY (pp)":round(gap,3) if gap is not None else None,"Symbols":", ".join(names)})
+    st.dataframe(rows,hide_index=True,width="stretch")
+    st.caption("Excluded from both groups because of conflicting reports · "+", ".join(call["baskets"]["excluded"]))
+    if data.get("purchase_minus_sale_pp") is not None:
+        st.metric("Purchases minus sales",f"{data['purchase_minus_sale_pp']:+.3f} pp")
+    elif data.get("status"):
+        st.info("Pending · Quote evaluation starts at 4:16 pm ET on December 29.")
+    else:
+        st.warning("No valid paired result. Check entry counts and exit quote coverage.")
+    st.write("Before publication · November 23 through December 22")
+    try:
+        history = prior(root)
+        stats = summarize(history)
+    except (OSError, ValueError, KeyError, TypeError):
+        st.caption("Waiting for a verified 21-session reference sample.")
+        return
+    if stats["paired"]:
+        a,b,c = st.columns(3)
+        a.metric("Purchase group wins",f"{stats['wins']} / {stats['paired']}")
+        b.metric("Mean difference",f"{stats['mean_pp']:+.3f} pp")
+        c.metric("Median difference",f"{stats['median_pp']:+.3f} pp")
+        st.caption(f"Mean daily difference from SPY · Purchases {stats['purchase_pp']:+.3f} pp · Sales {stats['sale_pp']:+.3f} pp")
+    missing = [r["date"] for r in history if r["gap"] is None]
+    if missing:
+        st.caption("Incomplete pairs excluded · "+", ".join(missing))
+    st.caption("These stocks were selected later. This retrospective sample measures pre-existing differences. Each group pays the spread and 10 basis points per fill. Rejected allocations stay in cash.")

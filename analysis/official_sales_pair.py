@@ -42,12 +42,12 @@ def score(baskets,raw):
     return dict(details=results,purchase_minus_sale_pp=gap)
 
 
-def check(root):
+def check(root, *, write=True):
     call = plan(root)
     folder = root/sales.ROOT
     path = folder/"paired.json"
     now = utc_now()
-    if not path.exists() and now<ENTRY:
+    if write and not path.exists() and now<ENTRY:
         publish(path,dict(call=call,registered=now.isoformat()))
     record = load(path)
     if record["call"]!=call or not parse_timestamp(record["registered"])<ENTRY:
@@ -57,6 +57,8 @@ def check(root):
         return dict(status="pending",counts={k:len(v) for k,v in baskets.items()})
     out = folder/"paired-result.json"
     if not out.exists():
+        if not write:
+            return dict(status='awaiting quotes')
         broker,market = clients()
         at = checked_time(broker)
         if at<DUE:
