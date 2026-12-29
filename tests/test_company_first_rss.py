@@ -28,3 +28,17 @@ class CompanySearchTests(TestCase):
         with TemporaryDirectory() as folder, patch.object(rss,"paused_until",return_value=rss.END), patch.object(rss,"fetch_rss") as fetch:
             rss.hourly(Path(folder),rss.END-rss.timedelta(hours=1))
             fetch.assert_not_called()
+
+    def test_forward_cutoff_and_receipt(self):
+        from analysis.company_first_forward import results, START
+        t = START + rss.timedelta(hours=2)
+        def report(symbol, age):
+            return dict(Company=symbol, Published=(t-rss.timedelta(minutes=age)).isoformat(),
+                        Received=t.isoformat(), Source="https://example.org/a", Headline=symbol, Speaker="Trump")
+        with TemporaryDirectory() as folder:
+            rows = [report("NVDA",15), report("NVDA",10), report("AMD",16)]
+            self.assertFalse(results(Path(folder), rows, t-rss.timedelta(seconds=1)))
+            selected = results(Path(folder), rows, t)
+            self.assertEqual([r["Stock"] for r in selected], ["NVDA"])
+            self.assertGreater(rss.parse_timestamp(selected[0]["Entry"]), t)
+            self.assertEqual(selected[0]["Status"], "Pending")

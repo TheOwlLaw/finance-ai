@@ -674,6 +674,14 @@ def render_praise_forward(root,database):
                 if extra:
                     st.dataframe(extra[:30],hide_index=True,column_config={
                         "Source":st.column_config.LinkColumn("Source",display_text="Report")})
+                from analysis.company_first_forward import results
+                tracked = results(root, extra, utc_now())
+                st.caption(f"{len(tracked)} eligible stock sessions in the hourly search. "
+                           "Only reports received within 15 minutes of publication qualify. "
+                           "First per stock per session, scored separately against SPY and a sector ETF "
+                           "using ask to bid and 0.10% costs each way. Research only.")
+                if tracked:
+                    st.dataframe(tracked, hide_index=True)
         except (OSError,ValueError,TypeError,KeyError,AttributeError):
             st.caption("Independent company-first search unavailable.")
     try:

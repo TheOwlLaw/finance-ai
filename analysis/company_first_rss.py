@@ -52,7 +52,7 @@ def review(root,now):
                 raise ValueError("Invalid receipt")
             key = (headline(hit["title"]),pub)
             found.setdefault(key,dict(Company=info["symbol"],Speaker=info["speaker"],Headline=hit["title"],
-                                      Received=data["checked"],Source=hit["url"]))
+                                      Published=hit["published"],Received=data["checked"],Source=hit["url"]))
     return last,list(reversed(found.values()))
 
 
