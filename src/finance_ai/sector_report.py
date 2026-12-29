@@ -50,6 +50,7 @@ def render_sector(root):
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("No verified daily comparison available.")
     with st.expander("Does switching to SPY on chip news help?"):
+        st.caption("Intraday SPY pays two modeled costs each day. In 124 historical 20-session periods, trading SPY from open to close each day trailed holding SPY by a median 4.65 percentage points at 10 basis points per fill. The historical test used daily prices without spreads.")
         from analysis.chip_rotation import report as rotation
         st.caption("Simulated intraday returns from 9:35 am Eastern to five seconds before close. The stronger fund over 20 sessions is the baseline. The news rule holds SPY on fresh headline days. Both pay the spread and 10 basis points per fill.")
         try:
