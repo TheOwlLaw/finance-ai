@@ -96,10 +96,24 @@ _RELIEF_CONTEXT = re.compile(
 )
 
 
+_RECAP = re.compile(
+    r"\b(?:year[- ]in[- ]review|20\d{2} in review|year[- ]end (?:[\w-]+ ){0,3}review|"
+    r"(?:daily|weekly|monthly|annual|market|news) (?:recap|roundup)|"
+    r"(?:week|month|year) in (?:pictures|headlines))\b"
+    r"|^\s*(?:20\d{2} in (?:politics|markets|business|trade|finance|the news)|"
+    r"looking back (?:on|at) 20\d{2}|recap|retrospective)\s*[:|\u2013\u2014-]", re.I
+)
+
+
+def retrospective(title: str) -> bool:
+    # A publication suffix such as "Wyoming Livestock Roundup" is not the headline.
+    return bool(_RECAP.search(title.rsplit(" - ", 1)[0]))
+
+
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v7"
+    version = "conservative-rules-v8"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -146,7 +160,9 @@ class ConservativeEventClassifier:
         )
         if not confirmed:
             rejections.append("event is not confirmed action or contains tentative language")
-        if not novelty_supported:
+        if event.authority == SourceAuthority.SECONDARY_NEWS and retrospective(event.title):
+            rejections.append("novelty is unsupported: retrospective headline requires a separate current source")
+        elif not novelty_supported:
             rejections.append("novelty is unsupported: scheduled or secondary-source events require explicit surprise evidence")
         if unsafe:
             rejections.append("untrusted content contains prompt-injection indicators")

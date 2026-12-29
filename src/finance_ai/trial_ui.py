@@ -973,7 +973,7 @@ def event_gate_snapshot(database_path):
 
 def event_gate_panel(database_path):
     with st.expander('Event pilot | Why signals stop'):
-        st.caption('Separate from the momentum trial. Latest event versions assessed by rules v5 through v7, using the dashboard configuration. Refreshes every five minutes.')
+        st.caption('Separate from the momentum trial. Latest event versions assessed by rules v5 through v8, using the dashboard configuration. Refreshes every five minutes.')
         try:
             report = event_gate_snapshot(str(database_path))
         except (ValueError, KeyError, OSError, sqlite3.Error):
