@@ -998,10 +998,33 @@ def event_gate_panel(database_path):
                 st.caption('Reasons overlap across enabled categories. These historical counts do not indicate open orders.')
 
 
+@st.fragment(run_every=300)
+def credit_panel(project_root):
+    with st.expander("Credit rule replication | Dec 29 to Mar 31"):
+        st.caption("Separate simulation overlapping the first commodity study. No orders. Both cost levels must beat SPY and rotation, with every input on time.")
+        try:
+            from analysis.credit_replication import refresh
+            data = refresh(Path(project_root))
+            st.write(f"Initial credit pick {data['initial']} | Rotation {data['rotation']} | {data['completed']} of 63 sessions")
+            if data["late"]:
+                st.warning("Timing requirement failed for " + ", ".join(data["late"]))
+            if data["scores"]:
+                st.caption("Cumulative simulated returns through " + data["through"])
+                st.dataframe([{"Cost per fill": f"{fee} bp", "Credit rule": f"{v['challenger']:+.2%}",
+                               "Rotation": f"{v['rotation']:+.2%}", "SPY": f"{v['spy']:+.2%}",
+                               "Gap vs SPY (pp)": round(100*(v["challenger"]-v["spy"]),3)}
+                              for fee,v in data["scores"].items()], hide_index=True)
+            if data["passed"] is not None:
+                st.write("All criteria met." if data["passed"] else "Study criteria not met.")
+        except (ImportError, OSError, TypeError, KeyError, ValueError, ArithmeticError):
+            st.caption("Verified replication records unavailable.")
+
+
 def render(database_path: Path, project_root: Path):
     st.title('Paper trial')
     st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
     Database(database_path).initialize()
     trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')
     commodity_panel(project_root)
+    credit_panel(project_root)
     event_gate_panel(database_path)
