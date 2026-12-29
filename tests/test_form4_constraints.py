@@ -33,3 +33,20 @@ class ConstraintTests(unittest.TestCase):
         pair["ABC"] = quote(t + timedelta(seconds=1), 20)
         with self.assertRaises(ValueError):
             point_reason(pair, "ABC", t)
+
+    def test_early_close_uses_calendar(self):
+        calendar,days = {},{}
+        for n in range(5):
+            d = datetime(2026,12,20+n,tzinfo=NY)
+            date = d.date().isoformat()
+            close = 13 if n==4 else 16
+            calendar[date] = dict(date=date,open="09:30",close=f"{close}:00")
+            days[date] = {}
+            for label,t in (("Entry",d.replace(hour=9,minute=35)),
+                            ("Exit",d.replace(hour=close-1,minute=59,second=55))):
+                days[date][label] = dict(ABC=quote(t,25),SPY=quote(t,700))
+        asset = dict(symbol="ABC",tradable=True,fractionable=True)
+        self.assertEqual(audit("ABC",asset,days,calendar=calendar)["pairs"],5)
+        calendar[date]["close"]="16:00"
+        with self.assertRaises(ValueError):
+            audit("ABC",asset,days,calendar=calendar)

@@ -1,6 +1,6 @@
 """Explain the binding constraints in archived Form 4 quote screens."""
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import isfinite
 
 from finance_ai.afternoon_breadth import load
@@ -28,13 +28,18 @@ def point_reason(pair, symbol, when):
     return "pass" if valid else "skew"
 
 
-def audit(symbol, asset, days, budget=25):
+def audit(symbol, asset, days, budget=25, *, calendar=None):
     original = assess(symbol, asset, days)
     counts = Counter()
     for day, pair in days.items():
         reasons = []
         for label, time in (("Entry", "09:35:00"), ("Exit", "15:59:55")):
             when = datetime.fromisoformat(day + "T" + time).replace(tzinfo=NY)
+            if calendar is not None:
+                from finance_ai.leadership_forward import stamp
+                session = calendar[day]
+                when = (stamp(session,"open")+timedelta(minutes=5) if label=="Entry"
+                        else stamp(session,"close")-timedelta(seconds=5))
             reason = point_reason(pair[label], symbol, when)
             counts[label + "_" + reason] += 1
             reasons.append(reason)
@@ -49,6 +54,40 @@ def audit(symbol, asset, days, budget=25):
     counts["added"] = int(asset["tradable"] and not asset["fractionable"]
                           and counts["whole"] >= 3)
     return counts
+
+
+def aggregate(root):
+    """Count one screen per session, preferring the latest complete snapshot."""
+    from analysis.chip_overnight import daily, CALENDAR
+    from finance_ai.form4_daily import ROOT as FIRST, LAST, register
+    sessions = load(root/daily.ROOT/"calendar.json")
+    if daily.digest(sessions)!=CALENDAR:
+        raise ValueError("Changed calendar")
+    dates = [d["date"] for d in sessions]
+    archives = {p.stem:p for folder in (FIRST,LAST)
+                for p in (root/folder).glob("????-??-??.json") if p.stem<=dates[-1]}
+    total = Counter()
+    for day,path in sorted(archives.items()):
+        call = load(path)
+        i = dates.index(day)
+        screen = call["screen"]
+        if i<5 or call!=register(screen,sessions[i],parse_timestamp(call["captured"])):
+            raise ValueError("Invalid screen")
+        prior = {d["date"]:d for d in sessions[i-5:i]}
+        total["sessions"] += 1
+        for row in screen["rows"]:
+            symbol = row["Symbol"]
+            if not (1<=len(symbol)<=5 and symbol.isascii() and symbol.isalpha() and symbol.isupper()):
+                raise ValueError("Invalid ticker")
+            data = load(root/ROOT/day/(symbol+".json"))
+            if set(data["days"])!=set(prior):
+                raise ValueError("Unexpected prior dates")
+            original = assess(symbol,**data)
+            if any(row[k]!=v for k,v in original.items()):
+                raise ValueError("Changed screen")
+            total.update(audit(symbol,**data,calendar=prior))
+            total["screens"] += 1
+    return total
 
 
 if __name__ == "__main__":

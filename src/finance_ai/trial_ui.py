@@ -815,6 +815,20 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            + ". These sessions are excluded from returns and do not count as cash days.")
         except (OSError, ValueError, KeyError, TypeError):
             st.warning('Could not verify the frozen Form 4 archive.')
+        try:
+            from analysis.form4_constraints import aggregate
+            checks_by_time = aggregate(Path(project_root))
+            if checks_by_time["screens"]:
+                st.caption(f"Liquidity checks for {checks_by_time['screens']} stock screens across {checks_by_time['sessions']} recorded sessions. Each uses five prior sessions. The calendar ends January 28, 2027. The latest complete screen replaces the first for this diagnostic only.")
+                st.dataframe([{"Boundary":label,"Passed":checks_by_time[label+"_pass"],
+                               "Spread over 15 bp":checks_by_time[label+"_spread"],
+                               "No valid stock quote":checks_by_time[label+"_unavailable"],
+                               "Time mismatch":checks_by_time[label+"_skew"],
+                               "SPY failed":checks_by_time[label+"_benchmark"]}
+                              for label in ("Entry","Exit")],hide_index=True)
+                st.caption(f"Both checks passed on {checks_by_time['pairs']} stock-days. Counts can include repeated observations across screens.")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.caption("Liquidity history unavailable.")
         screen_path = Path(project_root)/screen_root/'latest.json'
         if screen_path.exists():
             try:
