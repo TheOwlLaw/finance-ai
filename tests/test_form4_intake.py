@@ -145,3 +145,22 @@ class FootnoteOnlyTests(unittest.TestCase):
             parse(raw.replace(note,b''),123)
         with self.assertRaises(ValueError):
             parse(raw.replace(b'<footnoteId',b'<value>NaN</value><footnoteId'),123)
+
+class ExclusionReportTests(unittest.TestCase):
+    def test_mixed_reasons_count_once(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from finance_ai.form4_intake import ROOT,report,digest
+        stamp = '2026-12-15T18:00Z'
+        result = dict(parse(DOC,123),insider=False,plan=True)
+        item = dict(result=result,published=stamp,seen=stamp,checked=stamp,value='0',
+                    url='https://www.sec.gov/Archives/edgar/data/123/000000012326000001/0000000123-26-000001-index.htm')
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/ROOT).mkdir(parents=True)
+            path = root/ROOT/'000000012326000001.json'
+            path.write_text(json.dumps(dict(payload=item,sha=digest(item))))
+            self.assertEqual(report(root),([0],1,[]))
+            excluded = report(root,include_exclusions=True)[3]
+            self.assertEqual([r['First exclusion'] for r in excluded],['No director or officer identified'])

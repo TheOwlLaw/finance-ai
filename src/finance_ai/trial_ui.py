@@ -888,11 +888,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             intake = coverage(Path(project_root))
             if intake:
                 st.caption(f"24-hour intake as of {intake['checked']} · {intake['eligible']} eligible · {intake['pending']} pending including {len(intake['retries'])} failed · {intake['invalid']} invalid notices")
-            delays, purchases, candidates = form4_report(Path(project_root))
+            delays, purchases, candidates, excluded = form4_report(Path(project_root), include_exclusions=True)
             if delays:
                 st.caption(f'{len(delays)} filings checked · {purchases} with purchase rows · {len(candidates)} matches · median feed delay {median(delays):.0f} seconds')
             if candidates:
                 st.dataframe(candidates[:30], hide_index=True, column_config={
+                    'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
+            if excluded and st.checkbox("Show excluded purchase filings",key="form4_exclusions"):
+                from collections import Counter
+                counts = Counter(row['First exclusion'] for row in excluded)
+                st.dataframe([{'First exclusion':reason,'Filings':n} for reason,n in counts.most_common()],
+                             hide_index=True)
+                st.caption("Latest 30 excluded filings. Each filing counts once. Pending downloads are separate.")
+                st.dataframe(excluded[:30], hide_index=True, column_config={
                     'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
         except (OSError, ValueError, KeyError, TypeError):
             st.warning('Could not verify the Form 4 archive.')

@@ -126,10 +126,22 @@ def screen(result, publication):
     return direct_value(result, lambda day: stamp-timedelta(days=3) <= day <= stamp)
 
 
+def exclusion(result):
+    if result.get('unpriced_purchases'):
+        return 'Price referenced in footnotes only'
+    if not result['insider']:
+        return 'No director or officer identified'
+    if result['sales']:
+        return 'Sale in same filing'
+    if result['plan']:
+        return 'Trading plan indicated'
+    if not re.fullmatch('[A-Z]{1,5}',result['symbol']) or result['symbol'] in ('NONE','NULL','NA'):
+        return 'Unsupported ticker'
+    return None
+
+
 def direct_value(result, eligible_date):
-    if (result.get('unpriced_purchases') or not result['insider'] or result['sales'] or result['plan']
-            or not re.fullmatch('[A-Z]{1,5}',result['symbol'])
-            or result['symbol'] in ('NONE','NULL','NA')):
+    if exclusion(result):
         return Decimal(0)
     return sum((number(t['price'])*number(t['shares']) for t in result['purchases']
                 if t['direct'] and re.search(r'\bcommon (stock|shares?)\b',t['security'],re.I)
@@ -231,7 +243,8 @@ def collect(limit=40):
     return 60 if count==limit and pause==300 else pause
 
 
-def report(root):
+def report(root, *, include_exclusions=False):
+    excluded = []
     rows = []
     delays = []
     total = 0
@@ -248,13 +261,20 @@ def report(root):
             raise ValueError('Unexpected filing timestamps')
         delays.append((seen-published).total_seconds())
         total += bool(item['result']['purchases'] or item['result'].get('unpriced_purchases'))
+        if not value and (item['result']['purchases'] or item['result'].get('unpriced_purchases')):
+            excluded.append({'Symbol':item['result']['symbol'],
+                             'First exclusion':exclusion(item['result']) or 'No qualifying recent direct common purchase',
+                             'Published UTC':item['published'],'SEC':item['url']})
         if value:
             rows.append({'Symbol':item['result']['symbol'],'Reported value':float(value),
                          'Holding increase (%)':item['result'].get('holding_change', {}).get('increase_pct'),
                          'Published UTC':item['published'],'Screened UTC':item['checked'],
                          'Screen delay (s)':round((checked-published).total_seconds(),1),
                          'Feed delay (s)':round(delays[-1],1),'SEC':item['url']})
-    return sorted(delays),total,sorted(rows,key=lambda r:r['Screened UTC'],reverse=True)
+    summary = sorted(delays),total,sorted(rows,key=lambda r:r['Screened UTC'],reverse=True)
+    if include_exclusions:
+        return (*summary, sorted(excluded,key=lambda r:r['Published UTC'],reverse=True))
+    return summary
 
 
 if __name__=='__main__':
