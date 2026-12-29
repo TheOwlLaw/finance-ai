@@ -83,10 +83,22 @@ def injection_indicators(text: str) -> tuple[str, ...]:
     return tuple(pattern for pattern in INJECTION_PATTERNS if re.search(pattern, lowered))
 
 
+# Relief and mixed actions require a separate exposure analysis.
+_RESTRICTION = r"\b(?:tariffs?|sanctions?|export restrictions?)\b"
+_RELIEF = (r"\b(?:lift(?:s|ed|ing)?|remov(?:e[ds]?|al|ing)|eas(?:e[ds]?|ing)|"
+           r"suspend(?:s|ed|ing)?|suspension|relief|exempt(?:s|ed|ions?)?|"
+           r"reduc(?:e[ds]?|ing|tions?)|waiv(?:e[ds]?|ing|ers?)|refunds?|"
+           r"roll(?:s|ed|ing)? back|rollback|repeal(?:s|ed|ing)?)\b")
+_NEAR = r"[^.!?;\n]{0,60}"
+_RELIEF_CONTEXT = re.compile(
+    f"{_RELIEF}{_NEAR}{_RESTRICTION}|{_RESTRICTION}{_NEAR}{_RELIEF}", re.I
+)
+
+
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v5"
+    version = "conservative-rules-v6"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -197,6 +209,8 @@ class ConservativeEventClassifier:
 
     @staticmethod
     def _directional_labels(text: str, symbols: list[str], category: str | None) -> dict[str, DecisionLabel]:
+        if _RELIEF_CONTEXT.search(text):
+            return {}
         easing = any(term in text for term in (
             "rate cut", "cuts rates", "reduces rates", "reduces the interest rate", "lowered rates", "decrease in rates",
         ))
