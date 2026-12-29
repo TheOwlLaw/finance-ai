@@ -539,6 +539,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.warning('Afternoon archive could not be verified.')
         else:
             if forecasts:
+                try:
+                    from .afternoon_report import missing_sessions
+                    from .afternoon_breadth import load as load_calendar
+                    sessions = load_calendar(root/"research_runs/initial-coverage-calendar.json")["sessions"]
+                    if utc_now().date().isoformat()>sessions[-1]["date"]:
+                        st.caption("Afternoon coverage calendar needs refreshing.")
+                    gaps = missing_sessions(sessions,forecasts,utc_now())
+                    if gaps:
+                        st.caption(f"{len(gaps)} full sessions without a saved forecast since the first registration. Excluded from scores. " + ", ".join(gaps))
+                except (OSError,ValueError,KeyError,TypeError,IndexError):
+                    st.caption("Could not verify afternoon session coverage.")
                 st.dataframe(forecasts[:20], hide_index=True, column_config={
                     s:st.column_config.NumberColumn(s,format='%.3f%%') for s in ('Model','SPY','QQQ','RSP')})
                 if comparisons:

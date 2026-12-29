@@ -47,3 +47,15 @@ class ReportTests(TestCase):
     def test_unavailable(self):
         result = dict(registration=digest(self.call),status='unavailable',reason='spread')
         self.assertNotIn('Model',describe(self.day,self.call,result,self.now))
+
+
+class CoverageTests(TestCase):
+    def test_only_completed_full_sessions_after_first_call(self):
+        from finance_ai.afternoon_report import missing_sessions,at
+        calendar = [dict(date=f"2026-12-{d}",open="09:30",close="13:00" if d==24 else "16:00")
+                    for d in (21,22,23,24,28)]
+        rows = [{"Session":"2026-12-22"}]
+        self.assertEqual(missing_sessions(calendar,rows,at("2026-12-28","12:44")),["2026-12-23"])
+        self.assertEqual(missing_sessions(calendar,rows,at("2026-12-28","12:45")),["2026-12-23","2026-12-28"])
+        with self.assertRaises(ValueError):
+            missing_sessions(calendar[2:],rows,at("2026-12-28","12:45"))

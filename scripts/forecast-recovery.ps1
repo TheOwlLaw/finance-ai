@@ -163,8 +163,27 @@ function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pair
     return 'started'
 }
 
+function Invoke-FinanceAfternoonLauncher {
+    $launcher = Join-Path $financeRoot 'scripts/start-research-watchers.ps1'
+    & $launcher -PythonExecutable $PythonExecutable -Only @('afternoon')
+}
+
+function Get-FinanceAfternoonStatus([datetime]$now) {
+    if ($script:nextAfternoonAttempt -and $now -lt $script:nextAfternoonAttempt) { return 'between_checks' }
+    $script:nextAfternoonAttempt = $now.AddMinutes(5)
+    $result = Invoke-FinanceAfternoonLauncher
+    if ($result -eq 'finance_ai.afternoon_breadth already present') {
+        $script:nextAfternoonAttempt = $null
+        return 'already_running'
+    }
+    if ($result -match '^finance_ai[.]afternoon_breadth launched with process ID [0-9]+$') { return 'started' }
+    throw 'Unexpected afternoon collector response'
+}
+
 function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     $forecast = Get-FinanceForecastWorker $now
+    try { $forecast.afternoon = Get-FinanceAfternoonStatus $now }
+    catch { $forecast.afternoon = 'error' }
     try { $forecast.minute_news = Get-FinanceMinuteNewsStatus $now }
     catch { $forecast.minute_news = 'error' }
     try { $forecast.entry_recheck = Get-FinanceEntryRecheck $now }

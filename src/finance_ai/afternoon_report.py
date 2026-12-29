@@ -67,3 +67,17 @@ def scorecard(root,now):
                                 'Ties':gaps.count(0),'Losses':sum(v<0 for v in gaps),
                                 'Mean gap (pp)':round(fmean(gaps),4)})
     return rows,comparisons
+
+
+def missing_sessions(calendar, rows, now):
+    """Audit full trading windows from the first verified registration onward."""
+    if not rows:
+        return []
+    dates = [s["date"] for s in calendar]
+    registered = {r["Session"] for r in rows}
+    if dates != sorted(set(dates)) or not registered.issubset(dates):
+        raise ValueError("Calendar does not cover registrations")
+    start = min(registered)
+    return [s["date"] for s in calendar if s["date"]>=start and s["date"] not in registered
+            and s["open"]=="09:30" and at(s["date"],s["close"])>=at(s["date"],"16:00")
+            and now>=at(s["date"],"12:45")]

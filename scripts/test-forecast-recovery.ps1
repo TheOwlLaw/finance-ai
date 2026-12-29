@@ -7,6 +7,9 @@ $errors = $null
 $tree = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'ensure-local-services.ps1'),[ref]$null,[ref]$errors)
 if ($errors.Count) {throw $errors[0]}
 . (Join-Path $PSScriptRoot 'forecast-recovery.ps1')
+function Invoke-FinanceAfternoonLauncher { return $script:afternoonResult }
+$script:afternoonResult = 'finance_ai.afternoon_breadth already present'
+$script:nextAfternoonAttempt = $null
 $script:nextForecastAttempt = [datetime]::MinValue
 $script:launches = 0
 $script:command = 'python -m analysis.forecast_watch --watch'
@@ -81,3 +84,11 @@ if ((Get-FinanceEntryRecheck $summer) -ne 'check_started') { throw 'Missed dayli
 if ((Get-FinanceEntryRecheck $summer.AddHours(1)) -ne 'outside_window') { throw 'Wrong UTC offset' }
 if ($script:entryLaunches -ne 4) { throw 'Unexpected check count' }
 Write-Output 'Entry recovery tests passed'
+
+$script:nextAfternoonAttempt = $null
+if ((Get-FinanceAfternoonStatus $entryStart) -ne 'already_running') { throw 'Duplicate afternoon launch' }
+$script:afternoonResult = 'finance_ai.afternoon_breadth launched with process ID 123'
+if ((Get-FinanceAfternoonStatus $entryStart) -ne 'started') { throw 'No afternoon restart' }
+if ((Get-FinanceAfternoonStatus $entryStart.AddMinutes(4)) -ne 'between_checks') { throw 'Early afternoon retry' }
+if ((Get-FinanceAfternoonStatus $entryStart.AddMinutes(5)) -ne 'started') { throw 'Missed afternoon retry' }
+Write-Output 'Afternoon recovery tests passed'
