@@ -3,6 +3,8 @@ from pathlib import Path
 from datetime import timedelta
 from time import sleep
 import sys
+import re
+from finance_ai.filing_exhibits import guidance_statements
 
 from analysis.sec_earnings_discovery import ROOT as EXTRA
 from analysis.late_purchase_quotes import clients, digest, latest, load, publish, replay
@@ -15,6 +17,26 @@ ROOT = Path("research_runs/sec-guidance-forward-v1")
 FIRST = "2026-12-29"
 LAST = "2027-01-28"
 MIN = timedelta(minutes=1)
+
+
+RULE = "issuer-context-v1"
+AMBIGUOUS = re.compile(
+    r"\b(?:analysts?|competitors?|peers?|economists?|brokers?|consensus|third[- ]party|"
+    r"den(?:y|ies|ied|ial)|disputes?|disputed|rumou?rs?|incorrectly|falsely|"
+    r"previously|earlier|historically|prior|last (?:year|quarter|month)|"
+    r"(?:previous|preceding) (?:year|quarter|month)|[a-z]+n't|without|"
+    r"neither|nor|untrue|false|retracted|withdrawn|rescinded)\b|\?",re.I)
+
+
+def issuer_claims(text):
+    """Recheck original plaintext without mutating archived extraction results."""
+    for claim in guidance_statements(text):
+        start,end = claim["match_start"],claim["match_end"]
+        left = max(text.rfind(mark,0,start) for mark in ("\n",". ","! ","? "))+1
+        right = re.search(r"\n|[.!?](?=\s|$)",text[end:end+300])
+        context = text[max(left,start-300):end+(right.end() if right else 300)]
+        if not AMBIGUOUS.search(context.replace("\u2019","'")):
+            yield claim
 
 
 def select(documents, previous, day):
@@ -30,7 +52,7 @@ def select(documents, previous, day):
             seen = parse_timestamp(ex["content_observed_at"])
             if seen>upper or ex["text_truncated"]:
                 continue
-            for claim in ex["guidance_statements"]:
+            for claim in issuer_claims(ex["text_content"]):
                 key = doc["symbol"]
                 groups.setdefault(key,[]).append((seen,doc["accession"],ex["content_hash"],
                                                  claim["statement_direction"]))
@@ -83,11 +105,11 @@ def cycle(root,calendar,market):
             signals = select(docs,previous,day)
             at = utc_now()
             if at<start+7*MIN:
-                publish(path,dict(day=day,registered=at.isoformat(),signals=signals))
+                publish(path,dict(day=day,registered=at.isoformat(),signals=signals,rule=RULE))
         if not path.exists() or out.exists() or now<end+17*MIN:
             continue
         call = load(path)
-        if call["day"]!=day or not start-5*MIN<=parse_timestamp(call["registered"])<start+7*MIN:
+        if call.get("rule")!=RULE or call["day"]!=day or not start-5*MIN<=parse_timestamp(call["registered"])<start+7*MIN:
             raise ValueError("Registration mismatch")
         symbols = sorted(call["signals"])
         raw = dict(first=latest(market,start+7*MIN,symbols),last=latest(market,end,symbols)) if symbols else {}
@@ -111,7 +133,7 @@ def review(folder, days, now):
             continue
         call = load(path)
         at = parse_timestamp(call["registered"])
-        if call["day"]!=day or at>now or not start-5*MIN<=at<start+7*MIN:
+        if call.get("rule")!=RULE or call["day"]!=day or at>now or not start-5*MIN<=at<start+7*MIN:
             raise ValueError("Invalid registration time")
         signals = call["signals"]
         for item in signals.values():
@@ -149,7 +171,7 @@ def run(root):
             raise ValueError("Calendar incomplete")
         publish(path,dict(days=rows,created=utc_now().isoformat()))
     days = load(path)["days"]
-    print("Calendar",len(days)-1,"sessions",flush=True)
+    print("Calendar",len(days)-1,"sessions",RULE,flush=True)
     while utc_now()<parse_timestamp("2027-01-30T00:00Z"):
         try:
             cycle(root,days,market)

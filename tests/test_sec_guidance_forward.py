@@ -1,5 +1,5 @@
 from unittest import TestCase
-from analysis.sec_guidance_forward import select, score, stamp, MIN
+from analysis.sec_guidance_forward import select, score, stamp, MIN, RULE
 
 PREV = dict(date="2026-12-28",open="09:30",close="16:00")
 DAY = dict(date="2026-12-29",open="09:30",close="16:00")
@@ -8,7 +8,7 @@ DAY = dict(date="2026-12-29",open="09:30",close="16:00")
 def doc(direction="raised",minute=-6):
     seen = (stamp(DAY,"open")+minute*MIN).isoformat()
     ex = dict(content_observed_at=seen,text_truncated=False,content_hash="hash",
-              guidance_statements=[dict(statement_direction=direction)])
+              text_content=f"Company {direction} its guidance.")
     return dict(symbol="ABC",form="8-K",items=["2.02"],filed_on=PREV["date"],
                 content_observed_at=seen,accession="a",exhibits=[ex])
 
@@ -53,7 +53,7 @@ class GuidanceTests(TestCase):
             self.assertEqual(status(start-6*MIN),"Scheduled")
             self.assertEqual(status(start),"Registering")
             self.assertEqual(status(start+7*MIN),"Missed")
-            publish(root/(DAY["date"]+".json"),dict(day=DAY,registered=start.isoformat(),signals={}))
+            publish(root/(DAY["date"]+".json"),dict(day=DAY,rule=RULE,registered=start.isoformat(),signals={}))
             self.assertEqual(status(start+7*MIN),"No signal")
 
     def test_unavailable_and_invalid_quote_review(self):
@@ -62,7 +62,7 @@ class GuidanceTests(TestCase):
         for changed in (True,False):
             with TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                call = dict(day=DAY,registered=stamp(DAY,"open").isoformat(),
+                call = dict(day=DAY,rule=RULE,registered=stamp(DAY,"open").isoformat(),
                             signals=select([doc()],PREV,DAY))
                 now = stamp(DAY,"close")+20*MIN
                 raw = dict(first={},last={})
@@ -77,3 +77,20 @@ class GuidanceTests(TestCase):
                         review(root,[PREV,DAY],now)
                 else:
                     self.assertEqual(review(root,[PREV,DAY],now)[0][0]["Status"],"Incomplete quotes")
+
+    def test_ambiguous_claims_cannot_qualify(self):
+        for text in ("Analysts raised their outlook.", "The company denies it raised guidance.",
+                     "Last quarter we raised guidance.", "Management denied reports that it lowered guidance.",
+                     "Our competitor lowered its outlook.", "Guidance was raised by analysts.",
+                     "Company raised guidance last year.", "Company raised guidance?",
+                     "We haven't raised guidance.", "An analyst lowered revenue guidance.",
+                     "The company previously raised guidance.", "We haven?t raised guidance."):
+            d = doc()
+            d["exhibits"][0]["text_content"]=text
+            with self.subTest(text=text):
+                self.assertFalse(select([d],PREV,DAY))
+
+    def test_separate_sentences(self):
+        d = doc()
+        d["exhibits"][0]["text_content"]="Analysts lowered their outlook. We raised revenue guidance."
+        self.assertEqual(select([d],PREV,DAY)["ABC"]["direction"],"raised")
