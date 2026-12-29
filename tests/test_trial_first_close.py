@@ -149,3 +149,36 @@ class ClosingTests(TestCase):
         books["strategy"]["cash"] = 100
         with self.assertRaises(ValueError):
             cash_effect(books,dict(strategy=100,control=97),100)
+
+    def test_rotation_missed_entry_and_interruption(self):
+        from analysis.trial_first_close import digest
+        from unittest.mock import patch
+        def compare():
+            return reference(self.root,self.snap,self.now,self.market,rotation=True)
+        self.assertIn("not recorded",compare()["status"])
+        days = [dict(date=d,open="09:30",close="16:00") for d in ("2026-12-29","2027-01-28")]
+        self.snap["report"]["first_session"] = days[0]["date"]
+        for order in self.snap["orders"]:
+            order.update(execution_session="2026-12-29",filled_at="2026-12-29T14:36Z")
+            order["raw_json"] = json.dumps(dict(order,id=order["leg"]))
+        from analysis import trial_first_close as module
+        original = module.load
+        def read(path):
+            if path.name=="initial-coverage-calendar.json":
+                return dict(trial=TRIAL,armed="a",sessions=days)
+            return original(path)
+        self.now = parse_timestamp("2027-01-28T21:15Z")
+        with patch.object(module,"load",side_effect=read):
+            with self.assertRaises(ValueError):
+                compare()
+            with patch.object(module,"ROTATION_PIN",digest(days)):
+                self.assertIn("paired entry verified",compare()["status"])
+                self.market._get.assert_not_called()
+                self.now = parse_timestamp("2027-01-28T21:16Z")
+                for row in self.rows:
+                    row["quotes"][0]["t"]="2027-01-28T20:59:54Z"
+                self.assertAlmostEqual(compare()["gap_pp"],.9)
+                self.assertAlmostEqual(compare()["gap_pp"],.9)
+                self.snap["orders"].append(dict(status="filled",filled_qty=.9,side="sell",
+                                                execution_session="2027-01-05"))
+                self.assertIn("holdings changed",compare()["status"])

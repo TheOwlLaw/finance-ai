@@ -60,9 +60,15 @@ def cash_effect(books,equity,budget):
                 reversal=min(actual_gap,full_gap)<-1e-10 and max(actual_gap,full_gap)>1e-10)
 
 
-def reference(root,snapshot,now,market=None):
+ROTATION_PIN = "bf05b83c1f11762f7caddacf2fb11e9af85eef744c6c52c8b935f5ef8321abb6"
+
+
+def reference(root,snapshot,now,market=None,*,rotation=False):
     report = snapshot["report"]
     day = report.get("first_session")
+    if rotation and day!="2026-12-29":
+        if day or now>=parse_timestamp("2026-12-29T21:16Z"):
+            return {"status":"December 29 paired entry not recorded"}
     if not day:
         return {"status":"waiting for entry"}
     calendar = load(root/"research_runs/initial-coverage-calendar.json")
@@ -70,22 +76,32 @@ def reference(root,snapshot,now,market=None):
         raise ValueError("Calendar mismatch")
     session, = [r for r in calendar["sessions"] if r["date"]==day]
     at = stamp(session,"close")-timedelta(seconds=5)
-    if now<at+DELAY:
+    cutoff = at
+    last = day
+    if rotation:
+        sessions = [r for r in calendar["sessions"] if day<=r["date"]<="2027-01-28"]
+        if digest(sessions)!=ROTATION_PIN:
+            raise ValueError("Rotation calendar mismatch")
+        last = sessions[-1]["date"]
+        at = stamp(sessions[-1],"close")-timedelta(seconds=5)
+    if now<cutoff+DELAY:
         return {"status":"waiting for delayed quotes"}
     plan = snapshot["plan"]
     fills = []
     for order in snapshot["orders"]:
-        if order["execution_session"]>day:
+        if order["execution_session"]>last:
             continue
         if order["status"] not in TERMINAL:
             return {"status":"awaiting reconciliation"}
         if not float(order["filled_qty"]):
             continue
+        if rotation and (order["execution_session"]!=day or order["side"]!="buy"):
+            return {"status":"opening holdings changed before session 21"}
         if (order["execution_session"]!=day or order["side"]!="buy"
-                or not order["filled_at"] or not stamp(session,"open")<=parse_timestamp(order["filled_at"])<at
+                or not order["filled_at"] or not stamp(session,"open")<=parse_timestamp(order["filled_at"])<cutoff
                 or not all(isfinite(float(order[k])) and float(order[k])>0 for k in ("filled_qty","filled_avg_price"))):
             return {"status":"unsupported fill history"}
-        verified = completion(order,stamp(session,"open"),at)
+        verified = completion(order,stamp(session,"open"),cutoff)
         if not verified:
             return {"status":"unverified completion time"}
         fills.append(dict(order,completion=verified))
@@ -94,13 +110,17 @@ def reference(root,snapshot,now,market=None):
     symbols = {r["leg"]:r["symbol"] for r in fills}
     if symbols["control"]!="SPY" or symbols["strategy"] not in plan["strategy"]["symbols"]:
         raise ValueError("Unexpected holdings")
+    if rotation and symbols["strategy"]!="DBC":
+        return {"status":"different opening selection"}
+    if rotation and now<at+DELAY:
+        return {"status":"paired entry verified, awaiting January 28 close"}
     books = calculate_books(plan,fills)
     limits = dict(max_age_seconds=plan["max_quote_age_seconds"],max_spread_bps=plan["max_spread_bps"],
                   max_skew_seconds=plan["max_mark_skew_seconds"])
     fields = ("status","completion","client_order_id","execution_session","leg","symbol","filled_at","filled_qty","filled_avg_price")
     identity = [{k:r[k] for k in fields} for r in sorted(fills,key=lambda r:r["leg"])]
     key = digest([TRIAL,report["armed_at"],at.isoformat(),plan,identity,"sip"])
-    path = root/ROOT/(key+".json")
+    path = root/(Path("research_runs/dbc-rotation-close-v1") if rotation else ROOT)/(key+".json")
     if not path.exists() and market is not None:
         if market.feed!="sip":
             raise ValueError("Expected SIP")
@@ -205,6 +225,10 @@ def check(root):
     market = AlpacaMarketData(cfg.alpaca_api_key,cfg.alpaca_secret_key,feed="sip")
     now = utc_now()
     result = reference(root,snap,now,market)
+    try:
+        result["rotation"] = reference(root,snap,now,market,rotation=True)
+    except Exception as exc:
+        result["rotation"] = {"status":type(exc).__name__}
     if result["status"]=="measured" and not result["partial_legs"]:
         orders = [o for o in snap["orders"] if o["execution_session"]==result["session"]
                   and o["status"]=="filled" and float(o["filled_qty"])>0]

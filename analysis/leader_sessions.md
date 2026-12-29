@@ -21,3 +21,9 @@ Each cell shows the median across 63 offsets of the mean 63-session return diffe
 | Jul 2017 to Dec 28, 2026 | 30 bp | +0.950 (57) | -0.167 (25) |
 
 Only two nonoverlapping 21-session DBC holds in the recent period had the current regular-only pattern. DBC beat SPY once. The broader improvement does not establish a DBC-specific advantage. Cost sensitivity, repeated exploration of these histories and weak performance versus SPY before 2023 argue against changing the trial. Run python -m analysis.leader_sessions using the local adjusted histories.
+
+## Paper scoring
+
+The dashboard uses the existing paper allocations and the pinned 21-session broker calendar through January 28, 2027. Value both at consolidated midpoints five seconds before that close, keeping actual quantities, residual cash and modeled entry costs. This is a price return without a sale. It excludes distributions and assumes no splits. An unexpected corporate action requires manual review. The method differs from the historical open-to-close replay.
+
+Require two verified terminal opening buys on December 29. Identify partial allocations and withhold the score if the portfolio changes during the period. The dashboard reports DBC minus SPY, so a negative result favors the alternate rule. This is one comparison shared with the main paper trial.

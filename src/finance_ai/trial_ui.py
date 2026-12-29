@@ -1037,6 +1037,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
+    with st.expander("First 21 sessions · DBC vs SPY"):
+        from analysis.trial_first_close import reference
+        st.caption("December 29 to January 28 · Momentum selected DBC. Requiring stronger overnight and regular-session returns selected SPY. This reuses the two paper allocations.")
+        try:
+            rotation = reference(Path(project_root),snapshot,utc_now(),rotation=True)
+            if rotation["status"]=="measured":
+                st.metric("DBC minus SPY",f"{rotation['gap_pp']:+.3f} pp")
+                st.dataframe(rotation["allocation"]["rows"],hide_index=True,width="stretch")
+                st.caption("Actual opening quantities and remaining cash, modeled entry costs and consolidated midpoints five seconds before close. Excludes distributions, splits and exit costs.")
+                if rotation["partial_legs"]:
+                    st.warning("Partial opening fills affected the comparison.")
+            else:
+                st.caption(rotation["status"])
+        except (OSError,ValueError,KeyError,TypeError):
+            st.warning("Unable to verify the 21-session paper comparison.")
     with st.expander("First session near close · Strategy vs SPY"):
         from analysis.trial_first_close import reference, attribution
         st.caption("Separate estimate using paired opening fills, remaining cash and modeled entry costs. Delayed consolidated midpoints five seconds before the scheduled close. No exit assumed.")
