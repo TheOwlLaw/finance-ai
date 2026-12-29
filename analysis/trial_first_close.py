@@ -97,11 +97,45 @@ def reference(root,snapshot,now,market=None):
     times = [parse_timestamp(q[s]["time"]) for s in symbols.values()]
     if (max(times)-min(times)).total_seconds()>limits["max_skew_seconds"]:
         raise ValueError("Misaligned quotes")
-    equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*midpoint(q[s],at,plan)
+    marks = {s:midpoint(q[s],at,plan) for s in q}
+    equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*marks[s]
               for leg,s in symbols.items()}
-    return dict(status="measured",session=day,at=at.isoformat(),equity=equity,
+    return dict(status="measured",session=day,at=at.isoformat(),equity=equity,marks=marks,
                 partial_legs=sorted(r["leg"] for r in fills if r["status"]!="filled"),
                 gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
+
+
+def attribution(root,snapshot,estimate,now):
+    """Reconcile dollar changes to the verified close using each leg's completion quote."""
+    from finance_ai.trial_fill_sip import compare
+    if estimate["status"]!="measured" or estimate["partial_legs"]:
+        return []
+    plan = snapshot["plan"]
+    orders = [o for o in snapshot["orders"] if o["execution_session"]==estimate["session"]
+              and o["status"]=="filled" and float(o["filled_qty"])>0]
+    if len(orders)!=2 or {o["leg"] for o in orders}!={"strategy","control"}:
+        raise ValueError("Mismatched first session")
+    quotes = compare(root,dict(plan=plan,orders=orders),now,include_midpoint=True)
+    if any(q["Status"]!="Measured" for q in quotes):
+        return []
+    parts = {}
+    scale = 100/plan["initial_cash_each_leg"]
+    for order,quote in zip(orders,quotes,strict=True):
+        leg = order["leg"]
+        qty = float(order["filled_qty"])
+        fill = float(order["filled_avg_price"])
+        mid = quote["midpoint"]
+        close = estimate["marks"][order["symbol"]]
+        parts[leg] = (qty*(close-mid),qty*(mid-fill),-qty*fill*plan["cost_bps_each_fill"]/10000)
+        error = sum(parts[leg])+plan["initial_cash_each_leg"]-estimate["equity"][leg]
+        if not isfinite(error) or abs(error)>1e-8:
+            raise ValueError("Unreconciled first session")
+    labels = ("Market movement","Fill vs completion midpoint","Modeled entry costs")
+    rows = [{"Component":name,"Strategy (pp)":a*scale,"SPY (pp)":b*scale,"Difference (pp)":(a-b)*scale}
+            for name,a,b in zip(labels,parts["strategy"],parts["control"],strict=True)]
+    if abs(sum(r["Difference (pp)"] for r in rows)-estimate["gap_pp"])>1e-8:
+        raise ValueError("Unreconciled difference")
+    return rows
 
 
 def check(root):

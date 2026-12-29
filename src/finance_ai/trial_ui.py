@@ -1027,7 +1027,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
     with st.expander("First session near close · Strategy vs SPY"):
-        from analysis.trial_first_close import reference
+        from analysis.trial_first_close import reference, attribution
         st.caption("Separate estimate using paired opening fills, remaining cash and modeled entry costs. Delayed consolidated midpoints five seconds before the scheduled close. No exit assumed.")
         try:
             estimate = reference(Path(project_root),snapshot,utc_now())
@@ -1039,6 +1039,16 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 if estimate["partial_legs"]:
                     st.caption("Partial fills with unspent cash included · "+", ".join(estimate["partial_legs"]))
                 st.caption("Reference time "+estimate["at"])
+                if not estimate["partial_legs"]:
+                    try:
+                        breakdown = attribution(Path(project_root),snapshot,estimate,utc_now())
+                        if breakdown:
+                            st.dataframe(breakdown,hide_index=True,width="stretch")
+                            st.caption("Contributions use actual filled quantities and starting cash. Market movement starts at each order's own completion midpoint. The fill comparison includes price changes during execution.")
+                        else:
+                            st.caption("Breakdown requires both verified completion quotes.")
+                    except (OSError,ValueError,TypeError,KeyError):
+                        st.warning("Could not reconcile the first-session breakdown.")
             else:
                 st.caption(estimate["status"].capitalize())
         except (OSError,ValueError,TypeError,KeyError):

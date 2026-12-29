@@ -80,3 +80,24 @@ class ClosingTests(TestCase):
         path.write_text(json.dumps(saved))
         with self.assertRaisesRegex(ValueError,"Archive mismatch"):
             reference(self.root,self.snap,self.now)
+
+    def test_breakdown_reconciles_both_legs(self):
+        from analysis.trial_first_close import attribution
+        from finance_ai.trial_fill_sip import compare
+        estimate = reference(self.root,self.snap,self.now,self.market)
+        self.assertEqual(attribution(self.root,self.snap,estimate,self.now),[])
+        market = Mock(feed="sip")
+        market._get.side_effect = [dict(quotes=[dict(t="2026-12-24T14:36:59Z",bp=p-.01,ap=p+.01,
+                                              bs=1,**{"as":1})]) for p in (99.98,100.01)]
+        compare(self.root,self.snap,self.now,market)
+        rows = attribution(self.root,self.snap,estimate,self.now)
+        self.assertAlmostEqual(rows[0]["Difference (pp)"],.927)
+        self.assertAlmostEqual(rows[1]["Difference (pp)"],-.027)
+        self.assertAlmostEqual(rows[2]["Strategy (pp)"],-.09)
+        self.assertAlmostEqual(sum(r["Difference (pp)"] for r in rows),estimate["gap_pp"])
+        estimate["partial_legs"] = ["strategy"]
+        self.assertFalse(attribution(self.root,self.snap,estimate,self.now))
+        estimate["partial_legs"] = []
+        estimate["marks"]["DBC"] += .01
+        with self.assertRaisesRegex(ValueError,"Unreconciled"):
+            attribution(self.root,self.snap,estimate,self.now)

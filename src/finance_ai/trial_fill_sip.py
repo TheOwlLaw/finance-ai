@@ -10,7 +10,7 @@ from .trial_qqq import DELAY, midpoint
 ROOT = Path("research_runs/paper-fill-sip-v1")
 
 
-def compare(root,snapshot,now,market=None):
+def compare(root,snapshot,now,market=None,*,include_midpoint=False):
     rows = []
     plan = snapshot["plan"]
     limits = dict(max_age_seconds=plan["max_quote_age_seconds"],
@@ -50,6 +50,8 @@ def compare(root,snapshot,now,market=None):
             raise ValueError("Quote evidence mismatch")
         quote = saved["quote"]
         mid = midpoint(quote,at,plan)
+        if include_midpoint:
+            row["midpoint"] = mid
         sign = 1 if side=="buy" else -1
         touch = quote["ask" if side=="buy" else "bid"]
         row.update({"Status":"Measured","Quote age (s)":round((at-parse_timestamp(quote["time"])).total_seconds(),3),
