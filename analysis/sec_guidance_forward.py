@@ -1,0 +1,121 @@
+"""Prospective SEC outlook comparison. No orders or short positions."""
+from pathlib import Path
+from datetime import timedelta
+from time import sleep
+import sys
+
+from analysis.sec_earnings_discovery import ROOT as EXTRA
+from analysis.late_purchase_quotes import clients, digest, latest, load, publish, replay
+from finance_ai.config import Settings
+from finance_ai.filing_research import read_filing_research
+from finance_ai.leadership_forward import stamp
+from finance_ai.timeutils import parse_timestamp, utc_now
+
+ROOT = Path("research_runs/sec-guidance-forward-v1")
+FIRST = "2026-12-29"
+LAST = "2027-01-28"
+MIN = timedelta(minutes=1)
+
+
+def select(documents, previous, day):
+    lower = stamp(previous,"open")-5*MIN
+    upper = stamp(day,"open")-5*MIN
+    groups = {}
+    for doc in documents:
+        if (doc["form"]!="8-K" or "2.02" not in doc["items"] or doc["symbol"]=="SPY"
+                or not previous["date"]<=doc["filed_on"]<=day["date"]
+                or parse_timestamp(doc["content_observed_at"])>upper):
+            continue
+        for ex in doc["exhibits"]:
+            seen = parse_timestamp(ex["content_observed_at"])
+            if seen>upper or ex["text_truncated"]:
+                continue
+            for claim in ex["guidance_statements"]:
+                key = doc["symbol"]
+                groups.setdefault(key,[]).append((seen,doc["accession"],ex["content_hash"],
+                                                 claim["statement_direction"]))
+    selected = {}
+    for symbol,items in sorted(groups.items()):
+        directions = {i[3] for i in items}
+        if len(directions)!=1 or min(i[0] for i in items)<=lower:
+            continue
+        direction = directions.pop()
+        if direction in ("raised","lowered"):
+            evidence = sorted({(t.isoformat(),a,h) for t,a,h,_ in items})
+            selected[symbol] = dict(direction=direction,evidence=[list(e) for e in evidence])
+    return selected
+
+
+def score(call,raw):
+    entry = stamp(call["day"],"open")+7*MIN
+    end = stamp(call["day"],"close")-timedelta(seconds=5)
+    results = {}
+    for s,item in call["signals"].items():
+        r = replay([s],entry,end,raw)
+        gross = net = None
+        if r["entered"] and r["gap_pp"] is not None:
+            def mid(key,symbol):
+                q = raw[key][symbol]
+                return (q["bp"]+q["ap"])/2
+            gross = 100*(mid("last",s)/mid("first",s)-mid("last","SPY")/mid("first","SPY"))
+            net = r["gap_pp"]
+        results[s] = dict(direction=item["direction"],gross_pp=gross,long_net_pp=net,
+                          rejected=r["rejected"],exit_issues=r["exit_issues"])
+    return results
+
+
+def cycle(root,calendar,market):
+    folder = root/ROOT
+    for previous,day in reversed(list(zip(calendar,calendar[1:]))):
+        if not FIRST<=day["date"]<=LAST:
+            continue
+        now = utc_now()
+        start = stamp(day,"open")
+        end = stamp(day,"close")-timedelta(seconds=5)
+        path = folder/(day["date"]+".json")
+        out = folder/(day["date"]+"-score.json")
+        if not path.exists() and start-5*MIN<=now<start+7*MIN:
+            docs = []
+            for source in (Settings.from_env(root).database_path,root/EXTRA/"filings.sqlite3"):
+                if not source.is_file():
+                    raise ValueError("Missing filing ledger")
+                docs.extend(read_filing_research(source,None)["documents"])
+            signals = select(docs,previous,day)
+            at = utc_now()
+            if at<start+7*MIN:
+                publish(path,dict(day=day,registered=at.isoformat(),signals=signals))
+        if not path.exists() or out.exists() or now<end+17*MIN:
+            continue
+        call = load(path)
+        if call["day"]!=day or not start-5*MIN<=parse_timestamp(call["registered"])<start+7*MIN:
+            raise ValueError("Registration mismatch")
+        symbols = sorted(call["signals"])
+        raw = dict(first=latest(market,start+7*MIN,symbols),last=latest(market,end,symbols)) if symbols else {}
+        publish(out,dict(pin=digest(call),raw=raw,results=score(call,raw),checked=utc_now().isoformat()))
+
+
+def run(root):
+    folder = root/ROOT
+    path = folder/"calendar.json"
+    broker,market = clients()
+    if not path.exists():
+        rows = broker.calendar("2026-12-28",LAST)
+        if not rows or rows[0]["date"]!="2026-12-28" or rows[-1]["date"]!=LAST:
+            raise ValueError("Calendar incomplete")
+        publish(path,dict(days=rows,created=utc_now().isoformat()))
+    days = load(path)["days"]
+    print("Calendar",len(days)-1,"sessions",flush=True)
+    while utc_now()<parse_timestamp("2027-01-30T00:00Z"):
+        try:
+            cycle(root,days,market)
+        except Exception as exc:
+            if "--watch" not in sys.argv:
+                raise
+            print(utc_now(),type(exc).__name__,flush=True)
+        if "--watch" not in sys.argv:
+            break
+        sleep(120)
+
+
+if __name__=="__main__":
+    run(Path.cwd())
