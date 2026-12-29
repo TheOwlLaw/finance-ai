@@ -350,8 +350,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 with st.container(horizontal=True):
                     st.metric('Time between entry fills', f'{gap:.1f} s' if gap is not None else 'Cash target')
                     st.metric('Gap at first valuation', f"{entry['initial_gap']*100:+.2f} pp")
-                    st.metric('Difference since first valuation', f'{later*100:+.2f} pp' if later is not None else 'Awaiting next valuation')
-                st.caption('The initial gap includes modeled costs and price changes before the first shared valuation. Later returns use each first valuation as the starting value. The two gaps do not add directly.')
+                    change = entry.get("later_gap")
+                    st.metric("Change in gap since then", f"{change*100:+.2f} pp" if change is not None else "Awaiting next valuation")
+                st.caption("The initial gap includes price moves and modeled costs before both positions were valued. "
+                           "Add the change since then to recover the current return difference. Both use the original allocations.")
+                if later is not None:
+                    st.caption(f"Rebasing each allocation to its own first shared value gives a return difference of "
+                               f"{later*100:+.2f} pp over the shared period. This separate comparison excludes the initial gap.")
         st.caption('Exploratory forward test. The earlier historical robustness checks were not met, and market outperformance remains unproven.')
 
     if measured:

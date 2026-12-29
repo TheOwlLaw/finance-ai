@@ -170,7 +170,13 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
                 and min(first['strategy_equity'],first['control_equity']) > 0):
             subsequent = (latest['strategy_equity']/first['strategy_equity']
                           - latest['control_equity']/first['control_equity'])
+        # Both contributions use the original budget, unlike rebased returns.
+        later_gap = None
+        if parse_timestamp(latest['observed_at']) > parse_timestamp(first['observed_at']):
+            later_gap = ((latest['strategy_equity']-first['strategy_equity'])
+                         -(latest['control_equity']-first['control_equity']))/budget
         entry = dict(observed_at=first['observed_at'],
+                     later_gap=later_gap,
                      initial_gap=(first['strategy_equity']-first['control_equity'])/budget,
                      subsequent_excess=subsequent)
     for mark in marks:

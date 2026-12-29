@@ -144,10 +144,15 @@ class TrialMonitorTests(unittest.TestCase):
         entry = snapshot['report']['entry_comparison']
         self.assertAlmostEqual(entry['initial_gap'],.01998)
         self.assertIsNone(entry['subsequent_excess'])
+        self.assertIsNone(entry['later_gap'])
         self.broker.now = NOW+timedelta(seconds=60)
         self.trial.run_once(self.broker.now)
         report = self.trial.report()
         self.assertAlmostEqual(report['excess_return'],0)
+        entry = report["entry_comparison"]
+        self.assertAlmostEqual(entry["later_gap"],-.01998)
+        self.assertAlmostEqual(entry["initial_gap"]+entry["later_gap"],report["excess_return"])
+        self.assertNotAlmostEqual(entry["later_gap"],entry["subsequent_excess"])
         self.assertAlmostEqual(report['entry_comparison']['subsequent_excess'],
                                first['control_equity']/first['strategy_equity']-1)
 
