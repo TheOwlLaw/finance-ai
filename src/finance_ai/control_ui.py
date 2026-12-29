@@ -298,6 +298,15 @@ def forecast_table(root):
                     st.caption(f"{selection['start']} | {detail} | {selection['rule']} selected ({support}).")
             st.caption("Votes use overlapping trailing years. Counts measure how stable the choice was across dates. They do not estimate a probability of beating SPY.")
             st.caption("Separate 21-session simulations with 0.10% per fill. Each choice is recorded before the opening bell. The first QQQ period overlaps the rolling selection below. No orders.")
+            from analysis.selector_delay import report as delay_report
+            timing_status,choices,scores = delay_report(root,now)
+            st.write("**January 29 to March 31 | Decision timing**",timing_status)
+            st.caption("The delayed portfolio starts with the December 29 QQQ rule. At each rebalance it uses the previous rule choice and the current momentum leader. The current selector must beat both the delayed portfolio and SPY at both costs. Identical holdings give no timing evidence.")
+            if choices:
+                st.dataframe(choices,hide_index=True,width="stretch")
+            if scores:
+                st.caption("Compounded return (%) through the latest scored block. Costs are basis points per fill. QQQ is an additional comparator.")
+                st.dataframe(pd.DataFrame(scores).round(4),hide_index=True,width="stretch")
             completed = next((i for i,r in enumerate(selections) if r["status"]!="scored"),3)
             st.write(f"Continuous simulation · {21*completed} of 63 sessions scored")
             if books:
