@@ -288,7 +288,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.caption('Latest worker step: '+step['status'].replace('_',' ')+'.')
     if report['status'] == 'armed' or report.get('first_session'):
         show_openings(database_path, root, trial_id)
-    from .trial_pending import pending_decision
+    from .trial_pending import pending_decision, shared_exposure
     pending = pending_decision(snapshot)
     if pending:
         st.warning(pending[0])
@@ -332,6 +332,16 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             change=f"{report['returns_after_modeled_costs'][leg]:+.2%}" if measured else None
             st.metric(label,value,delta=change,border=True)
         st.metric('Return difference',f"{report['excess_return']*100:+.2f} pp" if measured else awaiting[comparison_status],border=True)
+    exposure_check = shared_exposure(snapshot)
+    if exposure_check:
+        if exposure_check["partial"]:
+            st.warning("An opening order ended with a partial fill. The comparison below shows how position size affected returns.")
+        if exposure_check["reversal"]:
+            st.warning("Equal starting exposure changes which side led after the first shared valuation.")
+        with st.expander("How much did position size affect performance?"):
+            st.write(f"Share values at the first shared valuation were {exposure_check['strategy']:.2f} USD for the strategy and {exposure_check['control']:.2f} USD for the SPY control.")
+            st.write(f"Change in the return gap since then was {exposure_check['actual']:+.4f} pp. With equal exposure it would have been {exposure_check['equal']:+.4f} pp. Position size contributed {exposure_check['size_effect']:+.4f} pp.")
+            st.caption("Both sides start with the smaller share value and leave the balance in cash. Differences use the original budget per side. This excludes the entry gap and assumes unchanged positions, with no extra trades or fees.")
     dates = entry_dates(snapshot) if measured else []
     if len(dates)>1:
         st.warning(f'Entry spanned {dates[0]} through {dates[-1]}. The account return difference includes price changes before both allocations were valued together.')

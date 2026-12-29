@@ -29,3 +29,41 @@ def pending_decision(snapshot):
     if decision["target"] and sum(r["Recorded holdings"]!="Cash" for r in rows)==1:
         message += ". Only one allocation has recorded exposure. Price moves can skew the comparison"
     return f"{date} · {message}.", rows
+
+
+def shared_exposure(snapshot):
+    """Compare fixed positions from the first shared valuation, excluding flat cash."""
+    from math import isfinite
+    from .timeutils import parse_timestamp
+    report = snapshot["report"]
+    if report["comparison_status"] != "measured":
+        return None
+    marks = snapshot["comparison_marks"]
+    first,last = marks[0],marks[-1]
+    start = parse_timestamp(first["observed_at"])
+    if parse_timestamp(last["observed_at"]) <= start:
+        return None
+    orders = [o for o in snapshot["orders"] if o["filled_qty"]>0]
+    if any(o["side"]!="buy" or not o["filled_at"] or parse_timestamp(o["filled_at"])>start
+           or o["status"] not in ("filled","canceled","expired") for o in orders):
+        return None
+    positions = []
+    for leg in ("strategy","control"):
+        book = report["books"][leg]
+        buys = [o for o in orders if o["leg"]==leg]
+        if len(buys)!=1 or set(book["positions"])!={buys[0]["symbol"]}:
+            return None
+        cash = book["cash"]
+        initial = first[leg+"_equity"]-cash
+        final = last[leg+"_equity"]-cash
+        if not all(isfinite(v) and v>0 for v in (initial,final)):
+            return None
+        positions.append((initial,final/initial-1,buys[0]["status"]!="filled"))
+    budget = snapshot["plan"]["initial_cash_each_leg"]
+    if not isfinite(budget) or budget<=0:
+        return None
+    (a,x,p),(b,y,q) = positions
+    actual = 100*(a*x-b*y)/budget
+    equal = 100*min(a,b)*(x-y)/budget
+    return dict(strategy=a,control=b,partial=p or q,actual=actual,equal=equal,
+                size_effect=actual-equal,reversal=actual*equal<0 and min(abs(actual),abs(equal))>1e-9)
