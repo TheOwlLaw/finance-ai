@@ -26,14 +26,31 @@ def calculate(snapshot, corporate_actions):
     end = date.fromisoformat(snapshot['marks'][-1]['execution_session'])
     holdings = []
     for row in snapshot['orders']:
-        qty = Decimal(str(row['filled_qty']))
+        try:
+            qty = Decimal(str(row['filled_qty']))
+        except InvalidOperation:
+            return {'status': 'review_holdings'}
+        if not qty.is_finite() or qty < 0:
+            return {'status': 'review_holdings'}
         if not qty:
             continue
+        if row.get('side') not in ('buy', 'sell') or row.get('leg') not in ('strategy', 'control'):
+            return {'status': 'review_holdings'}
         day = date.fromisoformat(row['execution_session'])
         stamp = parse_timestamp(row['filled_at'])
         if not stamp or stamp.astimezone(ZoneInfo('America/New_York')).date() != day or day > end:
             return {'status': 'review_fill_dates'}
         holdings.append((day, row['symbol'], row['leg'], qty if row['side']=='buy' else -qty))
+    if not holdings:
+        return {'status': 'review_holdings'}
+    # Validate overnight balances even on sessions with no recorded dividend.
+    # A later purchase must not mask a previous oversale.
+    balances = {}
+    for day, symbol, leg, delta in sorted(holdings, key=lambda h: (h[0], -h[3])):
+        key = (symbol, leg)
+        balances[key] = balances.get(key, Decimal(0)) + delta
+        if balances[key] < 0:
+            return {'status': 'review_holdings'}
     start = min(h[0] for h in holdings)
     symbols = {h[1] for h in holdings}
     totals = dict(strategy=Decimal(0), control=Decimal(0))

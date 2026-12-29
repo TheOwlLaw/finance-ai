@@ -18,6 +18,29 @@ def example():
 
 
 class Distributions(unittest.TestCase):
+    def test_invalid_fills_suppress_estimate_before_fetch(self):
+        market = Mock()
+        for change in [dict(side='unknown'), dict(leg='other'), dict(filled_qty=-1),
+                       dict(filled_qty='NaN'), dict(filled_qty='bad'), dict(filled_qty=3)]:
+            with self.subTest(change=change):
+                snapshot = example()
+                snapshot['orders'][1].update(change)
+                self.assertEqual(estimate(snapshot, market)['status'], 'review_holdings')
+        snapshot = example()
+        snapshot['orders'] = []
+        self.assertEqual(estimate(snapshot, market)['status'], 'review_holdings')
+        market.corporate_actions.assert_not_called()
+
+    def test_unordered_fills_use_session_balances(self):
+        market = Mock()
+        market.corporate_actions.return_value = []
+        snapshot = example()
+        snapshot['orders'].reverse()
+        self.assertEqual(estimate(snapshot, market)['status'], 'provisional')
+        snapshot['orders'].append(dict(snapshot['orders'][0], symbol='DBC', filled_qty=1))
+        snapshot['orders'][2]['filled_qty'] = 3
+        self.assertEqual(estimate(snapshot, market)['status'], 'review_holdings')
+
     def test_pagination_and_ex_day_trades(self):
         market = AlpacaMarketData('mock','mock')
         def page(symbol, day, rate, token):
