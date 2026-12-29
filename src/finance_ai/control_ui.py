@@ -659,6 +659,29 @@ def panel(path, root):
             coverage_rows.clear()
             studies.clear()
             st.rerun()
+    with st.expander("Verify fills and holdings with Alpaca"):
+        from .paper_crosscheck import check as verify_paper
+        from .form4_forward import clients as paper_clients
+        st.caption("Read-only snapshot. Compares recorded fills and total account shares for trial symbols. Other strategies holding the same symbol can cause differences. Prices for the performance chart still come from paired observations.")
+        ready = bool(snap["orders"]) and all(o["status"]=="filled" for o in snap["orders"])
+        if not ready:
+            st.caption("Verification is available when all recorded orders are filled.")
+        if st.button("Check paper account",disabled=not ready):
+            st.session_state.pop("paper_verification",None)
+            try:
+                verified = verify_paper(snap,paper_clients()[0])
+                st.session_state["paper_verification"] = verified
+            except Exception:
+                st.warning("Could not verify paper account records. Check the connection and retry.")
+        previous = st.session_state.get("paper_verification")
+        if previous:
+            st.caption("Last manual check at "+previous["checked"])
+            if previous["ok"]:
+                st.success("Fills and holdings matched at this check. No open orders for these symbols.")
+            else:
+                st.warning("A fill, position or open order needs review. Check again after any trading activity settles.")
+            st.dataframe(previous["positions"],hide_index=True,width="stretch")
+            st.dataframe(previous["fills"],hide_index=True,width="stretch")
     attempt_age = runtime.get("trial_attempt_age_seconds")
     if attempt_age is not None and report["status"]=="armed":
         st.caption(f"Worker reached the paper trial {max(0,int(attempt_age))} seconds ago.")
