@@ -307,6 +307,13 @@ def forecast_table(root):
             if scores:
                 st.caption("Compounded return (%) through the latest scored block. Costs are basis points per fill. QQQ is an additional comparator.")
                 st.dataframe(pd.DataFrame(scores).round(4),hide_index=True,width="stretch")
+            try:
+                from analysis.selector_delay_history import table as timing_history
+                st.caption("Historical 42-session comparisons starting with the same QQQ rule as this test")
+                st.dataframe(timing_history(root),hide_index=True,width="stretch")
+                st.caption("Only different holdings can pass. Median differences use those windows at 0.10% per fill. Passing requires beating SPY and the delayed rule at both 0.10% and 0.30%. Windows overlap and are not independent trials.")
+            except (OSError,ValueError,KeyError,TypeError):
+                st.caption("Historical timing summary unavailable.")
             completed = next((i for i,r in enumerate(selections) if r["status"]!="scored"),3)
             st.write(f"Continuous simulation · {21*completed} of 63 sessions scored")
             if books:

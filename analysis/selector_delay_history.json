@@ -1,0 +1,64 @@
+[
+  {
+    "first": "2008-03-04",
+    "last": "2016-12-30",
+    "all": {
+      "total": 2184,
+      "different": 349,
+      "spy_tie": 56,
+      "passed": 102,
+      "lag": 0.46,
+      "spy": -0.27,
+      "qqq": 0.0
+    },
+    "qqq": {
+      "total": 1366,
+      "different": 175,
+      "spy_tie": 56,
+      "passed": 8,
+      "lag": -0.189,
+      "spy": -2.161,
+      "qqq": -0.429
+    },
+    "nonoverlap": {
+      "total": 52,
+      "different": 8,
+      "spy_tie": 1,
+      "passed": 4,
+      "lag": -0.073,
+      "spy": 0.452,
+      "qqq": 0.398
+    }
+  },
+  {
+    "first": "2018-09-04",
+    "last": "2026-12-28",
+    "all": {
+      "total": 2049,
+      "different": 427,
+      "spy_tie": 64,
+      "passed": 179,
+      "lag": 1.345,
+      "spy": 0.26,
+      "qqq": 0.0
+    },
+    "qqq": {
+      "total": 1275,
+      "different": 203,
+      "spy_tie": 64,
+      "passed": 48,
+      "lag": 0.384,
+      "spy": 0.0,
+      "qqq": 0.098
+    },
+    "nonoverlap": {
+      "total": 49,
+      "different": 11,
+      "spy_tie": 2,
+      "passed": 4,
+      "lag": 4.767,
+      "spy": 0.334,
+      "qqq": 0.0
+    }
+  }
+]
