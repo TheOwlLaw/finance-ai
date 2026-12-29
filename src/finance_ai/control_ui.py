@@ -709,6 +709,21 @@ def panel(path, root):
                            "Same IEX feed, sampled separately through the close. Does not affect orders or SPY comparisons.")
             except (KeyError, TypeError, OSError, ValueError):
                 st.caption("Price check unavailable.")
+            if (watch/"sip").exists():
+                try:
+                    from analysis.dbc_feed_check import report as compare_feeds
+                    feeds = compare_feeds(root,snap,utc_now())
+                    st.write(f"Delayed consolidated quotes through {feeds['through'][11:16]} UTC. "
+                             f"Both feeds qualified on {feeds['paired']} of {feeds['samples']} checks. "
+                             f"Of those, {feeds['same']} had identical bids.")
+                    if feeds["paired"]:
+                        st.caption(f"Largest bid difference {feeds['max_cents']:.2f} cents per share.")
+                    st.caption(f"Only consolidated quotes qualified on {feeds['sip_only']} checks, "
+                               f"including {feeds['extra_gap']} of {feeds['gaps']} checks during long gaps. "
+                               f"Only IEX qualified on {feeds['iex_only']} checks. "
+                               "This retrospective comparison excludes collection errors. Delayed prices cannot trigger a trade.")
+                except (OSError,TypeError,ValueError,KeyError):
+                    st.caption("Unable to verify consolidated quotes.")
     if (root/"research_runs/dbc-gap-review").exists():
         with st.expander("December 29 · Gaps in DBC loss monitoring"):
             try:
