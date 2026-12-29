@@ -86,3 +86,27 @@ cannot establish fills, actual service timing or the outcome of a delayed
 exit. A missing exit remains unpriced. The comparison with all 11 daily
 holds mostly reflects sample selection, so it cannot estimate a general
 trading cost or justify changing the paper rule.
+
+## What would the paper trial actually hold?
+
+The bid-side exit above is a hypothetical liquidation. The paper trial
+values positions at the midpoint before rebalancing. It keeps SPY in the
+control account and only sells DBC on a normal rotation if the target
+changes. Four of the six measurable dates still selected DBC. The other
+two selected EEM and EFA.
+
+Using the first passing quote pair sampled each second, assume an ask-side
+entry with the trial's cent-rounded allocation and modeled entry cost.
+Compare both positions at their adjusted midpoints before rotation, with
+no assumed exit fee. DBC led on three of six scheduled marks. Its mean
+gap was -1.587 percentage points. Four additional holds lacked entry data.
+
+On May 5, 2022 the spread prevented a valid opening-window mark on the
+remaining hold. The historical signal still selected DBC, so this is
+a missing valuation, not evidence of a failed sale. On May 6 the first
+passing pair in the same window appeared at 9:40:34 a.m. Eastern.
+The target remained DBC and its gap from April 5 was +14.564 points.
+That 22-session observation stays separate. We did not test later hours
+on May 5, simulate the actual polling schedule or establish a broker fill.
+
+Run `python -m analysis.dbc_opening_marks` to reproduce this comparison.

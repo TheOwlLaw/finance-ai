@@ -30,3 +30,18 @@ class OpeningQuotes(TestCase):
         self.assertIsNone(replay(rows,raw,pairs,10,60)["mean_pp"])
         pairs["b"] = {}
         self.assertEqual(replay(rows,raw,pairs,10)["covered"],0)
+
+    def test_pre_rotation_midpoint_and_delayed_mark(self):
+        from analysis.dbc_opening_marks import mark, delayed
+        plan = dict(initial_cash_each_leg=100, max_buy_notional=150, cost_bps_each_fill=10)
+        row = dict(entry="a", exit_day="b", moves={"DBC":1, "SPY":1})
+        bars = {s: {d:{"o":100} for d in "abc"} for s in ("DBC","SPY")}
+        q = dict(bp=99.9, ap=100)
+        pairs = {"a":{0:{"DBC":q, "SPY":q}}, "b":{},
+                 "c":{45:{"DBC":dict(bp=109.9, ap=110), "SPY":q}}}
+        self.assertIsNone(mark(plan, row, bars, pairs))
+        later = delayed(row, "c", bars)
+        self.assertAlmostEqual(mark(plan, later, bars, pairs), 9.99)
+        self.assertEqual(row["exit_day"], "b")
+        pairs["a"] = {}
+        self.assertIsNone(mark(plan, later, bars, pairs))
