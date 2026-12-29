@@ -51,3 +51,31 @@ starts. Swaps use hindsight and differ by only two blocks. They measure
 local timing sensitivity, not a deployable alternative or an independent
 significance test. Recent strength reverses in the earliest sample.
 Keep the December 29 disagreement as a prospective test.
+
+## Which fund explains the improvement over original momentum?
+
+Run python -m analysis.leader_session_funds. For each fund, calculate the
+log gain from replacing it with SPY in every block where it won. The
+mean gain times the actual number of replacements is the expected effect
+of choosing those dates uniformly without hindsight. Timing is the actual
+gross gain less this expectation. Report trading cost differences separately
+because switching dates can change turnover. Check the sum against the
+full portfolio replay at each start.
+
+Annualized log percentage points, averaged across 21 overlapping starts.
+The final column compares the entire rule with original momentum after
+10 bp per fill. It includes all funds, not just the two shown.
+
+| Period | DBC exposure | DBC timing | GLD exposure | GLD timing | Cost effect | Net vs original |
+|---|---:|---:|---:|---:|---:|---:|
+| Aug 2006 to Dec 2016 | -0.063 | +0.146 | +0.056 | +0.755 | -0.114 | -0.446 |
+| Jul 2017 to Dec 2022 | -1.676 | +0.006 | +1.057 | -0.167 | -0.155 | +5.258 |
+| Jan 2023 to Dec 28, 2026 | +1.146 | +0.603 | -3.157 | +4.595 | -0.162 | +3.164 |
+| Jul 2017 to Dec 28, 2026 | -0.409 | +0.176 | -0.299 | +1.406 | -0.158 | +4.095 |
+
+Recent GLD timing contributed 4.595 of approximately 4.645 total timing
+points. Across July 2017 onward, replacing DBC contributed about -0.233
+points before costs. This includes both kinds of failed confirmation.
+It gives little reason to override the paper DBC entry based on a
+portfolio-wide result. Fund concentration was examined after observing
+the aggregate results. These are exploratory comparisons.
