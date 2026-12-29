@@ -158,6 +158,22 @@ def delayed_news_panel(root):
                     st.caption("Waiting for complete verified quotes for all five peers, NVDA and SPY.")
             except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
                 st.warning("Unable to verify the peer comparison.")
+        if (root/ROOT/"same-clock").exists():
+            try:
+                from analysis.delayed_news_baseline import archived
+                history = archived(root)
+                st.write("**How often did early weakness persist?**")
+                rows = []
+                for name, groups in history.items():
+                    lag = groups[-1]
+                    rows.append({"Against": name, "Scored days": sum(g["n"] for g in groups.values()),
+                                 "Early lags": lag["n"], "Lagged again": lag["correct"],
+                                 "Later mean gap (pp)": round(lag["avg"],3),
+                                 "Later median gap (pp)": round(lag["median"],3)})
+                st.dataframe(rows, hide_index=True, width="stretch")
+                st.caption("Prior 20 sessions at the same times, regardless of news. Later gaps are NVDA minus the comparison at midpoints after an early lag. Missing quote pairs are excluded. Peers require all five stocks.")
+            except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
+                st.caption("Prior-session comparison unavailable.")
 
 
 def forecast_table(root):
