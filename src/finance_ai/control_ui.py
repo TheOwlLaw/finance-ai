@@ -891,6 +891,12 @@ def panel(path, root):
                           for r in reversed(snap["orders"])], hide_index=True)
         else:
             st.caption("No orders recorded for this trial.")
+    if (root/"research_runs/named-purchases/call.json").exists():
+        from analysis.dec29_board import board
+        st.subheader("December 29 | Afternoon research")
+        research = board(root,utc_now())
+        st.dataframe(research,hide_index=True,width="stretch")
+        st.caption("Due times include the market data delay. Prices appear overdue five minutes after a required observation is due. Unpaired means a required quote failed checks. Abstentions and unscored observations have no return. The studies overlap and use different costs, so their returns should not be added together.")
     forecast_table(root)
     if (root/"research_runs/delayed-news-v1/call.json").exists():
         with st.expander("Additional news predictions · December 29"):
