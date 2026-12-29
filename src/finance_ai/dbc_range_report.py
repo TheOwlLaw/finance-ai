@@ -87,6 +87,15 @@ def render_range(root):
             st.caption("Scoring opens January 28, 2027 at 4:16 p.m. Eastern.")
         else:
             st.warning("Waiting for verified prices for all 21 sessions.")
+        st.markdown("**Separate directional forecast · SPY ahead of DBC**")
+        st.caption("Through December 28, DBC had three more down days than up days over 21 sessions. "
+                   "Down-day volume exceeded up-day volume by 9.05% of total volume. Both rules "
+                   "favor SPY. They share the same price data and count as one prediction.")
+        if result:
+            st.write("SPY finished ahead." if result["gap"] < 0 else
+                     "DBC finished ahead." if result["gap"] > 0 else "The funds tied.")
+        st.caption("The volume rule trailed holding SPY on all 21 recent historical schedules. "
+                   "This forecast has no effect on paper orders.")
         st.caption("Research only. Uses adjusted daily prices with 0.10% per side for each fund, "
                    "independent of paper order fills.")
 
