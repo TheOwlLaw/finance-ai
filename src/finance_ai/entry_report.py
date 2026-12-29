@@ -60,3 +60,31 @@ def readiness(root, next_open, now, plan):
                        f"Account checks passed {checked.astimezone(NY):%b %d at %H:%M %Z}. "
                        "Quotes and trading limits will be checked again at entry.")
     return note, dict(target=target, signal_session=report["signal_session"])
+
+
+def order_note(orders, history):
+    """Prefer current ledger evidence over cached opening history."""
+    from .paper_trial import TERMINAL
+    unresolved = [o for o in orders if o["status"] not in TERMINAL]
+    if unresolved:
+        planned = sum(o["status"] == "planned" and not o.get("broker_order_id") for o in unresolved)
+        fills = sum(float(o["filled_qty"]) > 0 for o in unresolved)
+        return "warning", (f"Unresolved paper orders | {planned} planned locally, "
+                           f"{len(unresolved)-planned} awaiting broker confirmation or completion, "
+                           f"{fills} with recorded fills. Check the order table before taking action.")
+    if orders:
+        if not any(float(o["filled_qty"]) > 0 for o in orders):
+            return "warning", "All recorded paper orders closed without a fill."
+        return None
+    if history:
+        last = history[-1]
+        if last["orders"] or last["orders_with_fills"]:
+            return None
+        if last["target"] == "no decision":
+            return "warning", (f"{last['session']} | Entry window passed without a recorded decision or order. "
+                               f"Recorded portfolio checks in this window = {last['window_marks']}.")
+    return None
+
+def awaiting_entry(orders):
+    from .paper_trial import TERMINAL
+    return all(o["status"] in TERMINAL and float(o["filled_qty"]) == 0 for o in orders)

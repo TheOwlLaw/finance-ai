@@ -7,7 +7,7 @@ import sqlite3
 import pandas as pd
 import streamlit as st
 
-from .entry_report import readiness
+from .entry_report import awaiting_entry, order_note, readiness
 from .momentum_context import load_context
 from .forecast_outcomes import FORECASTS, breakdown
 from .timeutils import parse_timestamp, utc_now
@@ -329,7 +329,9 @@ def panel(path, root):
                 st.rerun()
         st.divider()
         show_selection(root, snap, runtime, step)
-        if step.get("next_open"):
+        if (step.get("next_open") and report["status"] == "armed"
+                and not report.get("first_session") and runtime["status"] == "running"
+                and awaiting_entry(snap["orders"])):
             st.write("**Next entry window**")
             st.caption(window_text(step["next_open"], snap["plan"]))
             st.caption("This PC must be awake. Quote and risk checks still apply.")
@@ -352,6 +354,16 @@ def panel(path, root):
             st.download_button("Export returns", frame.to_csv(index=False), "paper-vs-spy.csv", "text/csv")
         st.caption("Paper price returns include modeled costs and exclude dividends. Differences are in percentage points.")
         st.write("**Paper orders**")
+        history = []
+        if not snap["orders"] and report["status"] == "armed" and not report.get("first_session"):
+            from .trial_ui import opening_coverage
+            try:
+                history, _ = opening_coverage(path, root/"research_runs/initial-coverage-calendar.json", TRIAL)
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError):
+                st.caption("Prior opening history unavailable.")
+        note = order_note(snap["orders"], history)
+        if note:
+            st.warning(note[1])
         if snap["orders"]:
             st.dataframe([{k:r[k] for k in ("execution_session","symbol","side","status","filled_qty","filled_avg_price")}
                           for r in reversed(snap["orders"])], hide_index=True)
