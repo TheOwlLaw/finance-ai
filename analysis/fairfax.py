@@ -9,22 +9,9 @@ from finance_ai.leadership_forward import evaluate, refresh_registered
 from finance_ai.strategy_experiment import digest
 from finance_ai.timeutils import utc_now, parse_timestamp
 
-NAME = "fairfax-20261228"
+from finance_ai.fairfax_report import FUNDS, NAME, PIN, score
 SOURCE = Path(__file__).with_name("fairfax_registration.json")
 KEY = "000094787126001134"
-FUNDS = ["UAA", "UA", "SPY", "XLY"]
-PIN = "bad3e0b4aecb9aa4f44394f96099defee618830fdcd0e4afd1e56496074b823a"
-
-
-def score(days, prices, bps):
-    gross = {s: prices[s][days[-1]]["c"]/prices[s][days[0]]["o"] for s in FUNDS}
-    net = {s: g*(10000-bps)/(10000+bps)-1 for s,g in gross.items()}
-    basket = (net["UAA"]+net["UA"])/2
-    stress = (gross["UAA"]+gross["UA"])/2*9950/10050-1
-    return dict(returns=net, basket=basket,
-                excess={s:basket-net[s] for s in FUNDS[2:]},
-                stress_excess={s:stress-net[s] for s in FUNDS[2:]},
-                passed=len(days)==5 and stress>max(net["SPY"],net["XLY"]))
 
 
 def register():
