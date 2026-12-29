@@ -731,6 +731,22 @@ def panel(path, root):
                     st.caption(f"Same time over 20 prior sessions · {history['complete']} complete, {history['interior']} missing only interior prices, {history['missing']} missing an endpoint.")
             except (OSError, ValueError, KeyError, TypeError):
                 st.warning("Unable to verify the separate LMT forecast.")
+    if (root/"research_runs/delayed-news-v1/cost-lmt-controls").exists():
+        with st.expander("COST and LMT · trading costs on prior signals"):
+            try:
+                from analysis.news_break_even import archive
+                controls = archive(root)
+                st.caption("Same time in 20 prior sessions, regardless of news. Only early leads are evaluated. COST requires six minute prices. LMT requires both endpoints.")
+                st.dataframe([{"Stock":s, "Missing signal data":v["missing"],
+                               "Leads without paired quotes":v["unpaired"], "Scored leads":v["measured"],
+                               "Midpoint gap (pp)":round(v["gross"],3),
+                               "After spread (pp)":round(v["cross"],3),
+                               "After all costs (pp)":round(v["net"],3),
+                               "Net wins":v["net_wins"]} for s,v in controls.items()],
+                             hide_index=True, width="stretch")
+                st.caption("Average stock return minus SPY midpoints from 10:54 to 11:24 a.m. Central. The stock buys at the ask and sells at the bid with 0.10% modeled cost per fill. Small samples limit conclusions.")
+            except (OSError, ValueError, KeyError, TypeError):
+                st.caption("Prior signal comparison unavailable.")
     if (root/"research_runs/delayed-news-v1/calendar.json").exists():
         with st.expander("News forecasts · 20 sessions from December 30"):
             try:
