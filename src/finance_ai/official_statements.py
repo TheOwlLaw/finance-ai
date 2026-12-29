@@ -339,3 +339,21 @@ def purchase_timing(rows, completed, sleep, events):
                 "Late with cutoff in local gap": b["cutoff_overlap"] if intervals is not None else None}
                for t, b in sorted(batches.items(), reverse=True)]
     return details, summary
+
+
+def repeated_coverage(rows):
+    """Inspect receipt clusters without attributing a shared trade or changing eligibility."""
+    active, groups = {}, []
+    for row in sorted(rows, key=lambda r: (parse_timestamp(r["observed"]), r["url"])):
+        symbol, at = row["symbol"], parse_timestamp(row["observed"])
+        if symbol not in active or at - active[symbol]["start"] >= timedelta(days=7):
+            active[symbol] = dict(start=at, symbol=symbol, buyers=set(), receipts=set(), count=0)
+            groups.append(active[symbol])
+        group = active[symbol]
+        group["buyers"].add(row["speaker"])
+        group["receipts"].add(at)
+        group["count"] += 1
+    return [{"Ticker":g["symbol"], "First receipt UTC":g["start"].isoformat(),
+             "Headlines":g["count"], "Receipt times":len(g["receipts"]),
+             "Names as reported":" / ".join(sorted(g["buyers"]))}
+            for g in reversed(groups) if g["count"] > 1]

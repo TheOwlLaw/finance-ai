@@ -182,7 +182,13 @@ def render(database: Path, project_root=None):
                            'Mean excess vs SPY':f"{b['mean']*100:+.2f} pp" if b['mean'] is not None else 'No scores'}
                           for b in bands],hide_index=True)
             if candidates:
-                from .official_statements import purchase_timing
+                from .official_statements import purchase_timing, repeated_coverage
+                repeats = repeated_coverage(candidates)
+                if repeats:
+                    st.write("**Repeated ticker coverage**")
+                    st.caption("All matching headlines grouped for seven days from first receipt, including late reports. "
+                               "Name variants can refer to one person. Repeated tickers can represent different trades.")
+                    st.dataframe(repeats, hide_index=True)
                 candidates, batches = purchase_timing(candidates, completed, local_sleep_history(),
                                                       local_transition_history())
                 late = sum(r['late'] is True for r in candidates)

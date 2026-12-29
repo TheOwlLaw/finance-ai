@@ -28,3 +28,27 @@ Minute opens are hypothetical and do not guarantee execution.
 Keep this rule out of trading. Three dates cannot establish an advantage.
 Run python -m analysis.purchase_delay followed by python -m analysis.purchase_window
 with the local research ledger and historical market data access.
+
+## How much did repeated coverage change the result?
+
+Use the same three sessions, cost model and fixed minute offsets 7, 9 and
+11. Within each session, give equal weight to each retained observation.
+Then weight the three sessions equally.
+
+| Retention rule | Observations | Mean excess vs SPY (pp) |
+| --- | ---: | ---: |
+| Every headline | 17 | +0.390 |
+| Once per ticker per session | 16 | +0.357 |
+| Once per ticker per seven days | 15 | +0.291 |
+
+The first reduction removes a second PANW headline received at the same
+time with a different rendering of the reported buyer's name. The second
+removes AXP from December 24 after its December 23 inclusion, although
+the reports named different representatives. Neither comparison proves
+whether two reports refer to a single transaction. Counting every headline
+raised the mean by 0.099 points in this sample. The original study already
+applies the seven-day filter and its score remains unchanged.
+
+Run `python -m analysis.purchase_repeats` after the window replay. Missing
+supplemental minute bars are requested separately. A missing price at any
+fixed offset prevents the comparison.
