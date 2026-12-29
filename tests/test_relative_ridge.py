@@ -1,0 +1,27 @@
+from unittest import TestCase
+from unittest.mock import Mock
+from analysis.relative_ridge import allocate, walk, nonoverlapping_windows, PAIRS
+
+
+class RidgeTests(TestCase):
+    def test_cost_threshold(self):
+        picks = allocate([(1,.001),(2,-.002),(3,-.003),(4,.001)],10)
+        self.assertEqual([s for s,_ in picks.values()],["QQQ","QQQ","SPY","SPY"])
+
+    def test_only_mature_outcomes(self):
+        days = list(range(86))
+        names = {s for pair in PAIRS for s in pair if s}
+        bars = {s:{d:dict(o=100,c=100) for d in days[:-1]} for s in names}
+        bars["QQQ"][84]["c"]=105
+        model = Mock()
+        gen = walk(model,days,bars)
+        for _ in range(21):
+            next(gen)
+        model.observe.assert_not_called()
+        self.assertEqual(next(gen)[0],85)
+        model.observe.assert_called_once()
+        self.assertAlmostEqual(model.observe.call_args.args[1],.05)
+
+    def test_no_partial_holds(self):
+        days = list(range(62))
+        self.assertEqual(list(nonoverlapping_windows(days,dict.fromkeys(days,-.1))),[0,21])
