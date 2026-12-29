@@ -1043,6 +1043,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
+    with st.expander("DBC vs SPY · Compare four risk forecasts"):
+        from analysis.relative_risk_forward import review as compare_risk
+        st.caption("December 29 through January 28. Probability of a return gap of at least one percentage point in either direction, from 9:35 a.m. to ten minutes before close Eastern. Lower mean squared error is better.")
+        try:
+            comparison = compare_risk(Path(project_root))
+            st.caption(f"{comparison['scored']} scored · {comparison['pending']} awaiting results · {comparison['missed']} missed forecasts")
+            if comparison["rows"]:
+                st.write("Latest forecast for "+comparison["latest"])
+                st.dataframe(comparison["rows"],hide_index=True,width="stretch")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.caption("Verified model comparison unavailable.")
     with st.expander("December 29 · DBC vs SPY risk forecast"):
         from analysis.spy_early_risk import report as early_risk
         st.caption("Chance that returns differ by at least one percentage point in either direction from 9:35 a.m. to 3:50 p.m. Eastern. Adjusted minute prices exclude execution costs.")

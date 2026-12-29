@@ -127,4 +127,9 @@ if __name__ == "__main__":
             print(utc_now(),"chip overnight",overnight(Path.cwd(),market),flush=True)
         except Exception as exc:
             print(utc_now(),"chip overnight",type(exc).__name__,flush=True)
+        try:
+            from analysis.relative_risk_forward import review as risk_review
+            print(utc_now(),"relative risk",risk_review(Path.cwd(),market),flush=True)
+        except Exception as exc:
+            print(utc_now(),"relative risk",type(exc).__name__,flush=True)
         sleep(300)
