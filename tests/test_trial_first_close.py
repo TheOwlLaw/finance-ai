@@ -1,3 +1,4 @@
+import json
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock
@@ -15,6 +16,9 @@ class ClosingTests(TestCase):
         orders = [dict(execution_session=day["date"],leg=leg,client_order_id=leg,symbol=s,status="filled",
                        filled_qty=.9,filled_avg_price=100,filled_at="2026-12-24T14:37Z",side="buy")
                   for leg,s in (("strategy","DBC"),("control","SPY"))]
+        for order in orders:
+            order["broker_order_id"] = order["leg"]
+            order["raw_json"] = json.dumps(dict(order,id=order["leg"]))
         self.snap = dict(report=dict(armed_at="a",first_session=day["date"]),orders=orders,
                          plan=dict(strategy=dict(symbols=["SPY","DBC"]),initial_cash_each_leg=100,
                                    cost_bps_each_fill=10,max_quote_age_seconds=15,
@@ -30,7 +34,9 @@ class ClosingTests(TestCase):
         self.assertAlmostEqual(r["equity"]["strategy"],101.71)
         self.assertAlmostEqual(r["gap_pp"],.9)
         self.assertEqual(r,reference(self.root,self.snap,self.now))
-        self.snap["orders"][0]["filled_qty"]=.8
+        order = self.snap["orders"][0]
+        order["filled_qty"]=.8
+        order["raw_json"]=json.dumps(dict(json.loads(order["raw_json"]),filled_qty=.8))
         self.assertEqual(reference(self.root,self.snap,self.now)["status"],"awaiting archive")
 
     def test_pending_unpaired_and_late(self):
@@ -45,3 +51,23 @@ class ClosingTests(TestCase):
     def test_skew(self):
         self.rows[1]["quotes"][0]["t"]="2026-12-24T17:59:41Z"
         self.assertEqual(reference(self.root,self.snap,self.now,self.market)["status"],"missing aligned quotes")
+
+    def test_partial_cancellation_keeps_cash(self):
+        order = self.snap["orders"][0]
+        order.update(status="canceled",filled_qty=.4)
+        order["raw_json"] = json.dumps(dict(order,id="strategy",canceled_at="2026-12-24T14:40Z"))
+        result = reference(self.root,self.snap,self.now,self.market)
+        self.assertEqual(result["partial_legs"],["strategy"])
+        self.assertAlmostEqual(result["equity"]["strategy"],100.76)
+        self.assertAlmostEqual(result["gap_pp"],-.05)
+
+    def test_first_partial_does_not_prove_terminal_quantity(self):
+        order = self.snap["orders"][0]
+        order["raw_json"] = json.dumps(dict(order,id="strategy",filled_at=None))
+        order["updated_at"] = "2026-12-24T18:30Z"
+        self.assertEqual(reference(self.root,self.snap,self.now,self.market)["status"],"unverified completion time")
+        order["updated_at"] = "2026-12-24T14:45Z"
+        order["filled_qty"] = .3
+        with self.assertRaises(ValueError):
+            reference(self.root,self.snap,self.now,self.market)
+        self.market._get.assert_not_called()

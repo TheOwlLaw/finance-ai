@@ -4,6 +4,7 @@ from math import isfinite
 from pathlib import Path
 from time import sleep
 import sys
+import json
 
 from analysis.forecast_watch import publish
 from finance_ai.afternoon_breadth import load
@@ -19,6 +20,23 @@ from finance_ai.trial_qqq import midpoint, DELAY
 
 TRIAL = "momentum-forward-paper-v1"
 ROOT = Path("research_runs/trial-first-close-v1")
+
+
+def completion(order, opening, cutoff):
+    """The first partial fill time cannot establish the final quantity."""
+    field = {"filled":"filled_at", "canceled":"canceled_at", "expired":"expired_at"}.get(order["status"])
+    if not field or not order.get("raw_json"):
+        return None
+    broker = json.loads(order["raw_json"])
+    if (any(broker.get(k)!=order[k] for k in ("symbol","side","client_order_id","status"))
+            or not broker.get("id") or broker["id"]!=order["broker_order_id"]
+            or any(float(broker.get(k) or 0)!=float(order[k]) for k in ("filled_qty","filled_avg_price"))):
+        raise ValueError("Inconsistent terminal order evidence")
+    first = parse_timestamp(order["filled_at"])
+    terminal = parse_timestamp(broker.get(field) or order.get("updated_at"))
+    if not first or not terminal or not opening<=first<=terminal<cutoff:
+        return None
+    return terminal.isoformat()
 
 
 def reference(root,snapshot,now,market=None):
@@ -42,11 +60,14 @@ def reference(root,snapshot,now,market=None):
             return {"status":"awaiting reconciliation"}
         if not float(order["filled_qty"]):
             continue
-        if (order["execution_session"]!=day or order["status"]!="filled" or order["side"]!="buy"
+        if (order["execution_session"]!=day or order["side"]!="buy"
                 or not order["filled_at"] or not stamp(session,"open")<=parse_timestamp(order["filled_at"])<at
                 or not all(isfinite(float(order[k])) and float(order[k])>0 for k in ("filled_qty","filled_avg_price"))):
             return {"status":"unsupported fill history"}
-        fills.append(order)
+        verified = completion(order,stamp(session,"open"),at)
+        if not verified:
+            return {"status":"unverified completion time"}
+        fills.append(dict(order,completion=verified))
     if len(fills)!=2 or {r["leg"] for r in fills}!={"strategy","control"}:
         return {"status":"no paired fills"}
     symbols = {r["leg"]:r["symbol"] for r in fills}
@@ -55,7 +76,7 @@ def reference(root,snapshot,now,market=None):
     books = calculate_books(plan,fills)
     limits = dict(max_age_seconds=plan["max_quote_age_seconds"],max_spread_bps=plan["max_spread_bps"],
                   max_skew_seconds=plan["max_mark_skew_seconds"])
-    fields = ("client_order_id","execution_session","leg","symbol","filled_at","filled_qty","filled_avg_price")
+    fields = ("status","completion","client_order_id","execution_session","leg","symbol","filled_at","filled_qty","filled_avg_price")
     identity = [{k:r[k] for k in fields} for r in sorted(fills,key=lambda r:r["leg"])]
     key = digest([TRIAL,report["armed_at"],at.isoformat(),plan,identity,"sip"])
     path = root/ROOT/(key+".json")
@@ -79,6 +100,7 @@ def reference(root,snapshot,now,market=None):
     equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*midpoint(q[s],at,plan)
               for leg,s in symbols.items()}
     return dict(status="measured",session=day,at=at.isoformat(),equity=equity,
+                partial_legs=sorted(r["leg"] for r in fills if r["status"]!="filled"),
                 gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
 
 

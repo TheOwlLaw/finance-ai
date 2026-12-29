@@ -1036,6 +1036,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 a.metric("Strategy",f"${estimate['equity']['strategy']:.2f}")
                 b.metric("SPY",f"${estimate['equity']['control']:.2f}")
                 c.metric("Difference",f"{estimate['gap_pp']:+.3f} pp")
+                if estimate["partial_legs"]:
+                    st.caption("Partial fills with unspent cash included · "+", ".join(estimate["partial_legs"]))
                 st.caption("Reference time "+estimate["at"])
             else:
                 st.caption(estimate["status"].capitalize())
