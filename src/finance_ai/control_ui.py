@@ -685,7 +685,7 @@ def panel(path, root):
             if study["calls"]:
                 st.dataframe(study["calls"], hide_index=True, width="stretch")
             if study["scores"]:
-                st.caption("Compounded returns (%) after charging each entry and exit. Benchmark is SPY.")
+                st.caption("Compounded returns (%). The registered benchmark buys and sells SPY every 21 sessions. SPY held charges one entry and one exit across the full period and is shown separately.")
                 st.dataframe([{"Cost (bps)":fee,**{k:round(v,3) for k,v in vals.items()}}
                               for fee,vals in study["scores"].items()],hide_index=True,width="stretch")
         except (OSError,KeyError,ValueError,TypeError):

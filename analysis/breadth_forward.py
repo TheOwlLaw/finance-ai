@@ -1,5 +1,6 @@
 """Prospective breadth veto, research only."""
 from time import sleep
+from math import prod
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,6 +28,9 @@ def score(rows, fee):
             symbol = pick[key]
             if symbol is not None and symbol != "CASH":
                 wealth[key] *= ratios[symbol]*(1-cost)/(1+cost)
+    # Secondary comparison only. The registered pass criterion uses benchmark.
+    if rows:
+        wealth["SPY held"] = prod(ratios["SPY"] for _,ratios in rows)*(1-cost)/(1+cost)
     return {key:100*(value-1) for key,value in wealth.items()}
 
 
@@ -81,9 +85,10 @@ def report(root,online=False):
         calls.append(dict(entry=cal[i]["date"],exit=cal[i+21]["date"],**pick))
     for i, pick in zip((127,148,169),calls):
         result = evidence(root,"exit-"+str(i),cal[i:i+22],names,utc_now(),online)
-        if result:
-            dates,bars = result
-            rows.append((pick,{s:bars[s][dates[-1]]["o"]/bars[s][dates[0]]["o"] for s in names}))
+        if not result:
+            break
+        dates,bars = result
+        rows.append((pick,{s:bars[s][dates[-1]]["o"]/bars[s][dates[0]]["o"] for s in names}))
     scores = {str(f):score(rows,f) for f in (10,30)} if rows else {}
     if len(rows)==3:
         veto = any(p["rotation"]!=p["filtered"] for p in calls)
