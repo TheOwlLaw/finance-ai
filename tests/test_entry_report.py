@@ -57,3 +57,22 @@ class Readiness(TestCase):
         self.assertIsNone(preview()["target"])
         self.read(dict(self.result, failed=["execution_enabled"], status="preflight_blocked"))
         self.assertIsNone(preview())
+
+    def test_final_recheck_supersedes_overnight_preview(self):
+        from finance_ai.entry_report import readiness
+        def check(time):
+            return readiness(self.root, self.opening, parse_timestamp("2026-12-24T"+time+"Z"),
+                             dict(strategy=dict(symbols=["DBC"]), benchmark="SPY"))
+        self.assertEqual(check("14:25:00")[0][0], "warning")
+        self.read(self.result)
+        self.assertEqual(check("14:19:59")[1]["target"], "DBC")
+        note, preview = check("14:20:00")
+        self.assertIsNone(preview)
+        self.assertIn("Waiting", note[1])
+        note, preview = check("14:25:00")
+        self.assertIsNone(preview)
+        self.assertEqual(note[0], "warning")
+        self.read(self.result, dict(self.result, checked="2026-12-24T14:20:00Z"),
+                  now="2026-12-24T14:29:59Z")
+        self.assertEqual(check("14:29:59")[1]["target"], "DBC")
+        self.assertEqual(check("14:30:00"), (None, None))

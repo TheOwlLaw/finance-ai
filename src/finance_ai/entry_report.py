@@ -29,7 +29,13 @@ def readiness(root, next_open, now, plan):
 
     opening = parse_timestamp(next_open).astimezone(NY)
     path = root/"logs"/opening.strftime("entry-%Y%m%d.log")
-    if now >= opening or not path.exists():
+    if now >= opening:
+        return None, None
+    recheck = opening - timedelta(minutes=10)
+    deadline = opening - timedelta(minutes=5)
+    if not path.exists():
+        if now >= deadline:
+            return ("warning", "No pre-open readiness record found. Check the paper worker."), None
         return None, None
     lines = path.read_text(encoding="utf-8-sig").splitlines()
     first = json.loads(lines[0])
@@ -56,6 +62,11 @@ def readiness(root, next_open, now, plan):
     target = report["target"]
     if target is not None and target not in plan["strategy"]["symbols"]:
         raise ValueError("Unexpected candidate")
+    if checked < recheck <= now:
+        if now >= deadline:
+            return ("warning", "No recent pre-open recheck found. The earlier pass is stale. "
+                    "Check the paper worker before entry."), None
+        return ("caption", "Waiting for the final pre-open account check."), None
     note = "caption", (f"Preliminary selection · {target or 'Cash'} against {plan['benchmark']}. "
                        f"Account checks passed {checked.astimezone(NY):%b %d at %H:%M %Z}. "
                        "Quotes and trading limits will be checked again at entry.")
