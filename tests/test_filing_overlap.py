@@ -16,3 +16,15 @@ class FilingOverlapTests(TestCase):
         row = ("x", 1, dict(symbol="ABC", purchases=[]))
         with self.assertRaises(ValueError):
             join({}, [row, row])
+
+    def test_economic_matches_require_separate_reports_and_same_issuer(self):
+        from analysis.filing_overlap import possible_duplicates
+        tx = dict(day="2026-12-24", security="Ordinary Shares", shares="3000", price="2.94")
+        def report(key, issuer, **changes):
+            purchase = dict(tx, **changes)
+            return key, issuer, dict(purchases=[purchase, purchase])
+        rows = [report("a", 1), report("b", 1, security="ordinary  shares", price="2.940"),
+                report("c", 2), report("d", 1, day="2026-12-23"),
+                report("e", 1, security="Class C"), report("f", 1, shares="3001"),
+                report("g", 1, price="2.95")]
+        self.assertEqual(list(possible_duplicates(rows).values()), [["a", "b"]])

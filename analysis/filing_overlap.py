@@ -1,6 +1,7 @@
 """Join same-day SEC disclosures by issuer, for review only."""
 from collections import defaultdict
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 import sys
 
@@ -20,6 +21,17 @@ def join(rows, filings):
             raise ValueError("Duplicate ownership report")
         matches[key] = (result["symbol"], len(result["purchases"]), by_issuer.get(cik, []))
     return matches
+
+
+def possible_duplicates(filings):
+    """Flag matching economics across accessions. Never merge on price alone."""
+    trades = defaultdict(set)
+    for key, cik, result in filings:
+        for tx in result["purchases"]:
+            security = " ".join(tx["security"].casefold().split())
+            identity = (cik, tx["day"], security, Decimal(tx["shares"]), Decimal(tx["price"]))
+            trades[identity].add(key)
+    return {trade: sorted(keys) for trade, keys in trades.items() if len(keys) > 1}
 
 
 def reports(groups, covered):
@@ -46,9 +58,13 @@ def main(day):
         raise ValueError("Mismatched daily indexes")
     raw = (root / f"master.{stamp}.idx").read_bytes()
     rows = reconcile(raw, snapshot["hits"], day.isoformat(), checksum)
-    matches = join(rows, reports(groups, verified(groups)))
+    filings = list(reports(groups, verified(groups)))
+    matches = join(rows, filings)
     print(utc_now().isoformat(), "covered", len(matches), "of", len(groups),
           "with same-day 8-K", sum(bool(m[2]) for m in matches.values()))
+    for trade, keys in possible_duplicates(filings).items():
+        _, when, title, shares, price = trade
+        print("Check shared ownership", matches[keys[0]][0], when, title, shares, price, keys)
     for key, (symbol, purchases, events) in matches.items():
         if purchases:
             print(key, symbol, purchases, "purchase rows", events or "No same-day 8-K")
