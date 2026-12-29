@@ -30,3 +30,30 @@ advantage for starting in DBC. Keep the frozen paper comparison unchanged.
 Run `python -m analysis.dbc_start_bounds` with the historical panels and
 the December 28 cross-market snapshot. This is exploratory analysis selected
 after observing the current signal.
+
+## Isolate the opening 21 sessions
+
+The opening allocation alone earned no consistent premium. Measure DBC
+against SPY from the next open to the open 21 sessions later. Start at the
+first matching date after each exit, allowing reentry at the exit open.
+The shorter horizon admits one additional recent start with complete data.
+
+| Entry years | Matching dates | Disjoint wins | Mean excess (pp) | Without best (pp) | Range across maximum-size disjoint samples (pp) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2007 to 2016 | 28 | 4/5 | +1.509 | -0.109 | -0.520 to +3.921 |
+| 2017 to 2026 | 79 | 5/11 | -0.034 | -1.332 | -1.045 to +2.333 |
+
+Only 9:35 and 9:36 a.m. Eastern had synchronized minute bars for both
+funds at every entry and exit in the recent 11 holds. Across all four
+combinations of those entry and exit minutes the mean excess ranged from
+-0.085 to -0.042 points at 10 basis points per side. Charging DBC 30 basis
+points per side while SPY stays at 10 lowered the range to -0.488 to
+-0.445 points. The four comparisons reuse the same 11 holds.
+
+The minute replay scales each historical daily open by that minute's
+opening trade relative to the corresponding daily open. It does not
+reconstruct available bid and ask prices, guarantee a fill or cover the
+other eight minutes. No paper rule changes follow from these results.
+
+Run `python -m analysis.dbc_opening_hold --minutes` with the local panels
+and SIP market data access. Omit the flag for daily results only.
