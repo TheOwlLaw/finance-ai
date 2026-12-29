@@ -40,3 +40,28 @@ class Forward(unittest.TestCase):
             b.publish(root/b.ROOT/"127.json",dict(pin=b.PIN,name="127",observed=deadline.isoformat()))
             with self.assertRaises(ValueError):
                 b.evidence(root,"127",cal[:127],[],deadline,False,deadline)
+
+    def test_full_replay(self):
+        def window(root,name,calendar,names,now,online,deadline=None):
+            if deadline:
+                bars = {s:{d:dict(c=10) for d in self.days} for s in names}
+                bars["DBC"][self.days[-1]]["c"] = 14
+                if name!="127":
+                    for s in self.reg["peers"]:
+                        bars[s][self.days[-1]]["c"] = 11
+                return self.days,bars
+            self.assertEqual(len(calendar),22)
+            prices = {s:{0:dict(o=10),21:dict(o=10)} for s in names}
+            prices["DBC"][21]["o"] = 9 if name=="exit-127" else 12
+            return [0,21],prices
+
+        with patch.object(b,"evidence",side_effect=window):
+            report = b.report(b.Path.cwd())
+        self.assertEqual(report["status"],"passed")
+        self.assertEqual([x["filtered"] for x in report["calls"]],["SPY","DBC","DBC"])
+        for fee in (10,30):
+            values = report["scores"][str(fee)]
+            factor = ((10000-fee)/(10000+fee))**3
+            self.assertAlmostEqual(values["filtered"],100*(1.44*factor-1))
+            self.assertAlmostEqual(values["rotation"],100*(.9*1.44*factor-1))
+            self.assertAlmostEqual(values["benchmark"],100*(factor-1))

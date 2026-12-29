@@ -25,9 +25,19 @@ foreach ($expected in @('disclosed_fresh','sec_direct','ftc_direct','settlement_
     if ((Get-FinanceStudyStatus $now $expected) -ne 'between_checks') { throw 'Missing throttle' }
     if ((Get-FinanceStudyStatus $now.AddDays(40) $expected) -ne 'outside_study') { throw 'Expired' }
 }
+$expected = 'breadth_forward'
+$script:command = 'python -u -m analysis.breadth_forward'
+if ((Get-FinanceStudyStatus $now $expected) -ne 'already_running') { throw 'Duplicate initial collector' }
+$script:command += ' --watch'
+if ((Get-FinanceStudyStatus $now $expected) -ne 'already_running') { throw 'Duplicate recovered collector' }
+$script:command = ''
+if ((Get-FinanceStudyStatus $now.AddDays(94) $expected) -ne 'started') { throw 'Final collection unavailable' }
+if ((Get-FinanceStudyStatus $now.AddDays(94) $expected) -ne 'between_checks') { throw 'Missing retry throttle' }
+if ((Get-FinanceStudyStatus $now.AddDays(99) $expected) -ne 'outside_study') { throw 'Study did not expire' }
 $script:finished = $true
+if ((Get-FinanceStudyStatus $now $expected) -ne 'archived') { throw 'Completed breadth test restarted' }
 if ((Get-FinanceStudyStatus $now 'dec29_premarket') -ne 'archived') { throw 'Completed premarket study restarted' }
 if ((Get-FinanceStudyStatus $now 'selector_daily') -ne 'archived') { throw 'Completed study restarted' }
 if ((Get-FinanceStudyStatus $now.AddMinutes(30) 'dec29_premarket') -ne 'outside_study') { throw 'Premarket collector after open' }
-if ($script:launches -ne 9) { throw 'Wrong count' }
+if ($script:launches -ne 10) { throw 'Wrong count' }
 Write-Output 'Daily and headline recovery tests passed'

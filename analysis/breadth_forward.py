@@ -98,6 +98,7 @@ if __name__=="__main__":
             result = report(Path.cwd(),True)
             print(utc_now(),result,flush=True)
             if result["status"] in ("missed","passed","failed","no veto"):
+                publish(ROOT/"finished.json",dict(pin=PIN,result=result))
                 break
         except Exception as exc:
             print(utc_now(),type(exc).__name__,flush=True)
