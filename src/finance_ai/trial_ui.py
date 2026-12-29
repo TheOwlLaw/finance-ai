@@ -560,6 +560,22 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             else:
                 st.caption('No afternoon forecasts recorded yet.')
 
+        st.markdown("**Afternoon trading vs holding SPY**")
+        st.caption("December 29 to January 28. Simulated price returns use the ask to buy, the bid to sell and 0.10% per fill. Distributions and interest excluded. Daily positions close at 3:50 p.m. Eastern. The other rules hold the pick or SPY between sessions.")
+        try:
+            from analysis.afternoon_hold import forward as afternoon_hold
+            from .afternoon_breadth import load as calendar_load
+            schedule = calendar_load(root/"research_runs/initial-coverage-calendar.json")["sessions"]
+            held = afternoon_hold(root,schedule,utc_now())
+            if held["status"]=="measured":
+                st.caption(f"{held['sessions']} complete sessions through {held['through']}. The SPY row buys once and sells at the final observation.")
+                st.dataframe([{"Rule":r["policy"],"Fills":r["fills"],"Return (%)":r["return_pct"],
+                               "vs holding SPY (pp)":r["gap_pp"]} for r in held["results"]],hide_index=True)
+            else:
+                st.caption(held["status"])
+        except (ValueError,KeyError,TypeError,OSError):
+            st.caption("Unable to verify the full afternoon comparison.")
+
     for closing in (False, True):
         endpoint = 'five seconds before the close' if closing else 'noon'
         with st.expander(f'Premarket picks through {endpoint}'):
