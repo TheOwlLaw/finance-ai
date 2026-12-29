@@ -27,3 +27,31 @@ class RecapTests(TestCase):
         blocked = classify("Weekly recap: "+title)
         self.assertEqual(blocked.label, DecisionLabel.NO_ACTION)
         self.assertIn("retrospective", blocked.gate_reasons[0])
+
+    def test_incidental_urgency_cannot_create_trade_direction(self):
+        now = utc_now()
+        for phrase in ("no surprise", "not unexpected", "emergency fund",
+                       "immediately after Christmas", "nonemergency", "surprised",
+                       "urges Congress to immediately", "emergency services"):
+            event = Event("test", "news", "one", "https://example.org/news",
+                          "Tariff decision approved", phrase, now, now, now, now, now,
+                          "hash", SourceAuthority.SECONDARY_NEWS,
+                          (Exposure("trade_tariffs", "XLI", "trade"),))
+            result, = ConservativeEventClassifier().classify(event, 99, now, ResearchPolicy())
+            self.assertEqual(result.label, DecisionLabel.NO_ACTION, phrase)
+            self.assertTrue(any("novelty" in r for r in result.gate_reasons))
+
+    def test_independent_surprise_survives_incidental_timing(self):
+        from finance_ai.research import surprise_evidence
+        self.assertTrue(surprise_evidence("Unexpected tariff decision immediately after meeting"))
+        self.assertTrue(surprise_evidence("Emergency rate cut effective immediately"))
+
+    def test_urgency_alone_cannot_confirm_a_secondary_report(self):
+        now = utc_now()
+        event = Event("test", "news", "one", "https://example.org/news",
+                      "Unexpected emergency tariff debate", "Unapproved measures",
+                      now, now, now, now, now, "hash", SourceAuthority.SECONDARY_NEWS,
+                      (Exposure("trade_tariffs", "XLI", "trade"),))
+        result, = ConservativeEventClassifier().classify(event, 99, now, ResearchPolicy())
+        self.assertEqual(result.label, DecisionLabel.NO_ACTION)
+        self.assertTrue(any("confirmed action" in r for r in result.gate_reasons))

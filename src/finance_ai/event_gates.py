@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 
 from .config import Settings
+from .research import surprise_evidence
 from .timeutils import parse_timestamp
 
 
@@ -30,7 +31,9 @@ def summarize(rows, categories, threshold):
         reasons = json.loads(row['gate_reasons_json'])
         text = (row['title']+'\n'+row['summary']).lower()
         surprise = any(term in text for term in ('emergency','immediately','unexpected','surprise'))
-        # Mirror the shared v5 through v8 score before vetoes. This is not a probability.
+        if 'classifier_version' in row.keys() and row['classifier_version'] == 'conservative-rules-v9':
+            surprise = surprise_evidence(text)
+        # Preserve historical scoring when comparing classifier versions.
         potential = min(.82,.38+row['score']/400+(.08 if surprise else .03))
         top = max(top,potential)
         published = parse_timestamp(row['published_at'] or row['provider_time'])
@@ -150,13 +153,13 @@ def audit(path, categories, threshold):
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
-        rows = db.execute("""SELECT e.id AS event_id,e.provider,first.retrieved_at AS first_seen,CASE WHEN json_valid(first.source_metadata_json) THEN json_extract(first.source_metadata_json,'$.transport') END AS transport,t.category,t.gate_reasons_json,t.confidence,t.label,
+        rows = db.execute("""SELECT e.id AS event_id,e.provider,first.retrieved_at AS first_seen,CASE WHEN json_valid(first.source_metadata_json) THEN json_extract(first.source_metadata_json,'$.transport') END AS transport,t.classifier_version,t.category,t.gate_reasons_json,t.confidence,t.label,
                              v.title,v.summary,i.score,v.published_at,v.provider_time,v.retrieved_at FROM research_theses t
                              JOIN events e ON e.id=t.event_id AND e.latest_version=t.event_version
                              JOIN event_versions v ON v.event_id=e.id AND v.version=e.latest_version
                              JOIN event_versions first ON first.event_id=e.id AND first.version=1
                              JOIN impact_estimates i ON i.event_id=e.id
-                             WHERE t.classifier_version IN ('conservative-rules-v5','conservative-rules-v6','conservative-rules-v7','conservative-rules-v8')""")
+                             WHERE t.classifier_version IN ('conservative-rules-v5','conservative-rules-v6','conservative-rules-v7','conservative-rules-v8','conservative-rules-v9')""")
         rows = rows.fetchall()
         result = summarize(rows,categories,threshold)
         polls = db.execute("""SELECT provider,started_at,completed_at FROM ingestion_runs

@@ -110,10 +110,23 @@ def retrospective(title: str) -> bool:
     return bool(_RECAP.search(title.rsplit(" - ", 1)[0]))
 
 
+_INCIDENTAL_URGENCY = re.compile(
+    r"\b(?:no (?:real |great |big )?surprise|not (?:a surprise|unexpected(?:ly)?|immediately)|"
+    r"non[- ]?emergency|emergency (?:funds?|services|plans?|preparedness|rooms?|contacts?)|"
+    r"immediately (?:before|after|following|prior to|upon|as|preceding)|"
+    r"(?:urges?|urged|asks?|asked|calls? on) [^.!?;\n]{0,45}?to immediately)\b", re.I
+)
+_SURPRISE = re.compile(r"\b(?:emergency|immediately|unexpected(?:ly)?|surprise)\b", re.I)
+
+
+def surprise_evidence(text: str) -> bool:
+    return bool(_SURPRISE.search(_INCIDENTAL_URGENCY.sub(" ", text)))
+
+
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v8"
+    version = "conservative-rules-v9"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -125,7 +138,7 @@ class ConservativeEventClassifier:
         unsafe = injection_indicators(text)
         action_hits = sorted(word for word in ACTION_WORDS if word in text.lower())
         tentative_hits = sorted(word for word in TENTATIVE_WORDS if word in text.lower())
-        surprise_hits = sorted(word for word in ("emergency", "immediately", "unexpected", "surprise") if word in text.lower())
+        surprise_hits = surprise_evidence(text)
         categories = sorted({item.category for item in event.exposures})
         decision_categories = [category for category in categories if category != "explicit_company_mention"]
         decision_category = decision_categories[0] if decision_categories else (categories[0] if categories else None)
@@ -152,8 +165,12 @@ class ConservativeEventClassifier:
             event.timing is EventTiming.UNSCHEDULED
             and event.authority in {SourceAuthority.PRIMARY_OFFICIAL, SourceAuthority.OFFICIAL_AGGREGATE}
         )
+        if event.authority == SourceAuthority.SECONDARY_NEWS:
+            # Urgency cannot also be the sole evidence that an action occurred.
+            action_hits = [word for word in action_hits if word not in {"emergency", "immediately", "unexpected"}
+                           and re.search(r"\b" + re.escape(word) + r"\b", text, re.I)]
         confirmed = (bool(action_hits) or official_publication) and not tentative_hits
-        novelty_supported = bool(surprise_hits) or (
+        novelty_supported = surprise_hits or (
             event.timing is EventTiming.UNSCHEDULED
             and event.authority in {SourceAuthority.PRIMARY_OFFICIAL, SourceAuthority.OFFICIAL_AGGREGATE}
             and confirmed
