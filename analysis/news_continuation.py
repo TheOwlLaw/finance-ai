@@ -46,22 +46,40 @@ def score(raw,symbol,start):
     return 100*(x-a),100*(y-b)
 
 
+def sensitivity(results, controls):
+    if results.keys() != controls.keys():
+        raise ValueError("Unmatched dates")
+    gaps = {}
+    for day, values in sorted(results.items()):
+        if not values or len(controls[day]) != 5*len(values):
+            raise ValueError("Missing matched observations")
+        gaps[day] = mean(values)-mean(controls[day])
+    return {day: (gap, mean(v for d,v in gaps.items() if d != day)
+                  if len(gaps)>1 else None) for day,gap in gaps.items()}
+
+
 def main():
     path = archive_path(Settings.from_env().database_path)
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
         rows = db.execute("""SELECT observed,created,symbols FROM stories
             WHERE timely=1 AND article!='' AND article NOT GLOB '*[^0-9]*'
-            AND observed>='2026-12-16' AND observed<'2026-12-25'""").fetchall()
+            AND observed>='2026-12-16' AND observed<'2026-12-29'""").fetchall()
+        receipts = {parse_timestamp(t).astimezone(NY).date().isoformat()
+                    for (t,) in db.execute("""SELECT observed FROM stories WHERE article!=''
+                        AND article NOT GLOB '*[^0-9]*' AND observed>='2026-12-16'
+                        AND observed<'2026-12-29'""")}
     broker,market = clients()
     if market.feed!="sip":
         raise ValueError("Expected SIP")
-    calendar = {r["date"]:r for r in broker.calendar("2026-12-01","2026-12-24")}
+    calendar = {r["date"]:r for r in broker.calendar("2026-12-01","2026-12-28")}
     groups = {}
     for date,symbol,start in eligible(rows,calendar):
         groups.setdefault((date,start),[]).append(symbol)
     results = {}
     controls = {}
     days = sorted(calendar)
+    print("Sessions without archived vendor receipts",
+          [d for d in days if d>="2026-12-16" and d not in receipts])
     for (date,start),names in groups.items():
         raw = market.adjusted_minutes_batch([*names,"SPY"],start.isoformat(),(start+36*MIN).isoformat())
         for s in names:
@@ -81,6 +99,10 @@ def main():
                 first,after = score(sample,s,t)
                 controls.setdefault(date,[]).append(after if first>0 else -after if first<0 else 0)
     print(len(rows),"reports",sum(map(len,results.values())),"ticker-days")
+    for day,(gap,without) in sensitivity(results,controls).items():
+        print(day,len(results[day]),"gap",gap,"without day",without)
+    if not results:
+        return
     daily = [mean(v) for v in results.values()]
     print("daily",daily,"equal-day mean",mean(daily))
     baseline = [mean(controls[d]) for d in results]

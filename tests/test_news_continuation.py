@@ -25,3 +25,16 @@ class ContinuationTests(TestCase):
         raw["SPY"].pop(10)
         with self.assertRaises(ValueError):
             score(raw,"X",start)
+
+    def test_drop_entire_sessions_and_weight_dates_equally(self):
+        from analysis.news_continuation import sensitivity
+        results = {"a":[2,4],"b":[-2],"c":[5]}
+        controls = {"a":[1]*10,"b":[0]*5,"c":[1]*5}
+        self.assertEqual(sensitivity(results,controls),
+                         {"a":(2,1),"b":(-2,3),"c":(4,0)})
+        self.assertEqual(sensitivity({"b":[-2]},{"b":[0]*5})["b"],(-2,None))
+        with self.assertRaises(ValueError):
+            sensitivity(results,{"a":[1]*10})
+        controls["a"].pop()
+        with self.assertRaises(ValueError):
+            sensitivity(results,controls)

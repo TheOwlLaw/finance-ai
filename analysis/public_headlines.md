@@ -285,6 +285,13 @@ recomputing direction each time. Controls can include unrelated news.
 
 Run python -m analysis.news_continuation using the local tagged archive
 and SIP access. These are retrospective relative moves before costs.
+Extending the archive check through December 28 added no eligible
+observations. December 28 had no recorded vendor receipts. A missing
+receipt does not establish that no articles were published.
+The equal-day gap against matched sessions was -0.118 percentage points.
+Dropping one entire event session at a time left gaps of -0.164, -0.066,
+-0.115 and -0.126 points in date order. These overlapping samples test
+sensitivity to individual dates and provide no independent validation.
 Neither a continuation nor a reversal trade is justified by four days.
 
 ## Was the collector polling before the deadline?
