@@ -867,13 +867,23 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             from analysis.tagged_outcome import report as paired_outcome
             try:
                 paired = paired_outcome(root,database_path)
-                st.markdown("**December 29 | Did faster receipts improve the prediction?**")
+                st.markdown("**December 29 | Which news collector scored higher?**")
                 st.caption("First matching timely article per ticker during the regular session. "
                            "Follow the first five-minute move relative to SPY after each receipt. "
                            "Allow one minute, then measure the next 30 minutes in that direction. "
                            "Values are percentage points before costs. Scoring starts at 4:16 p.m. Eastern.")
                 if paired["status"] == "scored":
                     st.metric("Minute collector minus trader",f"{paired['mean_pp']:+.3f} pp")
+                    order = paired["timing"]
+                    st.caption(f"Minute collector first in {order['minute_first']} cases, trader first in "
+                               f"{order['trader_first']}, same minute in {order['ties']}.")
+                    if order["earlier_pp"] is None:
+                        st.info("All receipt minutes matched. There was no timing difference to test.")
+                    else:
+                        st.caption(f"Across different receipt minutes, the earlier signal averaged "
+                                   f"{order['earlier_pp']:+.3f} pp and the later one averaged "
+                                   f"{order['later_pp']:+.3f} pp relative to SPY in the predicted direction. "
+                                   "These are hypothetical scores before costs.")
                     st.dataframe(paired["rows"],hide_index=True)
                     st.caption("Same-minute receipts use the same prices. This single session cannot establish an edge.")
                 else:

@@ -346,3 +346,9 @@ During the 24-hour study the local watchdog checks for the independent
 minute collector and restarts it if missing. It waits at least three
 minutes between launch attempts while running. Missed observations
 remain gaps because later downloads cannot establish arrival times.
+
+The dashboard also reports a secondary timing comparison. For each
+matched ticker with different receipt minutes, assign the two scores
+to earlier and later regardless of collector. Average each group over
+the same tickers. If all receipt minutes tie, timing is untested.
+The primary collector comparison still includes ties.

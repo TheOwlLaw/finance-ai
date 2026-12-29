@@ -61,6 +61,26 @@ def replay(pairs,raw):
     return rows
 
 
+def timing(pairs, rows):
+    """Separate actual receipt order from collector identity."""
+    earlier = []
+    later = []
+    minute_first = 0
+    for row in rows:
+        item = pairs[row["symbol"]]
+        a,b = (parse_timestamp(item[k]) for k in ("minute","trader"))
+        if a == b:
+            continue
+        minute_first += int(a < b)
+        early,late = ("minute","trader") if a < b else ("trader","minute")
+        earlier.append(row[early])
+        later.append(row[late])
+    return dict(minute_first=minute_first,trader_first=len(earlier)-minute_first,
+                ties=len(rows)-len(earlier),
+                earlier_pp=mean(earlier) if earlier else None,
+                later_pp=mean(later) if later else None)
+
+
 def report(root,database,write=False):
     now = utc_now()
     if now<DUE:
@@ -88,7 +108,7 @@ def report(root,database,write=False):
     rows = replay(pairs,saved["raw"])
     if rows!=saved["rows"]:
         raise ValueError("Score mismatch")
-    return dict(status="scored" if rows else "no matched receipts",rows=rows,
+    return dict(status="scored" if rows else "no matched receipts",rows=rows,timing=timing(pairs,rows),
                 mean_pp=mean(r["difference"] for r in rows) if rows else None)
 
 

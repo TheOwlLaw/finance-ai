@@ -60,3 +60,15 @@ class PairedNews(TestCase):
             selection.return_value = {}
             with self.assertRaises(ValueError):
                 study.report(root,None)
+
+    def test_earlier_is_not_always_the_minute_collector(self):
+        from analysis.tagged_outcome import timing
+        a,b = OPEN.isoformat(), (OPEN+MIN).isoformat()
+        pairs = {s:dict(minute=x,trader=y) for s,x,y in
+                 [("A",a,b),("B",b,a),("C",b,b)]}
+        rows = [dict(symbol=s,minute=x,trader=y) for s,x,y in
+                [("A",-1,-3),("B",-5,-2),("C",8,8)]]
+        self.assertEqual(timing(pairs,rows),dict(minute_first=1,trader_first=1,
+                         ties=1,earlier_pp=-1.5,later_pp=-4))
+        self.assertIsNone(timing(pairs,rows[2:])["earlier_pp"])
+        self.assertIsNone(timing({},[])["later_pp"])
