@@ -37,3 +37,28 @@ class SelectionTests(TestCase):
         r["Pick net vs SPY (pp)"] = 1
         with self.assertRaises(ValueError):
             attribution([r])
+
+
+class StrongerLeadsTests(TestCase):
+    def test_paired_daily_comparison_at_fee_boundary(self):
+        from analysis.news_selection import stronger_leads
+        calls = [row("A",2),row("B",-1),row("C",4,False),row("D",1,day="b")]
+        for r,x in zip(calls,[.2001,.2,-.1,.01]):
+            r["Signal (pp)"] = x
+        result = stronger_leads(calls+[{"Status":"Unpaired"}])
+        self.assertEqual(result["kept"],1)
+        self.assertEqual(result["mixed"],1)
+        self.assertAlmostEqual(result["score"],1/3)
+        self.assertAlmostEqual(result["delta"],-1/3)
+        self.assertAlmostEqual(result["selection"],.25)
+
+    def test_no_inference_when_no_mixed_days(self):
+        from analysis.news_selection import stronger_leads
+        r = row("A",1,False)
+        r["Signal (pp)"] = 0
+        self.assertIsNone(stronger_leads([r])["selection"])
+        self.assertIsNone(stronger_leads([]))
+        for x in (float("nan"),.5):
+            r["Signal (pp)"] = x
+            with self.assertRaises(ValueError):
+                stronger_leads([r])

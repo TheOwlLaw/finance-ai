@@ -54,3 +54,39 @@ def historical():
 
 if __name__=="__main__":
     print(historical())
+
+
+
+def strong_pick(row):
+    return row["Ticker"] if row["Signal (pp)"] > 0.20 else "SPY"
+
+
+def stronger_leads(rows):
+    """Fixed before the Dec 30 study. Use the published four-decimal signal."""
+    original = attribution(rows)
+    if not original:
+        return None
+    days = {}
+    kept = 0
+    for r in rows:
+        if r["Status"] != "Measured":
+            continue
+        x = r["Signal (pp)"]
+        stock = r["Pick"] == r["Ticker"]
+        if not isfinite(x) or (x != 0 and (x > 0) != stock):
+            raise ValueError("Inconsistent signal")
+        keep = strong_pick(r) == r["Ticker"]
+        kept += keep
+        days.setdefault(r["Session"], []).append(
+            (stock, keep, r["Pick net vs SPY (pp)"]))
+    scores, controls = [], []
+    mixed = 0
+    for calls in days.values():
+        count = sum(s for s, _, _ in calls)
+        selected = sum(k for _, k, _ in calls)
+        mixed += 0 < selected < count
+        scores.append(mean(v if k else 0 for _, k, v in calls))
+        controls.append(mean(v for _, _, v in calls) * selected / count if count else 0)
+    score = mean(scores)
+    return dict(score=score, kept=kept, delta=score-original["actual"], mixed=mixed,
+                selection=score-mean(controls) if mixed else None)

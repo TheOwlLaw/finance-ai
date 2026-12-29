@@ -195,6 +195,18 @@ def news_selection_panel(forecasts):
         return
     st.caption(f"Stock picks on {result['stocks']} of {result['measured']} measured calls. "
                f"Choosing SPY for every call gives a zero gap.")
+    from analysis.news_selection import stronger_leads
+    trial = stronger_leads(forecasts)
+    st.write(f"**Stronger leads vs SPY** {trial['score']:+.4f} pp per scored day "
+             f"({trial['delta']:+.4f} pp vs original)")
+    st.caption(f"Keeping only displayed leads above 0.20 pp retains {trial['kept']} of "
+               f"{result['stocks']} measured stock picks. Other calls hold SPY. Research only.")
+    if trial["mixed"]:
+        st.caption(f"Compared with randomly keeping the same number of original picks each day, "
+                   f"the filter adds {trial['selection']:+.4f} pp per scored day. "
+                   f"Only {trial['mixed']} days have both retained and dropped picks. Timing may differ.")
+    else:
+        st.caption("No day has both retained and dropped stock picks yet. The effect of choosing stronger leads is unresolved.")
     if result["selection"] is None:
         st.caption("No simultaneous group has both stock and SPY picks yet. Stock selection cannot be separated from how often the model chose SPY.")
         return
@@ -808,6 +820,10 @@ def panel(path, root):
                 if average is not None:
                     st.metric("Average gap vs SPY on scored days",f"{average:+.4f} pp")
                 if forecasts:
+                    from analysis.news_selection import strong_pick
+                    for call in forecasts:
+                        if "Signal (pp)" in call:
+                            call["Strong lead pick"] = strong_pick(call)
                     news_selection_panel(forecasts)
                     st.dataframe(pd.DataFrame(forecasts),hide_index=True,width="stretch")
                 if coverage:
