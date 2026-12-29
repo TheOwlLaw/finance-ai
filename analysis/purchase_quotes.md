@@ -27,3 +27,21 @@ quotes cannot establish fills or available fractional execution.
 
 Run python -m analysis.purchase_quotes after the receipt replay with
 historical quote access. This leaves the registered forward score unchanged.
+
+## Does one later attempt help?
+
+Run `python -m analysis.purchase_retry` for an exploratory retry at 10 a.m.
+Eastern. Only rejected names may enter then. Keep each original weight
+and measure SPY from 9:37 a.m. throughout. Apply the same spread, timing,
+exit and cost checks as above.
+
+| December 2026 | Extra eligible stocks | Original gap (pp) | With retry (pp) |
+| --- | ---: | ---: | ---: |
+| 17 | 0 | -1.138 | -1.138 |
+| 23 | 3 | +0.369 | +0.509 |
+| 24 | 1 | -0.554 | -0.584 |
+| Daily mean | | -0.441 | -0.404 |
+
+Eligibility rose from 6 to 10 of 15. All of the net improvement depended
+on December 23. The basket still trailed SPY, so the forward test retains
+its original entry time.

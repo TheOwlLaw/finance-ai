@@ -40,6 +40,16 @@ def bar_comparison(day, names, minutes, prices, rejected):
                 filtered_pp=mean(cash if s in rejected else scores[s][7] for s in names))
 
 
+def snapshot(root, key, market, names, t):
+    path = root/("quotes-"+key+t.strftime("-%Y%m%d-%H%M%S.json"))
+    if not path.exists():
+        store(path,dict(time=t.isoformat(),names=names,quotes=latest(market,t,names)))
+    data = load(path)
+    if data["names"]!=names or data["time"]!=t.isoformat():
+        raise ValueError("Quote sample changed")
+    return {s:normalize(data["quotes"].get(s)) for s in names+["SPY"]}
+
+
 def run():
     root,key,source,groups = sample()
     market = clients()[1]
@@ -52,13 +62,7 @@ def run():
         entry = stamp(day,"open")+timedelta(minutes=7)
         end = stamp(day,"close")-timedelta(seconds=5)
         def point(t):
-            path = root/("quotes-"+key+t.strftime("-%Y%m%d-%H%M%S.json"))
-            if not path.exists():
-                store(path,dict(time=t.isoformat(),names=names,quotes=latest(market,t,names)))
-            data = load(path)
-            if data["names"]!=names or data["time"]!=t.isoformat():
-                raise ValueError("Quote sample changed")
-            return {s:normalize(data["quotes"].get(s)) for s in names+["SPY"]}
+            return snapshot(root, key, market, names, t)
         result = evaluate(names,entry,end,point(entry),point(end))
         prices = {s:daily_prices(v) for s,v in source["raw"].items()}
         minutes = load(root/("window-"+key+"-"+date+".json"))["minutes"]

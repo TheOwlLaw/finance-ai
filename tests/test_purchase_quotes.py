@@ -31,3 +31,20 @@ class PurchaseQuotes(TestCase):
         prices = {s:{d["date"]:dict(c=102)} for s in minutes}
         result = bar_comparison(d,["ABC"],minutes,prices,["ABC"])
         self.assertAlmostEqual(result["filtered_pp"],-2)
+
+    def test_retry_preserves_weights_and_original_benchmark(self):
+        from analysis.purchase_retry import compare
+        retry = self.a + timedelta(minutes=23)
+        self.first["XYZ"] = {"error":"unavailable"}
+        self.last["XYZ"] = dict(self.last["ABC"], bid=102, ask=102.1)
+        second = {s:dict(time=(retry-timedelta(seconds=1)).isoformat(),bid=p,ask=p+.1)
+                  for s,p in (("ABC",80),("XYZ",100),("SPY",110))}
+        def check():
+            return compare(["ABC","XYZ"], self.a, retry, self.b, self.first, second, self.last)
+        row = check()
+        self.assertEqual(row["added"],1)
+        self.assertAlmostEqual(row["retry_pp"],50*((100+102)/100.1*.999/1.001-2))
+        self.last["XYZ"] = {"error":"unavailable"}
+        self.assertIsNone(check()["retry_pp"])
+        second["XYZ"] = {"error":"unavailable"}
+        self.assertEqual(check()["retry_pp"],row["base_pp"])
