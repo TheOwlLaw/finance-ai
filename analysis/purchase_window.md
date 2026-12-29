@@ -1,0 +1,30 @@
+# Reported official purchases during the paper entry window
+
+Exploratory replay of 17 purchase headlines received December 16 to 23,
+2026 UTC. These secondary reports arrived over six hours after publication
+and fall outside the registered study. After seven-day ticker deduplication
+the sample contains 15 stocks across three sessions. Use the first open
+at least 15 minutes after local receipt. Never assume access on trade date.
+
+Equal-weight stocks within each day and days within the sample. Compare
+adjusted minute opens to daily closes against concurrent SPY, charging
+10 basis points each way to stocks only. Four stocks lack some minute
+bars. Of ten offsets tested, only three have prices for all names and SPY
+across every day. Freeze those offsets before removing any stock.
+
+| Minutes after open | Mean gap vs SPY in percentage points |
+| --- | ---: |
+| 0 (daily open reference) | +0.224 |
+| 7 | +0.302 |
+| 9 | +0.275 |
+| 11 | +0.297 |
+
+Averaging the three complete offsets gives +0.228 on December 17,
++1.313 on December 23 and -0.667 on December 24. The overall mean
+of +0.291 stays positive when dropping any one stock, but falls to
+-0.220 without December 23. The offsets reuse the same trading days.
+Minute opens are hypothetical and do not guarantee execution.
+
+Keep this rule out of trading. Three dates cannot establish an advantage.
+Run python -m analysis.purchase_delay followed by python -m analysis.purchase_window
+with the local research ledger and historical market data access.
