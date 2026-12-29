@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch, Mock
 
-from analysis.late_purchases import START, select, session, report, score, stamp
+from analysis.late_purchases import START, select, session, report, score, stamp, review
 
 
 class LatePurchases(TestCase):
@@ -12,7 +12,7 @@ class LatePurchases(TestCase):
     cutoff = START+timedelta(hours=19)
 
     def row(self, hour):
-        return dict(symbol="ABC",url="https://example.org/"+str(hour),
+        return dict(symbol="ABC",speaker="Rep. Example",url="https://example.org/"+str(hour),
                     observed=(START+timedelta(hours=hour)).isoformat(),published=START.isoformat())
 
     def test_boundary_and_repeat(self):
@@ -36,13 +36,22 @@ class LatePurchases(TestCase):
             def run(now):
                 clock.return_value=now
                 broker.clock.return_value={"timestamp":now.isoformat()}
-                return session(Path(tmp),self.day,START,self.cutoff,now,True)
+                return session(Path(tmp)/"research_runs/late-purchases-v1",self.day,START,self.cutoff,now,True)
             self.assertEqual(run(self.cutoff)[0],"pending")
             due=stamp(self.day,"close")+timedelta(minutes=16)
             self.assertAlmostEqual(run(due)[1],101*.999/1.001-100)
             self.assertEqual(run(due)[0],"scored")
             source.assert_called_once()
             market.daily_bars_batch.assert_called_once()
+            with patch("analysis.late_purchases.schedule",return_value=[(self.day,self.cutoff)]):
+                rows, details = review(Path(tmp),None)
+                self.assertEqual(details[0]["Ticker"],"ABC")
+                self.assertAlmostEqual(details[0]["Gap vs SPY (pp)"],rows[0]["gap_pp"])
+                source.return_value = [self.row(11)]
+                rows, details = review(Path(tmp),None)
+                self.assertEqual(rows[0]["status"],"receipt mismatch")
+                self.assertIsNone(rows[0]["gap_pp"])
+                self.assertFalse(details)
             market.adjusted_minutes_batch.return_value["ABC"]=[]
             with self.assertRaises(ValueError):
                 score(self.day,["ABC"],dict(minutes=market.adjusted_minutes_batch.return_value,daily=market.daily_bars_batch.return_value))

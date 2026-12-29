@@ -327,6 +327,12 @@ def panel(path, root):
         st.warning("Stop requested. Positions may remain open until the worker can process exits.")
     if held:
         st.warning("Safety hold · " + str(control["reason"]))
+        if control.get("reason") == "official provider health failure":
+            from .trial_monitor import provider_hold_detail
+            try:
+                st.caption(provider_hold_detail(path))
+            except (OSError, sqlite3.Error):
+                st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
     main, side = st.columns([2, 1], gap="medium")
@@ -349,8 +355,9 @@ def panel(path, root):
                 request_trial_stop(db, TRIAL)
                 st.rerun()
         st.divider()
-        show_selection(root, snap, runtime, step)
-        if (step.get("next_open") and report["status"] == "armed"
+        if not (held or pause):
+            show_selection(root, snap, runtime, step)
+        if (not held and not pause and step.get("next_open") and report["status"] == "armed"
                 and not report.get("first_session") and runtime["status"] == "running"
                 and awaiting_entry(snap["orders"])):
             st.write("**Next entry window**")

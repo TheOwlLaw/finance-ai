@@ -49,13 +49,18 @@ def render(database: Path, project_root=None):
         with st.expander("Late purchase reports vs SPY"):
             st.caption("Research only. Reports received over six hours after publication. Entry seven minutes after open, exit at close. Stock costs are 0.10% each way. Empty days may reflect gaps in coverage.")
             try:
-                from analysis.late_purchases import report as late_report
-                rows = late_report(project_root)
+                from analysis.late_purchases import review as late_review
+                rows, details = late_review(project_root, database)
                 scored = [r["gap_pp"] for r in rows if r["status"] == "scored"]
                 st.metric("Mean gap vs SPY", f"{sum(scored)/len(scored):+.3f} pp" if scored else "Awaiting scores")
                 st.caption(f"{len(scored)} of {len(rows)} sessions scored. Gaps are in percentage points.")
                 st.dataframe(rows, hide_index=True)
-            except (ImportError, OSError, KeyError, ValueError):
+                if any(r["status"] == "receipt mismatch" for r in rows):
+                    st.warning("Some baskets differ from the news archive and are excluded from the mean.")
+                if details:
+                    st.dataframe(details, hide_index=True, column_config={
+                        "Source": st.column_config.LinkColumn(display_text="Review")})
+            except (ImportError, OSError, KeyError, ValueError, TypeError, sqlite3.Error):
                 st.warning("Late purchase study unavailable.")
     with st.expander("News search activity"):
         try:

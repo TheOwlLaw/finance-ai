@@ -120,6 +120,41 @@ def report(root, write=False):
     return rows
 
 
+def review(root, database):
+    """Replay registered receipts and show only reproducible basket scores."""
+    rows = report(root)
+    folder = root/"research_runs/late-purchases-v1"
+    lower, sources, details = START, None, []
+    windows = [(day, c) for day,c in schedule(root) if c > START]
+    for row, (day, cutoff) in zip(rows, windows, strict=True):
+        start, lower = lower, cutoff
+        if row["status"] not in ("pending","due","scored","empty"):
+            continue
+        if sources is None:
+            sources = reports(database, purchase)
+            lookup = {digest(r):r for r in sources}
+        date = day["date"]
+        call = load(folder/(date+".call.json"))
+        expected = select(sources,start,cutoff)
+        if call["records"] != expected or parse_timestamp(call["checked"]) > utc_now():
+            row.update(status="receipt mismatch", gap_pp=None)
+            continue
+        parts = {}
+        if row["status"] == "scored":
+            saved = load(folder/(date+".result.json"))
+            if saved["call"] != digest(call):
+                raise ValueError("Changed call")
+            parts = {s:score(day,[s],saved["raw"]) for s in expected}
+            if abs(mean(parts.values())-row["gap_pp"]) > 1e-10:
+                raise ValueError("Component mismatch")
+        for symbol, key in sorted(expected.items()):
+            r = lookup[key]
+            details.append({"Session":date, "Ticker":symbol, "Reported buyer":r["speaker"],
+                            "Received UTC":r["observed"], "Registered UTC":call["checked"],
+                            "Gap vs SPY (pp)":parts.get(symbol), "Source":r["url"]})
+    return rows, details
+
+
 if __name__ == "__main__":
     while utc_now() < parse_timestamp("2027-02-04T00:00:00Z"):
         rows = report(Path.cwd(), True)
