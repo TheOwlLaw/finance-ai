@@ -207,12 +207,15 @@ def commodity_panel(project_root):
 
 def settlement_panel(database_path, project_root):
     from .official_deals import settlements
+    feeds = {}
+    now = utc_now()
     with st.expander("SEC enforcement headlines"):
         from analysis.sec_direct import report as sec_report
         try:
-            now = utc_now()
             last,newest,count,news,results = sec_report(Path(project_root),now)
             if last and newest:
+                if (now-last).total_seconds()<=2700:
+                    feeds["SEC"] = results
                 st.caption(f"Last scan {local_time(last.isoformat())} · {count} distinct releases · Latest publication {local_time(newest.isoformat())}")
                 if (now-last).total_seconds()>2700:
                     st.warning("The SEC scan is more than 45 minutes old.")
@@ -231,9 +234,10 @@ def settlement_panel(database_path, project_root):
     with st.expander("FTC enforcement headlines"):
         from analysis.ftc_direct import report as ftc_report
         try:
-            now = utc_now()
             last,count,news,results = ftc_report(Path(project_root),now)
             if last:
+                if (now-last).total_seconds()<=2700:
+                    feeds["FTC"] = results
                 st.caption(f"{count} distinct releases reviewed through {local_time(last.isoformat())}. The first scan is a baseline. Only new same-day reports naming one tracked company qualify.")
                 if (now-last).total_seconds()>2700:
                     st.caption("The last feed check is more than 45 minutes old.")
@@ -264,8 +268,8 @@ def settlement_panel(database_path, project_root):
         try:
             from analysis.settlement_quotes import report
             from analysis.settlement_timing import CASE_URL, comparison
-            now = utc_now()
             rows = report(Path(project_root),records,now)
+            feeds["White House"] = rows
             timing = comparison(Path(project_root),records,now)
             if timing:
                 st.markdown(f"Google’s [FTC case record]({CASE_URL}) is dated Dec 16, 2026. The White House recap reached the archive after the Dec 17 close.")
@@ -278,6 +282,25 @@ def settlement_panel(database_path, project_root):
                 st.caption("Simulated price returns from the later of 9:35 Eastern or 15 minutes after receipt through five seconds before close. After-hours reports use the next session. Buy at ask, sell at bid, with 0.10% costs each way. The historical example was selected after publication. Other news can affect these returns.")
         except (OSError,ValueError,KeyError,TypeError,ArithmeticError):
             st.warning("Unable to verify the settlement price comparison.")
+    with st.expander("Do enforcement reports predict underperformance?"):
+        from analysis.enforcement_score import combine
+        st.caption("The prediction is that the company will trail both SPY and its sector fund by the closing quote. Research only. A correct prediction does not measure a short trade’s profit.")
+        if len(feeds)!=3:
+            st.caption("Waiting for verified records and recent SEC and FTC scans.")
+            return
+        try:
+            combined,stats = combine(feeds)
+        except (ValueError,KeyError,TypeError):
+            st.warning("Unable to reconcile enforcement observations.")
+            return
+        if combined:
+            st.dataframe(combined[::-1],hide_index=True)
+        else:
+            st.caption("No qualifying forward observations yet.")
+        if stats:
+            st.write(f'{stats["measured"]} measured across {stats["days"]} sessions · {stats["hit"]:.1f}% behind both')
+            st.caption(f'Mean gap vs SPY {stats["spy"]:+.2f} pp · vs sector fund {stats["peer"]:+.2f} pp. Each measured session receives equal weight.')
+        st.caption("One result per stock per session. Earliest eligible entry wins, with ties resolved in SEC, FTC, White House order. Failed quotes stay unscored. Recaps on later dates may involve the same action.")
 
 
 @st.fragment(run_every=15)
