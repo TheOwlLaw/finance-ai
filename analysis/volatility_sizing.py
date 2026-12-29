@@ -22,7 +22,7 @@ def weight(days, bars, symbol):
     return min(1., risk("SPY")/asset) if asset else 1.
 
 
-def simulate(days, bars, schedule, bps):
+def simulate(days, bars, schedule, bps, *, closes=None):
     if not days or days[0] not in schedule or not 0 <= bps < 10000:
         raise ValueError("Invalid schedule or fee")
     cash, units, held, peak, drawdown = 1., 0., None, 1., 0.
@@ -46,6 +46,8 @@ def simulate(days, bars, schedule, bps):
                 cash -= change+abs(change)*fee
                 if min(cash,units)<-1e-9:
                     raise ValueError("Leverage or short exposure")
+        if closes is not None:
+            closes.append(cash + (units*bars[held][day]["c"] if held else 0))
         value = cash + (units*bars[held][day]["c"]*(1-fee*(day==days[-1])) if held else 0)
         peak = max(peak,value)
         drawdown = min(drawdown,value/peak-1)
