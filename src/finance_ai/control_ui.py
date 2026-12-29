@@ -713,6 +713,24 @@ def panel(path, root):
                     st.caption("No additional matches.")
             except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
                 st.caption("News receipt archive unavailable.")
+    if (root/"research_runs/delayed-news-v1/lmt-endpoints.json").exists():
+        with st.expander("Separate LMT forecast · December 29"):
+            try:
+                from analysis.news_endpoints import report as endpoints, coverage as endpoint_coverage
+                alternate = endpoints(root)
+                st.write("**Prediction · LMT ahead of SPY** · 10:54 to 11:24 a.m. Central")
+                st.caption(f"Initial gap {alternate['initial']:+.4f} pp. The 10:06 minute was missing. This separate test uses only the observed 10:04 and 10:09 opens. It is excluded from the primary results.")
+                if alternate["status"]=="measured":
+                    st.write(f"LMT minus SPY at midpoints {alternate['price_gap_pp']:+.4f} pp · After the stock spread and 0.10% per fill {alternate['stock_net_pp']:+.4f} pp.")
+                elif alternate["status"]=="unpaired":
+                    st.caption(news_exclusions(alternate))
+                else:
+                    st.caption("Awaiting delayed quotes after 11:40 a.m. Central.")
+                history = endpoint_coverage(root)
+                if history:
+                    st.caption(f"Same time over 20 prior sessions · {history['complete']} complete, {history['interior']} missing only interior prices, {history['missing']} missing an endpoint.")
+            except (OSError, ValueError, KeyError, TypeError):
+                st.warning("Unable to verify the separate LMT forecast.")
     if (root/"research_runs/delayed-news-v1/calendar.json").exists():
         with st.expander("News forecasts · 20 sessions from December 30"):
             try:
