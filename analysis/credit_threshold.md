@@ -35,3 +35,30 @@ arrived late, neither on a required decision date.
 
 Run python -m analysis.credit_threshold with the local historical archives.
 The current reading follows the latest available forward record.
+
+## Does the credit filter transfer to positive SPY returns?
+
+Run `python -m analysis.dbc_positive_credit`. This separate diagnostic
+requires a DBC lead and positive 126-session SPY return at the prior
+close. The narrower subset also requires falling DBC and rising SPY over
+21 sessions, as on December 28. Take the earliest eligible next open
+and hold through the 21st close before allowing another entry. Split
+the resulting sequence by whether HYG kept pace with IEI over the five
+sessions through the signal close. Both funds in the return comparison
+pay ten basis points per fill. These are mean DBC gaps versus SPY in
+percentage points per holding period.
+
+| History | Setup | Credit flat or up | Credit down |
+| --- | --- | --- | --- |
+| 2008 to 2016 | Broad | +0.997 (4/5 wins) | +2.245 (2/3 wins) |
+| 2008 to 2016 | Narrow | +4.663 (2/2) | +3.422 (1/1) |
+| 2017 to Dec 18, 2026 | Broad | +0.826 (9/17) | +2.729 (5/8) |
+| 2017 to Dec 18, 2026 | Narrow | +0.579 (5/8) | -3.709 (0/2) |
+
+For a separate timing check, split all narrow candidate dates by credit
+sign before selecting disjoint periods. In recent history the maximum
+was nine periods per group. Across all maximum-size selections the
+flat or up mean ranged from -0.713 to +2.262 points. The down mean
+ranged from +0.076 to +1.093 points. These groups can overlap each
+other. The apparent advantage depends on timing and the narrow filter.
+Leave the registered credit rule and paper orders unchanged.
