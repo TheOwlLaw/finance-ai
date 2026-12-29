@@ -841,6 +841,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                                "Missing":", ".join(r["missing"])} for r in moves],hide_index=True)
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("Rejected stock price comparison unavailable.")
+        if st.checkbox("Compare reported insider purchase sizes",key="form4_size_comparison"):
+            try:
+                from analysis.form4_amounts import audit as amount_review
+                sizes = amount_review(Path(project_root))
+                if sizes:
+                    st.caption("Rejected stocks only. Group each session by total direct purchase value or the largest single filing per company. Groups use the median before removing missing prices. Exact median values are excluded from both groups.")
+                    st.dataframe([{"Session":r["day"],"Measure":r["method"],
+                                   "Above median vs SPY (pp)":r["high"],"Below median vs SPY (pp)":r["low"],
+                                   "Larger won":r["wins"],"Smaller won":r["losses"],
+                                   "Missing pairs":r["missing"]} for r in sizes],hide_index=True)
+                    st.caption("Pairs compare stocks on the same day and share observations. Ties are excluded. These price moves exclude costs and cannot establish executable returns.")
+                else:
+                    st.caption("Waiting for a session with multiple rejected stocks.")
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):
+                st.caption("Unable to verify filing amounts.")
         screen_path = Path(project_root)/screen_root/'latest.json'
         if screen_path.exists():
             try:
