@@ -29,3 +29,25 @@ The dashboard uses the existing paper allocations and the pinned 21-session brok
 Require two verified terminal opening buys on December 29. Identify partial allocations and withhold the score if the portfolio changes during the period. The dashboard reports DBC minus SPY, so a negative result favors the alternate rule. This is one comparison shared with the main paper trial.
 
 A supplemental comparison replays ordinary cash distributions with ex-dates after entry and through January 28 against actual opening quantities. Hold gross accruals in cash. These estimates cannot change paper buying power or the price score. After the closing quotes are eligible, the read-only monitor archives corporate actions once per UTC day while running through March 19. The dashboard labels the latest successful check because records may arrive late. A split, ambiguous payment or other unsupported action in the provider response withholds the comparison for review. A request failure may leave an older dated estimate visible.
+
+## Does the timing help at fixed exposure?
+
+Run python -m analysis.leader_session_controls. Within each offset, move
+one SPY substitution to another block where the same fund won and was
+held. Enumerate every such exchange preserving buy and sale counts.
+Each alternative spends exactly the same number of sessions in each
+fund and cash. Unlike the 63-session trials, this uses a continuous
+portfolio of complete 21-session blocks at 10 bp per fill.
+
+| Period | Annualized gap vs median swap (pp) | Offsets ahead / 21 | Annualized gap vs SPY (pp) | Swaps beaten | Median swaps |
+|---|---:|---:|---:|---:|---:|
+| Aug 2006 to Dec 2016 | -0.138 | 0 | -0.519 | 38.7% | 101 |
+| Jul 2017 to Dec 2022 | +0.058 | 13 | -3.368 | 51.9% | 37 |
+| Jan 2023 to Dec 28, 2026 | +0.753 | 18 | +5.388 | 61.5% | 25 |
+| Jul 2017 to Dec 28, 2026 | +0.054 | 16 | +0.364 | 52.8% | 99 |
+
+Figures other than counts of offsets are medians across overlapping
+starts. Swaps use hindsight and differ by only two blocks. They measure
+local timing sensitivity, not a deployable alternative or an independent
+significance test. Recent strength reverses in the earliest sample.
+Keep the December 29 disagreement as a prospective test.
