@@ -13,6 +13,9 @@ from finance_ai.tagged_news import archive_path, collect, digest, watchlist
 from finance_ai.timeutils import utc_now, parse_timestamp
 
 START = parse_timestamp("2026-12-29T07:30:00Z")
+OPEN = parse_timestamp("2026-12-29T14:30Z")
+CLOSE = parse_timestamp("2026-12-29T21:00Z")
+MIN = timedelta(minutes=1)
 END = START + timedelta(days=1)
 WINDOW = timedelta(minutes=15)
 PIN = "c8e617aadbda3d7eb1f95ea27b0a98191825af9390b3119a3af239b33241ec42"
@@ -77,13 +80,37 @@ def compare(fast, main, now):
     return dict(**counts,median_lead_seconds=median(leads) if leads else None)
 
 
+def market_minutes(attempts, responses, now):
+    """Independent request slots versus trader receipt minutes, excluding partial minutes."""
+    n = max(0, int((min(now,CLOSE)-OPEN)//MIN))
+    offset = (OPEN-START)//MIN
+    independent = {slot-offset for slot,status in attempts if status=="ok"}
+    trader = {(t-OPEN)//MIN for t in responses if OPEN<=t<CLOSE}
+    rows = []
+    for label,slots in (("Independent starts",independent),("Trader responses",trader),
+                        ("Both",independent & trader)):
+        longest = gap = covered = 0
+        for minute in range(n):
+            if minute in slots:
+                gap = 0
+                covered += 1
+            else:
+                gap += 1
+                longest = max(longest,gap)
+        rows.append({"Record":label,"Minutes":covered,"Elapsed":n,"Longest gap (min)":longest})
+    return rows
+
+
 def audit(root,database,now):
     def connect(path):
         return closing(sqlite3.connect(archive_path(path).resolve().as_uri()+"?mode=ro",uri=True))
     closed = int(max(0,(min(now,END)-START).total_seconds())//60)
     with connect(root/BASE) as db, connect(database) as trader:
-        statuses = [r[0] for r in db.execute("SELECT status FROM attempts WHERE slot<?",(closed,))]
-        return dict(closed=closed,ok=statuses.count("ok"),missing=closed-len(statuses),
+        from finance_ai.news_latency import polls
+        attempts = list(db.execute("SELECT slot,status FROM attempts WHERE slot<?",(closed,)))
+        statuses = [status for _,status in attempts]
+        coverage = market_minutes(attempts,polls(root),now)
+        return dict(market_minutes=coverage,closed=closed,ok=statuses.count("ok"),missing=closed-len(statuses),
                     **compare(receipts(db),receipts(trader),now))
 
 

@@ -853,6 +853,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 timing = minute_audit(root,database_path,utc_now())
                 st.caption(f"{timing['ok']} of {timing['closed']} closed minutes had a complete "
                            f"independent poll. {timing['missing']} had no attempt.")
+                st.markdown("**December 29 regular trading hours**")
+                if timing["market_minutes"][0]["Elapsed"]:
+                    st.table(timing["market_minutes"])
+                    st.caption("Completed minutes only. Independent checks use the start minute of a "
+                               "successful request. Trader checks use the response minute. A check may "
+                               "return no stories. Gaps include any minutes without a logged success.")
+                else:
+                    st.caption("Coverage starts after the first full trading minute at 9:31 a.m. Eastern.")
+                st.markdown("**Article arrivals across the full 24-hour study**")
                 st.table([{"Both timely": timing["both"], "Minute only": timing["minute_only"],
                            "Trader only": timing["trader_only"], "Neither timely": timing["neither"],
                            "Pending": timing["pending"], "Conflicting records": timing["conflict"]}])

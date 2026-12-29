@@ -5,12 +5,10 @@ import sqlite3
 from statistics import mean
 
 from analysis.news_continuation import MIN, score, clients
-from analysis.tagged_minute import BASE, PIN, WINDOW, archive_path, digest, watchlist
+from analysis.tagged_minute import BASE, PIN, WINDOW, OPEN, CLOSE, archive_path, digest, watchlist
 from finance_ai.afternoon_breadth import load
 from finance_ai.timeutils import parse_timestamp, utc_now
 
-OPEN = parse_timestamp("2026-12-29T14:30Z")
-CLOSE = parse_timestamp("2026-12-29T21:00Z")
 DUE = CLOSE+16*MIN
 FILE = BASE.parent/"continuation.json"
 

@@ -38,3 +38,16 @@ class MinuteNews(TestCase):
             clock.return_value = END
             self.assertEqual(capture(Path(temp),market),"outside")
             market._get.assert_called_once()
+
+    def test_session_coverage_uses_distinct_closed_minutes(self):
+        from analysis.tagged_minute import OPEN, CLOSE, MIN, market_minutes
+        offset = (OPEN-START)//MIN
+        attempts = [(offset+i,"ok") for i in (-1,0,3,4,390)]
+        attempts.append((offset+1,"error"))
+        responses = [OPEN-MIN,OPEN,OPEN+MIN/2,OPEN+MIN,OPEN+4*MIN,CLOSE]
+        def counts(now):
+            return [(r["Minutes"],r["Elapsed"],r["Longest gap (min)"])
+                    for r in market_minutes(attempts,responses,now)]
+        self.assertEqual(counts(OPEN-MIN),[(0,0,0)]*3)
+        self.assertEqual(counts(OPEN+4.5*MIN),[(2,4,2),(2,4,2),(1,4,3)])
+        self.assertEqual(counts(CLOSE+MIN),[(3,390,385),(3,390,385),(2,390,385)])
