@@ -161,6 +161,16 @@ def render(database: Path, project_root=None):
                             st.caption(f"The December 29 gap exceeded {lower} of 21 earlier daily gaps.")
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Historical quote comparison unavailable.")
+                    from analysis.disclosed_hold import forward as hold_report
+                    st.caption("Five-session price comparison through January 5. Hold the December 29 basket or re-enter daily against one SPY holding. Distributions excluded.")
+                    try:
+                        held = hold_report(project_root)
+                        if held["status"]=="measured":
+                            st.write(f"Against SPY midpoints, holding returned {held['hold']:+.3f} pp and daily re-entry {held['daily']:+.3f} pp. Holding versus traded SPY returned {held['matched']:+.3f} pp.")
+                        else:
+                            st.caption(held["status"].capitalize())
+                    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+                        st.caption("Five-session evidence unavailable.")
                     render_disclosed_trend(project_root)
                     try:
                         from analysis.disclosed_costs import history as prior_costs, forward as current_costs
