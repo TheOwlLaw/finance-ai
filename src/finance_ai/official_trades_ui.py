@@ -86,6 +86,34 @@ def render(database: Path, project_root=None):
                 if days:
                     st.dataframe(days,hide_index=True,width="stretch")
                     st.caption("Differences in percentage points from five minutes after open to ten minutes before close. ITA and XLI pay spreads and 0.10% per side. SPY uses midpoints without costs.")
+                from analysis.defense_baseline import controls, history, summarize
+                signals = [d for d in days if d["sample"]=="forward" and d["status"] in ("measured","unpaired")]
+                refresh = st.button("Update defense comparison prices",help="Fetch missing quotes for completed sessions without a qualifying report.")
+                if refresh:
+                    try:
+                        controls(project_root,days,n.clients()[1])
+                    except Exception:
+                        st.warning("Could not finish refreshing comparison prices. Showing saved observations.")
+                groups = {"Forward signals":summarize(signals),
+                          "No qualifying report":controls(project_root,days)}
+                try:
+                    groups["Prior full sessions"] = history(project_root)
+                except FileNotFoundError:
+                    st.caption("Historical comparison pending.")
+                table = []
+                for name,data in groups.items():
+                    table.append({"Sample":name,"Sessions":data["total"],"Scored":data["paired"],
+                                  "Beat both":data["wins"],"Mean vs SPY (pp)":data.get("spy",{}).get("avg"),
+                                  "Mean vs XLI (pp)":data.get("industrials",{}).get("avg")})
+                st.dataframe(table,hide_index=True,width="stretch")
+                prior = groups.get("Prior full sessions",{})
+                if prior.get("issues"):
+                    reasons = [f"{reason.replace('first ','Entry ').replace('last ','Exit ')} ({count})"
+                               for reason,count in prior["issues"].items()]
+                    st.caption("Historical quote checks that failed | "+" | ".join(reasons))
+                if prior.get("paired",0)>1:
+                    st.caption(f"Excluding the single best session against SPY, the historical mean was {prior['spy']['omit_best']:+.3f} pp versus SPY.")
+                st.caption("Prior sessions use the same trading hours and costs, regardless of news. Forward comparisons exclude the first session, cooldowns and missed decisions. A missing report can reflect incomplete coverage. Unavailable or misaligned quotes are excluded from averages.")
             except (ValueError,KeyError,TypeError,OSError,sqlite3.Error):
                 st.caption("Unable to verify defense research records.")
         with st.expander("Purchase headlines without tickers"):
