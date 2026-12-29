@@ -35,3 +35,20 @@ The selector beat SPY much less often in trials where SPY finished ahead of QQQ.
 Run python -m analysis.selector_leadership with the local price archives. Within each of 63 starting offsets, take disjoint 63-session trials and group by the higher passive return, excluding benchmark ties. Compute the fraction strictly beating SPY and average return differences per group, then take medians across offsets. Different offsets reuse dates. Ranges measure starting-date sensitivity, not statistical confidence.
 
 In recent SPY-led trials the typical schedule had a positive average gap despite winning less than half the time. The average gap ranged from -0.77 to +2.15 percentage points at 0.10% per fill. A few large wins can dominate the result. Keep QQQ alongside SPY in forward comparisons.
+
+## Can the last month identify when to switch?
+
+Keep the original selector. At each rebalance we tested replacing a QQQ holding with SPY if QQQ had lagged over the previous 21 sessions. After seeing the result we also tested switching after a lead. Both use the 22 closes strictly before the order. Ties leave the selection unchanged.
+
+| History | Cost per fill | Switch after | Original beat SPY | Variant beat SPY | Mean change in affected trials | Positive schedules out of 63 |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 2008 to 2016 | 0.10% | Lag | 54.3% | 41.3% | -0.41 pp | 1 |
+| 2008 to 2016 | 0.10% | Lead | 54.3% | 43.2% | -0.49 pp | 3 |
+| 2018 to 2026 | 0.10% | Lag | 58.1% | 45.6% | -0.97 pp | 0 |
+| 2018 to 2026 | 0.10% | Lead | 58.1% | 51.3% | -0.62 pp | 0 |
+| 2018 to 2026 | 0.30% | Lag | 56.4% | 41.3% | -1.31 pp | 0 |
+| 2018 to 2026 | 0.30% | Lead | 56.4% | 44.1% | -0.96 pp | 0 |
+
+Win rates use all overlapping 63-session trials. Moving into SPY can create a tie. The final column counts starting offsets where the switch improved mean return relative to the original across disjoint trials. The offsets share data. Both variants reduced average returns across every recent schedule, even at the lower cost.
+
+QQQ led by 3.85 percentage points over the 21 sessions ending December 28, 2026. Only the exploratory reverse rule would change the QQQ forecast. Neither rule affects paper orders. Reproduce with python -m analysis.selector_switch.
