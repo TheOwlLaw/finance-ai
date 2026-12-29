@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import timedelta
 import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -30,11 +31,24 @@ def refresh(root, due, opening, now, plan):
     path = root/"logs"/opening.strftime("entry-%Y%m%d.log")
     path.parent.mkdir(exist_ok=True)
     if path.exists():
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        text = path.read_text(encoding="utf-8-sig")
+        lines = text.splitlines()
+        # A malformed header cannot establish the session. Never guess its dates.
+        if not lines:
+            raise ValueError("Missing session header")
         header = json.loads(lines[0])
         if parse_timestamp(header["due"]) != due or parse_timestamp(header["opening"]) != opening:
             raise ValueError("Different session")
-        if len(lines)>1 and lines[-1].startswith("{"):
+        has_report = len(lines)>1 and lines[-1].startswith("{")
+        if has_report:
+            try:
+                json.loads(lines[-1])
+            except json.JSONDecodeError:
+                # Keep a torn tail for audit. Never reuse the preceding pass.
+                if text.endswith("\n"):
+                    raise
+                has_report = False
+        if has_report:
             note, preview = readiness(root,opening.isoformat(),now,plan)
             last = parse_timestamp(json.loads(lines[-1])["checked"])
             if preview and (now < opening-timedelta(minutes=10) or last >= opening-timedelta(minutes=10)):
@@ -50,8 +64,14 @@ def refresh(root, due, opening, now, plan):
         return "done"
     if not now <= checked < opening:
         return "expired"
-    with path.open("a",encoding="utf8") as f:
-        print(json.dumps(dict(checked=checked.isoformat(),**result)),file=f)
+    # A missing final newline must never fuse two broker reports.
+    with path.open("a+b") as f:
+        f.seek(-1, os.SEEK_END)
+        separator = b"" if f.read(1)==b"\n" else b"\n"
+        payload = json.dumps(dict(checked=checked.isoformat(),**result)).encode("ascii")
+        f.write(separator+payload+b"\n")
+        f.flush()
+        os.fsync(f.fileno())
     readiness(root,opening.isoformat(),checked,plan)
     return result["status"]
 

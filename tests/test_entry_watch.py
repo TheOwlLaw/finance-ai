@@ -43,3 +43,39 @@ class EntryWatch(TestCase):
             self.assertEqual(check(opening-timedelta(minutes=6)),"current")
             self.assertEqual(check(opening),"outside")
             self.assertEqual(inspect.call_count,3)
+
+    @patch("analysis.entry_watch.utc_now")
+    @patch("analysis.entry_watch.inspect")
+    def test_interrupted_report_requires_fresh_check(self,inspect,clock):
+        from finance_ai.entry_report import readiness
+        due,opening = upcoming(self.days,self.now)
+        clock.return_value = self.now
+        inspect.return_value = dict(status="preflight_passed",signal_session="2026-12-24",
+                                    next_open=opening.isoformat(),quote="pending_entry_window",failed=[],target="DBC")
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            refresh(root,due,opening,self.now,self.plan)
+            path = root/"logs/entry-20261228.log"
+            original = path.read_bytes()+b'{"checked":'
+            path.write_bytes(original)
+            inspect.return_value = dict(inspect.return_value,status="preflight_blocked",failed=["execution_enabled"])
+            self.assertEqual(refresh(root,due,opening,self.now,self.plan),"preflight_blocked")
+            self.assertTrue(path.read_bytes().startswith(original+b"\n"))
+            note,preview = readiness(root,opening.isoformat(),self.now,self.plan)
+            self.assertEqual(note[0],"warning")
+            self.assertIsNone(preview)
+            self.assertEqual(inspect.call_count,2)
+
+    @patch("analysis.entry_watch.inspect")
+    def test_wrong_session_and_corrupt_complete_record_fail_closed(self,inspect):
+        import json
+        due,opening = upcoming(self.days,self.now)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"logs").mkdir()
+            path = root/"logs/entry-20261228.log"
+            for date,tail in [(opening+timedelta(days=1),""),(opening,'{"checked":\n')]:
+                path.write_text(json.dumps(dict(due=due.isoformat(),opening=date.isoformat()))+"\n"+tail)
+                with self.assertRaises(ValueError):
+                    refresh(root,due,opening,self.now,self.plan)
+            inspect.assert_not_called()
