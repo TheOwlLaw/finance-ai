@@ -49,6 +49,21 @@ def render_sector(root):
             st.caption(f"{stats['pending']} pending · {stats['missed']} missed · {stats['unusable']} unusable. A search can miss real news. This test does not predict direction or submit trades.")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("No verified daily comparison available.")
+    with st.expander("Does switching to SPY on chip news help?"):
+        from analysis.chip_rotation import report as rotation
+        st.caption("Simulated intraday returns from 9:35 am Eastern to five seconds before close. The stronger fund over 20 sessions is the baseline. The news rule holds SPY on fresh headline days. Both pay the spread and 10 basis points per fill.")
+        try:
+            data = rotation(root)
+            results = data["results"]
+            if results:
+                for col,k,label in zip(st.columns(3),("strategy","trend","spy"),("News rule","Trend alone","Intraday SPY")):
+                    col.metric(label,f"{results[k]:+.3f}%")
+                st.caption(f"Compounded across {results['measured']} measured sessions. News changed the selection on {results['changed']} days.")
+            else:
+                st.caption("No measured returns yet.")
+            st.caption(f"{data['pending']} pending · {data['missing']} failed quote checks. Excludes overnight returns. No orders submitted.")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.warning("Could not verify the sector rotation comparison.")
     with st.expander("Chip export news · December 29"):
         from analysis.chip_attention_dec29 import CALL, ROOT, PIN as pin29, outcome
         try:

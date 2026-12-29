@@ -28,13 +28,26 @@ class DailyChipTests(TestCase):
               review=[dict(title="Trump chip export restrictions - Wire",published="Wed, 30 Dec 2026 13:55:00 GMT")])
         with TemporaryDirectory() as tmp:
             root = c.Path(tmp)
+            c.publish(root/c.ROOT/"calendar.json",days)
             for _ in range(2):
                 self.assertEqual(c.cycle(root,days,market)["pending"],1)
             fetch.assert_called_once()
+            from analysis.chip_rotation import report
+            path = root/c.ROOT/"2026-12-30.json"
+            self.assertEqual(c.load(path)["targets"],["SPY","SOXX"])
+            self.assertEqual(report(root,market)["pending"],1)
+            market._get.assert_not_called()
             clock.return_value = c.parse_timestamp("2026-12-30T21:15Z")
             self.assertEqual(c.cycle(root,days,market)["pending"],1)
             clock.return_value += timedelta(minutes=1)
             self.assertEqual(c.cycle(root,days,market)["headline"],[1,1])
             self.assertEqual(c.cycle(root,days)["headline"],[1,1])
             self.assertEqual(market.daily_bars_batch.call_count,2)
+            market._get.side_effect = [dict(quotes=[dict(t="2026-12-30T"+t+"Z",bp=99.99,ap=100,
+                                                        bs=1,**{"as":1})])
+                                       for t in ("14:34:59","20:59:54") for _ in range(2)]
+            data = report(root,market)
+            self.assertEqual(data["results"]["changed"],1)
+            self.assertEqual(data,report(root))
+            self.assertEqual(market._get.call_count,4)
             self.assertEqual(c.cycle(root/"empty",days,market)["missed"],1)

@@ -23,11 +23,13 @@ def bucket(report):
 
 
 def verify(call,day,days):
+    from analysis.chip_rotation import targets
     start,end = window(day)
     if (call["day"]!=day or call["days"]!=days or len(days)!=20 or days!=sorted(set(days))
             or days[-1]>=day["date"] or not FIRST<=day["date"]<=LAST
             or not start<=parse_timestamp(call["report"]["observed"])<=parse_timestamp(call["registered"])<end
             or bucket(call["report"])!=call["group"]
+            or (call["group"]!="unusable" and call["targets"]!=list(targets(call)))
             or median(gaps(call["baseline"],days))!=call["threshold"]):
         raise ValueError("Invalid daily chip forecast")
 
@@ -61,6 +63,9 @@ def cycle(root,calendar,market=None):
             report = fetch(QUERY,classify)
             call = dict(day=day,days=days,baseline=raw,threshold=median(gaps(raw,days)),
                         registered=utc_now().isoformat(),report=report,group=bucket(report))
+            if call["group"]!="unusable":
+                from analysis.chip_rotation import targets
+                call["targets"] = list(targets(call))
             verify(call,day,days)
             publish(path,call)
         if not path.exists():
