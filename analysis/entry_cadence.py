@@ -40,9 +40,34 @@ def replay(flags, windows):
     return counts, waits
 
 
+def sequential(flags,control,windows,lag):
+    """Screen the second quote after the first eligible pair, never re-enter DBC."""
+    if lag<0 or len(flags)!=len(control):
+        raise ValueError("Invalid quote timing")
+    counts = Counter()
+    for offsets in windows:
+        if list(offsets)!=sorted(set(offsets)) or any(t<0 for t in offsets):
+            raise ValueError("Invalid poll sequence")
+        first = next((t for t in offsets if t<len(flags) and flags[t]=="pass"),None)
+        if first is None:
+            counts["no_pair"] += 1
+            continue
+        check = first+lag
+        if check>=len(control):
+            counts["too_late"] += 1
+        elif isinstance(control[check],datetime):
+            counts["ready"] += 1
+        elif any(check<t<len(control) and isinstance(control[t],datetime) for t in offsets):
+            counts["control_retry"] += 1
+        else:
+            counts["control_unavailable"] += 1
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--through", help="UTC timestamp of last included worker check")
+    parser.add_argument("--include-dec28",action="store_true",help="Include the next archived quote session")
     args = parser.parse_args()
     record = json.loads(Path("logs/goal-paper-session.json").read_text(encoding="utf-8-sig"))
     with Path(record["stderr"]).open(encoding="utf-8-sig", errors="replace") as stream:
@@ -60,8 +85,10 @@ def main():
     age = plan["max_quote_age_seconds"]
     delay = 5
     total, waits = Counter(), []
+    second = {lag:Counter() for lag in (5,30,90)}
+    last_day = "2026-12-28" if args.include_dec28 else "2026-12-24"
     for path in sorted((ROOT/"iex").glob("2026-12-*.json")):
-        if not "2026-12-14" <= path.stem <= "2026-12-24":
+        if not "2026-12-14" <= path.stem <= last_day:
             continue
         start = datetime.fromisoformat(path.stem+"T09:30").replace(tzinfo=NY)
         start += timedelta(minutes=plan["entry_window_start_minutes_after_open"])
@@ -72,12 +99,15 @@ def main():
             if (q["feed"] != "iex" or parse_timestamp(q["start"]) != start-timedelta(seconds=age)
                     or parse_timestamp(q["end"]) != start+timedelta(seconds=seconds)):
                 raise ValueError("Archive mismatch")
-            streams.append(sample(data["quotes"],start,seconds-delay,age-delay,plan["max_spread_bps"]))
+            streams.append(list(sample(data["quotes"],start,seconds-delay,age-delay,plan["max_spread_bps"])))
         flags = list(combine(*streams,plan["max_mark_skew_seconds"]))
         counts, offsets = replay(flags,windows)
         print(path.stem,flags.count("pass"),counts)
+        for lag in second:
+            second[lag].update(sequential(flags,streams[1],windows,lag))
         total.update(counts)
         waits.extend(offsets)
+    print("Second SPY check",second)
     print(total, "median and maximum wait", (median(waits),max(waits)) if waits else None)
 
 

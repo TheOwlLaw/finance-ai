@@ -377,3 +377,21 @@ The median schedule win rate was 50%. Mean gaps ranged from −0.401 to
 changed the median of those means from +0.424 to −0.459 points.
 These overlapping historical comparisons provide weak evidence for
 overriding the December 29 DBC selection. No trial rule changed.
+
+### Sequential quote replay through December 28
+
+Run `python -m analysis.entry_cadence --include-dec28 --through 2026-12-29T08:23:30.370496Z`
+with the matching local paper log and IEX quote archives. Cross 65
+overlapping ten-minute windows derived from 53 overnight worker checks
+with ten historical sessions from December 14 through 28. Preserve a
+five-second age and dispatch allowance. The first paired screen passed
+on the first attempt in 643 of 650 combinations and on retry in seven.
+Median wait was 46 seconds and the maximum was 145.
+
+After the first passing pair, screen SPY again at a fixed delay. If it
+fails, check only SPY at subsequent observed offsets. At delays of 5,
+30 and 90 seconds, respectively 8, 1 and 0 combinations needed another
+check. All found an eligible control quote before the cutoff. These
+overlapping replays assume the worker is awake throughout and the first
+submission succeeded. They do not simulate broker acceptance, changes
+in processing load during trading hours, or actual fill prices.
