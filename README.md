@@ -135,3 +135,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development expectations and [SECURIT
 Run `python -m analysis.world_news_overlap` from the project root with the local research database configured. The read-only report considers closed, valid search pairs. Each normalized headline belongs to the search that first found it, with same-interval ties counted separately.
 
 The report checks all recorded event versions for matching title text in the 24 hours before the pair finished and the next 15 minutes. An unresolved title remains pending until the window closes. A missing match can reflect a different headline for the same story, a collection gap, or filtering. These counts measure coverage and cannot establish predictive value.
+
+On the Paper trial page, expand World news and select **Compare with the trader's recorded headlines**. The full-polling count includes only unmatched titles whose 15-minute follow-up had a successful, nonempty Breaking World News search finish in each five-minute interval. Searches must start and finish inside the follow-up. This checks collection activity without assuming that any particular article was available.

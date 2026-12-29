@@ -58,13 +58,14 @@ def closed_slots(root, now):
     return elapsed, summary(records, elapsed)
 
 
-def render_pairs(root):
+def render_pairs(root, database=None):
     import streamlit as st
     with st.expander("World news | Does a shorter search find fresher headlines?"):
         st.caption("December 29 to 30, 2026 UTC. Every ten minutes the standard RSS search "
                    "and a one-hour search alternate which goes first. Only closed intervals count.")
         try:
-            n, stats = closed_slots(root, utc_now())
+            now = utc_now()
+            n, stats = closed_slots(root, now)
             st.progress(n/COUNT, text=f"{n} of {COUNT} intervals closed")
             st.write(f"Valid pairs {stats['paired']} | Excluded {stats['excluded']} | Missed {stats['missed']}")
             if stats["paired"]:
@@ -86,3 +87,24 @@ def render_pairs(root):
                        "Failed or slow pairs are excluded. Coverage alone does not predict returns.")
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             st.warning("Cannot verify the stored news comparison.")
+
+        if database is not None and st.checkbox("Compare with the trader's recorded headlines"):
+            import sqlite3
+            from .world_news_overlap import audit
+            try:
+                report = audit(root, Path(database), now)
+                st.table([{
+                    "First found by": label,
+                    "Already recorded": row["already_recorded"],
+                    "Within 15 min": row["later_within_15m"],
+                    "Pending": row["pending"],
+                    "Unmatched": row["unmatched_after_15m"],
+                    "Unmatched with full polling": report["unmatched_with_full_polling"][key],
+                } for key, label in (("standard", "Standard"), ("hour", "One-hour"), ("both", "Both"))
+                  for row in [report["first_detection"][key]]])
+                st.caption(f"{report['fully_polled_windows']} of {report['completed_windows']} completed "
+                           "15-minute windows had a successful, nonempty world news poll in every "
+                           "five-minute interval. The last column is a subset of unmatched titles. "
+                           "Exact normalized titles can miss differently worded coverage of the same story.")
+            except (sqlite3.Error, OSError, KeyError, TypeError, ValueError, AttributeError):
+                st.warning("Could not verify the trader's headline history.")

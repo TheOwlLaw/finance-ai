@@ -1061,4 +1061,4 @@ def render(database_path: Path, project_root: Path):
     credit_panel(project_root)
     event_gate_panel(database_path)
     from .world_news_report import render_pairs
-    render_pairs(Path(project_root))
+    render_pairs(Path(project_root), database_path)
