@@ -70,3 +70,21 @@ Use RSP when at least six of eleven sectors outperform SPY from 9:35 a.m. to noo
 The combinations reuse prices and are dependent. The counts describe sensitivity to timing and cannot establish independent replication. The earlier sample was collected retrospectively. No paper decision or prospectively recorded call changed.
 
 Run `python -m analysis.breadth_earlier` with a configured SIP connection to collect the earlier archive, then `python -m analysis.breadth_timing` with both archives available.
+
+## Five-session vote and continuous holdings
+
+At 1 p.m. Eastern, take the majority of the five most recent sector signals, including the noon reading that day. Reconsider the position every five full sessions. Hold overnight and switch only when the majority changes. Each switch sells the previous fund at its bid and buys the new one at its ask. Liquidate at 3:50 p.m. Eastern on the final date. This follows the archive's full sessions, so a five-session interval may span more than a calendar week.
+
+The first four sessions supply the initial observations. Test all five offsets for the first purchase. Compare with holding each benchmark over matching dates, including entry and exit fees of 0.10% each. Medians below are across offsets. Gaps use percentage points of cumulative price return. The combined replay carries holdings across the sample boundary.
+
+| Sample | Median fills | Return | vs SPY | vs RSP | vs QQQ | Offsets beating SPY |
+|---|---:|---:|---:|---:|---:|---:|
+| Earlier 63 | 16 | -4.34% | -6.71 | -3.83 | -2.87 | 0 of 5 |
+| Later 63 | 14 | -9.23% | +0.30 | -8.11 | +4.68 | 3 of 5 |
+| Combined 126 | 30 | -12.94% | -7.35 | -10.96 | -1.77 | 0 of 5 |
+
+Across the combined sample the median gap against SPY was -5.11 pp even without fees. Using the five-day vote instead of the latest signal on the same decision dates cost a median 1.22 pp at 0.10% per fill.
+
+For each offset the code reconciles the log of final strategy wealth divided by SPY wealth. The median contributions in log percentage points were -0.50 during afternoon windows, -3.76 between them, -0.07 from incremental spread and -2.80 from incremental fees. Between-window exposure includes the last ten minutes of the session, overnight moves and the following morning. These separate medians need not sum to the median total. The result does not support switching to the five-session rule.
+
+Run `python -m analysis.breadth_weekly` with both archives.
