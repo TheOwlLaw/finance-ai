@@ -30,6 +30,28 @@ class Distributions(unittest.TestCase):
         self.assertIn('end=2026-03-31',market._get.call_args.args[0])
         self.assertIn('page_token=next',market._get.call_args.args[0])
 
+    def test_distinct_ids_cannot_double_credit_an_ex_date(self):
+        market = Mock()
+        action = dict(symbol="DBC",id="first",ex_date="2025-12-22",rate=.4,special=False)
+        for rate in (.4,.45):
+            market.corporate_actions.return_value = [
+                ("cash_dividends",action),("cash_dividends",dict(action,id="second",rate=rate))]
+            self.assertEqual(estimate(example(),market),{"status":"review_action_identity"})
+        market.corporate_actions.return_value = [("cash_dividends",dict(action,id=""))]
+        self.assertEqual(estimate(example(),market),{"status":"review_action_identity"})
+
+    def test_separate_symbols_and_pre_entry_dividends(self):
+        market = Mock()
+        action = dict(symbol="DBC",id="first",ex_date="2025-12-22",rate=.4,special=False)
+        market.corporate_actions.return_value = [
+            ("cash_dividends",action),
+            ("cash_dividends",dict(action,id="spy",symbol="SPY")),
+            ("cash_dividends",dict(action,id="old",ex_date="2025-12-18")),
+            ("cash_dividends",dict(action,id="old2",ex_date="2025-12-18"))]
+        result = estimate(example(),market)
+        self.assertAlmostEqual(result["estimated_excess"],.01+(.8-.044)/100)
+        self.assertEqual(len(result["evidence"]),2)
+
     def test_unmeasured_and_unsupported(self):
         market = Mock()
         self.assertEqual(estimate({'report':{}},market)['status'],'not_measured')

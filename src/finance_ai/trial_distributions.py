@@ -37,12 +37,12 @@ def calculate(snapshot, corporate_actions):
     start = min(h[0] for h in holdings)
     symbols = {h[1] for h in holdings}
     totals = dict(strategy=Decimal(0), control=Decimal(0))
-    evidence, seen = [], set()
+    evidence, seen, ex_dates = [], set(), set()
     # Include late processing while excluding future ex-dates from the valuation.
     actions = corporate_actions(symbols, (start-timedelta(days=90)).isoformat(),
                                        (end+timedelta(days=90)).isoformat())
     for kind, action in actions:
-        if action['symbol'] not in symbols or action['id'] in seen:
+        if action['symbol'] not in symbols or not action.get('id') or action['id'] in seen:
             return {'status': 'review_action_identity'}
         seen.add(action['id'])
         if kind != 'cash_dividends':
@@ -50,6 +50,12 @@ def calculate(snapshot, corporate_actions):
         ex = date.fromisoformat(action['ex_date'])
         if not start < ex <= end:
             continue
+        # Provider corrections can carry distinct IDs. Do not guess whether
+        # two ordinary payments on the same ex-date are cumulative.
+        identity = (action['symbol'], ex)
+        if identity in ex_dates:
+            return {'status': 'review_action_identity'}
+        ex_dates.add(identity)
         rate = Decimal(str(action['rate']))
         if action.get('special') is not False or not rate.is_finite() or rate <= 0:
             return {'status': 'review_distribution'}
