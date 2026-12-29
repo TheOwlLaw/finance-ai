@@ -462,6 +462,20 @@ def render(database: Path, project_root=None):
                         st.warning("Could not verify the historical quote comparison.")
             except (OSError,ValueError,KeyError,TypeError,AttributeError):
                 st.warning("Could not verify additional company mentions.")
+        with st.expander("Company mentions vs SPY | 21-session forward test"):
+            from analysis.mention_forward import report as mention_report
+            st.caption("December 30 through January 29. Test whether the first timely single-company mention in either broad news feed beats SPY over one hour. Both trades include spreads and 0.10% per fill. Research only.")
+            try:
+                calls = mention_report(Path(project_root),database)
+                gaps = [r["Gap (pp)"] for r in calls if r["Status"]=="Measured"]
+                missed = sum(r["Status"]=="Missed" for r in calls)
+                st.write(f"{len(calls)} eligible | {len(gaps)} measured | {missed} missed")
+                if gaps:
+                    st.write(f"Mean gap {sum(gaps)/len(gaps):+.3f} pp | {sum(g>0 for g in gaps)} ahead of SPY")
+                if calls:
+                    st.dataframe(list(reversed(calls)),hide_index=True)
+            except (OSError,sqlite3.Error,ValueError,KeyError,TypeError,AttributeError):
+                st.warning("Could not verify the company mention test.")
         with st.expander("Stock endorsements vs SPY and sector funds"):
             render_endorsements(Path(project_root),database)
         with st.expander("Direct buy recommendations vs SPY and sector funds"):
