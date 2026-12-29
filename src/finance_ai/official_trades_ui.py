@@ -106,7 +106,17 @@ def render(database: Path, project_root=None):
                             if comp["count"]:
                                 st.caption(f"Apple and GOOGL minus {label} averaged {comp['difference']:+.3f} pp "
                                            f"across {comp['count']} matched sessions.")
-                        st.caption("Stock and QQQ returns use the ask to buy, the bid to sell and 0.10% costs each way. SPY uses midpoints without costs. Prior days can include other news. One observation cannot establish a news effect.")
+                        st.caption(f"Both share-class choices beat both benchmarks on {stats['full_wins']} of {stats['full_count']} fully matched afternoons.")
+                    if (project_root/ROOT/"sensitivity-plan.json").exists():
+                        from analysis.named_sensitivity import report as sensitivity_report
+                        check = sensitivity_report(project_root)
+                        st.write("Alphabet share class and benchmark check | "+check["status"])
+                        if check["status"]=="measured":
+                            st.dataframe([{"Apple plus Alphabet":k,"Difference (pp)":round(v,4)}
+                                          for k,v in check["gaps"].items()],hide_index=True,width="stretch")
+                            st.caption("Both pairs beat both benchmarks." if check["positive"]
+                                       else "At least one comparison did not beat its benchmark.")
+                    st.caption("Stock and QQQ returns use the ask to buy, the bid to sell and 0.10% costs each way. SPY uses midpoints without costs. Prior days can include other news. One observation cannot establish a news effect.")
             except (OSError,ValueError,KeyError,TypeError,sqlite3.Error):
                 st.caption("Unable to verify headline data.")
         with st.expander("Which search finds purchase reports sooner?", expanded=True):

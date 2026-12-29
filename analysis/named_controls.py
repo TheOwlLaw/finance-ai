@@ -65,6 +65,9 @@ def summarize(rows,observed=None):
     for key in ("alternate","tech"):
         diffs = [r["primary"]-r[key] for r in rows if r["primary"] is not None and r[key] is not None]
         out[key] = dict(count=len(diffs),difference=mean(diffs) if diffs else None)
+    complete = [r for r in rows if all(r[k] is not None for k in ("primary","alternate","tech"))]
+    out["full_count"] = len(complete)
+    out["full_wins"] = sum(min(r["primary"],r["alternate"])>max(0,r["tech"]) for r in complete)
     if observed is not None:
         out.update(above_mean_pp=observed-mean(values),lower=sum(v<observed for v in values))
     return out
