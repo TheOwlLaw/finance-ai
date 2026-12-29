@@ -463,7 +463,7 @@ def gap_panel(snapshot):
         st.dataframe([{"Since entry": name, "Percentage points": f"{round(100*v, 4) or 0.:+.4f}"}
                       for name, v in rows], hide_index=True, width="stretch")
         st.caption("Positive values favor the strategy. This estimate keeps filled quantities fixed. "
-                   "Each midpoint comes from its own pre-order quote. Price changes before fills "
+                   "Each midpoint comes from its own pre-order quote. Feed differences and price changes before fills "
                    "can affect the estimate, and midpoint fills may have been unavailable.")
 
 
