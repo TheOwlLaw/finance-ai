@@ -34,3 +34,17 @@ Gaps are in percentage points versus SPY. For the six chip stocks, both signals 
 A second comparison holds the daily number of stock picks fixed and draws from **all** measured chip stocks that day, including those with negative signals. Against that expected return, leaders added 0.0046 pp per day and laggards lost 0.0059 pp per day. Only 15 of 20 days could distinguish each rule from random selection. The laggard rule beat SPY after costs on five days, lost on eleven and tied on four. The higher gross return does not support switching the paper strategy.
 
 Reproduce with the archived quotes and `python -m analysis.news_cost_attribution`.
+
+## Can one delayed quote check reduce exclusions?
+
+A separate historical replay checks each failed entry or exit once more, exactly 15 seconds later. Valid quotes stay fixed. The exit remains scheduled at the original time even if entry is delayed. The stock and SPY move together to the retry time. All spread and synchronization limits still apply. An invalid retry at entry prevents any exit check. An invalid exit leaves the outcome unknown.
+
+| Sample | Complete signals | Original scores | Additional scores | Still unavailable |
+|---|---:|---:|---:|---:|
+| NVDA | 80 | 80 | 0 | 0 |
+| Six chip stocks | 120 | 112 | 6 | 2 |
+| COST and LMT | 38 | 23 | 6 | 9 |
+
+The replay reproduced all 215 original scores exactly. Coverage rose from 90.3% to 95.4% of complete signals. Two other opportunities lacked full minute data. Six additional windows had positive initial signals. One beat SPY after costs. Those six averaged -0.3046 pp relative to SPY per call. Missing windows can affect the measured result and the direction of that bias remains uncertain. Nine missing exits remain a particular limitation because an actual position would still need to be closed.
+
+This is a retrospective coverage check only. It leaves the December 29 COST exclusion, forward study and paper execution rules unchanged. Run `python -m analysis.news_retry` with local archives. Add `--capture` to collect missing retry quotes from the configured SIP feed.
