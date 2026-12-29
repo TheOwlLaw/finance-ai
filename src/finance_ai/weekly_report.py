@@ -52,6 +52,14 @@ def table(root, now):
                         raise ValueError("Session changes disagree with price gap")
                     row["Market hours"] = f"{100*gaps[0]:+.3f} pp"
                     row["Overnight"] = f"{100*gaps[1]:+.3f} pp"
+                peer = {"DRI": "XLY", "DAL": "JETS", "CLNE + FMAO": "IWM"}[label]
+                if peer in data["returns"]:
+                    benchmark = data["returns"][peer]
+                    if not isfinite(benchmark):
+                        raise ValueError("Invalid peer return")
+                    row["Peer ETF"] = peer
+                    row["Pick vs peer"] = f"{100*(value-benchmark):+.3f} pp"
+                    row["Peer vs SPY"] = f"{100*(benchmark-spy):+.3f} pp"
                 observed[label] = (data["through"], spy)
                 if "delay_minutes" in data:
                     row["Check delay (min)"] = data["delay_minutes"]
@@ -103,6 +111,9 @@ def render_week(root):
         st.caption("Five sessions from adjusted open to close. Simulated returns include 0.10% per trade. No orders.")
         try:
             st.dataframe(table(root, utc_now()), hide_index=True)
+            st.caption("Pick vs peer and peer vs SPY add up to the SPY gap before rounding. "
+                       "XLY tracks consumer discretionary stocks, JETS tracks airlines and IWM tracks small caps. "
+                       "These comparisons use the same dates and costs as the picks.")
             st.caption("Market hours and overnight show contributions to the gap against SPY. "
                        "They use the original share quantities and equal cost rates. Overnight includes weekends and holidays. "
                        "Rounding can affect the sum.")

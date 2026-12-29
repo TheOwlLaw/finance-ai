@@ -12,12 +12,15 @@ class WeeklyTests(TestCase):
 
     def test_stress_and_stale(self):
         result = dict(ready=5, completed=5, total=5, through="2026-12-28",
-                      returns=dict(DRI=.03,SPY=.01),stress_excess=dict(SPY=.01,WGO=-.01,XLY=.02))
+                      returns=dict(DRI=.03,SPY=.01,XLY=.005),stress_excess=dict(SPY=.01,WGO=-.01,XLY=.02))
         with patch.object(report, "revision", return_value=result), \
                 patch.object(report.dal_report, "snapshot", return_value=dict(ready=5,completed=4)), \
                 patch.object(report.cluster_report, "snapshot", side_effect=ValueError):
             a,b,c = report.table(None,None)
         self.assertEqual(a["vs SPY"], "+2.00 pp")
+        self.assertEqual(a["Peer ETF"], "XLY")
+        self.assertEqual(a["Pick vs peer"], "+2.500 pp")
+        self.assertEqual(a["Peer vs SPY"], "-0.500 pp")
         self.assertEqual(a["Worst stressed gap"], "-1.00 pp vs WGO")
         self.assertEqual(a["Status"], "Did not beat all under stress")
         self.assertEqual(b["Status"], "Missing prices")
