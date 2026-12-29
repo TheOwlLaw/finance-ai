@@ -42,3 +42,17 @@ class CompanySearchTests(TestCase):
             self.assertEqual([r["Stock"] for r in selected], ["NVDA"])
             self.assertGreater(rss.parse_timestamp(selected[0]["Entry"]), t)
             self.assertEqual(selected[0]["Status"], "Pending")
+
+    def test_delayed_separate_from_fresh(self):
+        from analysis.company_first_forward import results, DELAYED_START
+        t = DELAYED_START + rss.timedelta(hours=3)
+        rows = [dict(Company=s, Published=(t-rss.timedelta(seconds=age)).isoformat(),
+                     Received=t.isoformat(), Source="https://example.org/a", Headline=s, Speaker="Trump")
+                for s, age in [("NVDA",900), ("AMD",901), ("AMD",902), ("META",3600), ("BA",3601)]]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertEqual([r["Stock"] for r in results(root, rows, t)], ["NVDA"])
+            delayed = results(root, rows, t, delayed=True)
+            self.assertCountEqual([r["Stock"] for r in delayed], ["AMD", "META"])
+            for row in delayed:
+                self.assertGreater(rss.parse_timestamp(row["Entry"]), t)

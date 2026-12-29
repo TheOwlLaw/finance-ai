@@ -16,12 +16,12 @@ STOP = parse_timestamp("2027-01-28T20:44:55Z")
 BASE = Path("research_runs/praise-forward-v1")
 
 
-def events(rows,now):
+def events(rows,now,*,max_age=timedelta(minutes=15)):
     used = set()
     for r in sorted(rows,key=lambda x:(parse_timestamp(x["observed"]),x["url"])):
         t,p = (parse_timestamp(r[k]) for k in ("observed","published"))
         s = r["symbol"]
-        if not (START<=p<=t<=now and t<STOP and t-p<=timedelta(minutes=15) and s in PEER):
+        if not (START<=p<=t<=now and t<STOP and t-p<=max_age and s in PEER):
             continue
         start,end = session(CAL,t)
         key = (s,end.date())

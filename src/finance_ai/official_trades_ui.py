@@ -682,6 +682,12 @@ def render_praise_forward(root,database):
                            "using ask to bid and 0.10% costs each way. Research only.")
                 if tracked:
                     st.dataframe(tracked, hide_index=True)
+                delayed = results(root, extra, utc_now(), delayed=True)
+                st.caption(f"{len(delayed)} stock sessions in a separate test for reports arriving "
+                           "over 15 and up to 60 minutes after publication. Same costs and benchmarks. "
+                           "Both tests can include the same stock on the same day.")
+                if delayed:
+                    st.dataframe(delayed, hide_index=True)
         except (OSError,ValueError,TypeError,KeyError,AttributeError):
             st.caption("Independent company-first search unavailable.")
     try:
