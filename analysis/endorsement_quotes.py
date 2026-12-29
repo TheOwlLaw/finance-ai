@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 from time import sleep
 
-from analysis import statement_hour_pairs as search
+from analysis import direct_buy, statement_hour_pairs as search
 from analysis.forecast_watch import publish
 from analysis.praise_forward import CAL, PEER, measure, session, digest, utc_now, parse_timestamp, load
 from finance_ai.config import Settings
@@ -15,9 +15,11 @@ START = parse_timestamp("2026-12-29T10:20Z")
 STOP = parse_timestamp("2027-01-28T20:44:55Z")
 
 
-def receipts(root, database, now):
-    for row in reports(database,search.stock_wording):
-        if search.attributed_stock(row["headline"],row["url"]):
+def receipts(root, database, now, direct=False):
+    wording = direct_buy.classify if direct else search.stock_wording
+    check = direct_buy.attributed if direct else search.attributed_stock
+    for row in reports(database,wording):
+        if check(row["headline"],row["url"]):
             yield dict(row,source="trader")
     for path in sorted((root/search.BASE).glob("*.json")):
         record = load(path)
@@ -29,8 +31,9 @@ def receipts(root, database, now):
             continue
         for arm in search.LABELS:
             for item in record["details"][arm].values():
-                if item["stock"]:
-                    yield dict(**item["stock"],headline=item["title"],url=item["url"],
+                match = check(item["title"],item["url"]) if direct else item["stock"]
+                if match:
+                    yield dict(**match,headline=item["title"],url=item["url"],
                                observed=record["end"],published=item["published"],source=arm)
 
 
@@ -51,10 +54,12 @@ def candidates(rows,now):
                    identity=digest(row),start=start.isoformat(),end=end.isoformat()),row
 
 
-def report(root,database,write=False):
+def report(root,database,write=False,*,direct=False):
     now = utc_now()
-    folder = root/BASE
-    rows = list(receipts(root,database,now))
+    folder = root/(Path('research_runs/direct-buy-v1') if direct else BASE)
+    rows = list(receipts(root,database,now,direct))
+    if direct:
+        rows = [r for r in rows if (t:=parse_timestamp(r['published'])) and t>=direct_buy.START]
     selected = []
     misses = conflicts = 0
     for event,row in candidates(rows,now):
@@ -87,13 +92,14 @@ if __name__=="__main__":
     root = Path.cwd()
     database = Settings.from_env(root).database_path
     while utc_now()<STOP+timedelta(days=7):
-        try:
-            data = report(root,database,True)
-            print(utc_now(),len(data["rows"]),"registered",data["missed"],"missed",data["conflicts"],"conflicts",flush=True)
-        except Exception as exc:
-            if "--watch" not in sys.argv:
-                raise
-            print(utc_now(),type(exc).__name__,flush=True)
+        for direct,label in ((False,"support"),(True,"direct")):
+            try:
+                data = report(root,database,True,direct=direct)
+                print(utc_now(),label,len(data["rows"]),"registered",data["missed"],"missed",data["conflicts"],"conflicts",flush=True)
+            except Exception as exc:
+                if "--watch" not in sys.argv:
+                    raise
+                print(utc_now(),label,type(exc).__name__,flush=True)
         if "--watch" not in sys.argv:
             break
         sleep(120)

@@ -215,6 +215,8 @@ def render(database: Path, project_root=None):
     if project_root:
         with st.expander("Stock endorsements vs SPY and sector funds"):
             render_endorsements(Path(project_root),database)
+        with st.expander("Direct buy recommendations vs SPY and sector funds"):
+            render_endorsements(Path(project_root),database,direct=True)
     with st.expander("Reported praise for company executives"):
         from .executive_praise import review
         from .official_statements import successful_searches
@@ -692,12 +694,14 @@ def render_sales_pair(root):
         st.warning("Could not reconcile the return breakdown with the recorded results.")
 
 
-def render_endorsements(root,database):
+def render_endorsements(root,database,*,direct=False):
     from analysis.endorsement_quotes import report
+    if direct:
+        st.caption("Explicit buy language only. Some headlines also qualify for the broader study. Avoid counting them twice.")
     st.caption("Dec 29, 2026 – Jan 28, 2027 · Reported stock support by public officials. "
                "Headlines do not verify personal trades. This study submits no orders.")
     try:
-        data = report(root,database,write=False)
+        data = report(root,database,write=False,direct=True) if direct else report(root,database,write=False)
         rows = data["rows"]
         scored = [r for r in rows if r["Status"]=="Measured"]
         st.caption(f"{len(rows)} registered · {len(scored)} measured · {data['missed']} missed deadlines · "
