@@ -134,3 +134,17 @@ On June 22, 2021 and October 28, 2026 the first retry passed at 9:36. On Novembe
 Gaps are mean 63-session return differences. The selector beat momentum in 13 of 19 differing trials. The same funds were held throughout the other 13 trials. Sample composition affects these estimates, so the difference from the fixed-time replay cannot be attributed solely to the one-minute delay.
 
 Run python -m analysis.selector_retry after collecting the selector and momentum quotes. The retry cache is separate from both original archives.
+
+## Prospective premarket check for Dec 29
+
+The original QQQ selection and the DBC paper strategy remain unchanged. In a separate simulation through Jan 28, use SPY if the upper bound of QQQ's relative move against SPY is below zero at 09:09 Eastern on Dec 29. Keep QQQ otherwise. Require a qualifying pair received before the open. If missing, leave the test unscored. Use the daily simulation's synchronized entry and exit prices, costs and price returns. The primary comparison is the last scheduled session. Earlier cumulative marks share the same entry.
+
+The rule follows an exploratory review of 32 disjoint historical starts, skipping the first start because its previous closing quote was outside the archive. Compare each prior closing quote five seconds before the bell with the quote 21 minutes before opening. Classify as ahead or behind only if the range using both sides of the spreads excludes zero. Measure adjusted QQQ minus SPY from the ask five minutes after opening to the bid five seconds before the 21st close with 0.10% costs each way.
+
+| QQQ at 09:09 | All starts | Wins | Mean gap | Selector chose QQQ | Wins in subset | Subset mean gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ahead | 15 | 11 | +0.03 pp | 12 | 9 | +0.10 pp |
+| Behind | 13 | 5 | -0.74 pp | 7 | 1 | -1.83 pp |
+| Overlapping spreads | 4 | 3 | +1.98 pp | 2 | 2 | +2.63 pp |
+
+In the seven lagging QQQ selections, dropping one trial at a time left mean gaps from -2.39 to -0.89 pp. Small samples, repeated exploration and a single start schedule limit inference. The historical premarket comparison uses raw overnight prices, which can include distribution effects. Run python -m analysis.selector_premarket after the quote replay. The dashboard reads the fixed premarket receipt and daily observations without submitting trades.

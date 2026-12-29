@@ -384,6 +384,17 @@ def daily_selector_panel(root,now):
         st.dataframe(rows[::-1],hide_index=True)
     st.caption("Buy at the first qualifying ask from 9:35 through 9:44 Eastern. Each row estimates selling at the bid five seconds before close. Price returns include 0.10% costs each way. Quotes are delayed at least 16 minutes.")
     st.caption("Cash comparisons add ordinary dividends from ex-dates after entry without reinvestment. They are provisional and do not affect paper balances. If a split or ambiguous payment needs review, price returns may be misleading and cash comparisons are withheld.")
+    st.write("Premarket test for the first 21 sessions")
+    st.caption("Use SPY only if QQQ trails it across both sides of the spread at 9:09 Eastern on Dec 29. Otherwise keep QQQ. A missing quote leaves the test unscored. This affects research only.")
+    try:
+        from analysis.selector_premarket_call import comparison
+        pick,results = comparison(Path(root),now,rows)
+        st.write(f"Simulated choice · {pick}")
+        if results:
+            st.dataframe(results[::-1],hide_index=True)
+        st.caption("Price returns after costs. In seven earlier trials where the selector chose QQQ and it trailed before the open, QQQ beat SPY once. This pattern was identified after inspecting the data.")
+    except (ValueError,KeyError,TypeError,OSError,ArithmeticError,IndexError):
+        st.warning("Premarket evidence could not be verified.")
 
 
 def show_selection(root, snap, runtime, step):
