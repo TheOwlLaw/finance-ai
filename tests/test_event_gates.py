@@ -53,3 +53,22 @@ class TestEventGates(unittest.TestCase):
         stats = summarize(rows, ["test"], .65)["providers"]["wire"]
         self.assertEqual(stats, dict(assessed=8,late=1,missing_time=1,timely=6,
                                      confirmed=5,novel=4,initial_pass=3,directional=2,eligible=1))
+
+    def test_arrival_windows(self):
+        from finance_ai.event_gates import arrival_audit
+        rows, polls = [], []
+        for source, start, end in [("ok","14:00","14:15"),("late","14:10","14:16"),
+                                   ("early","13:59","14:01"),("backfill","14:17","14:18")]:
+            rows.append(dict(record(80,reasons=["event is stale (3600s old; limit 900s)"]),
+                             first_seen="2026-12-18T15:00Z",provider=source,
+                             transport="google_news_rss_fallback"))
+            polls.append(dict(provider=source,started_at="2026-12-18T"+start+"Z",
+                              completed_at="2026-12-18T"+end+"Z"))
+        rows.extend([dict(rows[0],first_seen="2026-12-18T14:15Z"),
+                     dict(rows[0],first_seen="2026-12-18T13:59Z")])
+        data = arrival_audit(rows, ["test"], polls)
+        self.assertEqual(data["ok"],dict(late=3,early_receipt=1,prior_poll=1,
+                         no_poll=0,before_history=0,unknown=1,rss=3))
+        self.assertEqual(data["backfill"]["before_history"],1)
+        for key in ("late","early"):
+            self.assertEqual(data[key]["no_poll"],1)

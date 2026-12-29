@@ -1,5 +1,8 @@
 """Explain the event pilot's selection gates without drafting orders."""
-from collections import Counter
+from bisect import bisect_left
+from collections import Counter, defaultdict
+from datetime import timedelta
+import re
 from contextlib import closing
 import json
 from pathlib import Path
@@ -100,18 +103,65 @@ def summarize(rows, categories, threshold):
                 threshold=threshold, no_delay_estimate=instant, original_flags_when_restored=dict(instant_flags), category_flags=dict(all_flags))
 
 
+def arrival_audit(rows, categories, polls):
+    """Count completed provider polls within the original freshness window."""
+    starts = defaultdict(list)
+    for poll in polls:
+        start, end = map(parse_timestamp, (poll["started_at"], poll["completed_at"]))
+        if start and end and start <= end:
+            starts[poll["provider"]].append((start, end))
+    for runs in starts.values():
+        runs.sort()
+    result = {}
+    for row in rows:
+        if row["category"] not in categories:
+            continue
+        reasons = json.loads(row["gate_reasons_json"])
+        stale = next((r for r in reasons if r.startswith("event is stale")), None)
+        if not stale:
+            continue
+        source = row["provider"]
+        totals = result.setdefault(source, dict.fromkeys(
+            ("late", "early_receipt", "prior_poll", "no_poll", "before_history", "unknown", "rss"), 0))
+        totals["late"] += 1
+        totals["rss"] += int(row["transport"] == "google_news_rss_fallback")
+        first = parse_timestamp(row["first_seen"])
+        publication = parse_timestamp(row["published_at"] or row["provider_time"])
+        limit = re.search(r"limit ([0-9.]+)s", stale)
+        if not limit or not publication or not first or first < publication:
+            totals["unknown"] += 1
+            continue
+        deadline = publication + timedelta(seconds=float(limit[1]))
+        if first <= deadline:
+            totals["early_receipt"] += 1
+            continue
+        runs = starts[source]
+        if runs and deadline < runs[0][0]:
+            totals["before_history"] += 1
+            continue
+        i = bisect_left(runs, (publication,))
+        j = bisect_left(runs, (deadline,))
+        polled = any(end <= deadline for _, end in runs[i:j])
+        totals["prior_poll" if polled else "no_poll"] += 1
+    return result
+
+
 def audit(path, categories, threshold):
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
-        rows = db.execute("""SELECT e.id AS event_id,e.provider,first.retrieved_at AS first_seen,t.category,t.gate_reasons_json,t.confidence,t.label,
+        rows = db.execute("""SELECT e.id AS event_id,e.provider,first.retrieved_at AS first_seen,CASE WHEN json_valid(first.source_metadata_json) THEN json_extract(first.source_metadata_json,'$.transport') END AS transport,t.category,t.gate_reasons_json,t.confidence,t.label,
                              v.title,v.summary,i.score,v.published_at,v.provider_time,v.retrieved_at FROM research_theses t
                              JOIN events e ON e.id=t.event_id AND e.latest_version=t.event_version
                              JOIN event_versions v ON v.event_id=e.id AND v.version=e.latest_version
                              JOIN event_versions first ON first.event_id=e.id AND first.version=1
                              JOIN impact_estimates i ON i.event_id=e.id
                              WHERE t.classifier_version IN ('conservative-rules-v5','conservative-rules-v6')""")
+        rows = rows.fetchall()
         result = summarize(rows,categories,threshold)
+        polls = db.execute("""SELECT provider,started_at,completed_at FROM ingestion_runs
+                              WHERE status='ok' AND completed_at IS NOT NULL""")
+        result["arrival"] = arrival_audit(rows, categories, polls)
         for item in result['timing']:
             # A completed successful poll is evidence of polling, not article availability.
             item['polls'] = db.execute("""SELECT COUNT(*) FROM ingestion_runs

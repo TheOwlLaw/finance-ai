@@ -1002,6 +1002,18 @@ def event_gate_panel(database_path):
                            "each column counts assessments that passed all preceding checks. "
                            "Quality checks include impact, security mapping and quote requirements. "
                            "The cutoff applies last here to show whether changing it alone would help.")
+            if report.get("arrival"):
+                st.write("When late reports first reached the system")
+                st.dataframe([{"Source":name, "Stale":r["late"], "Early first version":r["early_receipt"],
+                               "Before poll history":r["before_history"], "No timely poll":r["no_poll"],
+                               "Timely poll":r["prior_poll"], "Unclear timing":r["unknown"],
+                               "Via backup RSS":r["rss"]}
+                              for name,r in sorted(report["arrival"].items(),key=lambda item:-item[1]["late"])],
+                             hide_index=True)
+                st.caption("Timing uses the latest publication timestamp and the age limit recorded at assessment. "
+                           "A timely poll started and finished successfully within that window. It may have used "
+                           "a different query. An early first version may lack later details. Backup RSS overlaps "
+                           "the timing columns. These counts cannot establish when an article was available.")
             if report['timing']:
                 st.caption('Cases that cross the score threshold only after removing the delay penalty. First sighting may be a listing. Later versions may contain new facts. Earlier successful polls cannot establish when an article became available.')
                 st.dataframe([{'Source':r['provider'],'First seen (UTC)':r['first'],
