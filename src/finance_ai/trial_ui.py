@@ -1060,3 +1060,5 @@ def render(database_path: Path, project_root: Path):
     commodity_panel(project_root)
     credit_panel(project_root)
     event_gate_panel(database_path)
+    from .world_news_report import render_pairs
+    render_pairs(Path(project_root))
