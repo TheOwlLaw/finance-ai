@@ -12,12 +12,16 @@ SYMBOLS = ("ULCC","SPY","JETS")
 DELAY = timedelta(minutes=16)
 
 
+def point(raw, when):
+    pair = {s:normalize(raw.get(s)) for s in SYMBOLS}
+    return pair, {s:point_reason(pair,s,when) for s in SYMBOLS}
+
+
 def evaluate(raw, start, end):
     checks = {}
     points = []
     for key,when in (("entry",start),("exit",end)):
-        pair = {s:normalize(raw[key].get(s)) for s in SYMBOLS}
-        checks[key] = {s:point_reason(pair,s,when) for s in SYMBOLS}
+        pair, checks[key] = point(raw[key],when)
         points.append(pair)
     first,last = points
     def passed(s):
@@ -51,7 +55,7 @@ def report(root, market=None):
         path = folder/("ulcc-"+key+".json")
         if now<due or (market is None and not path.exists()):
             return dict(status="pending" if now<due else "awaiting quotes",due=due.isoformat(),
-                        entry_verified="entry" in raw)
+                        entry_checks=point(raw["entry"],start)[1] if "entry" in raw else None)
         if not path.exists():
             quotes = latest(market,when,["ULCC","JETS"])
             publish(path,dict(pin=PIN,key=key,checked=utc_now().isoformat(),quotes=quotes))

@@ -699,10 +699,27 @@ def panel(path, root):
                         st.caption("Quote checks failed. No performance result.")
                         st.dataframe(pd.DataFrame(check["checks"]))
                     else:
-                        stage = "Closing" if check["entry_verified"] else "Opening"
+                        entry = check["entry_checks"]
+                        if entry:
+                            reason = {"spread":"spread above 15 basis points", "skew":"quotes over five seconds apart",
+                                      "benchmark":"SPY quote unavailable or ineligible", "unavailable":"no usable ULCC quote"}
+                            if entry["ULCC"] == "pass":
+                                st.caption("ULCC and SPY passed the entry checks.")
+                            else:
+                                st.warning("No eligible entry · " + reason[entry["ULCC"]] + ". The forecast will remain unscored.")
+                        stage = "Closing" if entry else "Opening"
                         st.caption(f"{stage} quotes due after {local_time(check['due'])}.")
                 except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
                     st.warning("Unable to verify the Frontier prediction.")
+                try:
+                    from analysis.ulcc_history import archived
+                    prior = archived(root)
+                    counts = prior["entry"]["counts"]
+                    st.caption(f"At the same times in {prior['total']} prior full sessions, {prior['paired']} passed both checks against SPY. "
+                               f"Entry exclusions included {counts.get('spread',0)} wide spreads and {counts.get('skew',0)} timing mismatches. This measures quote availability.")
+                except (OSError, ValueError, KeyError, TypeError):
+                    st.caption("Historical quote checks unavailable.")
+
 
     predictions(root, path)
 

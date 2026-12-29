@@ -30,3 +30,27 @@ class FrontierTest(TestCase):
         self.raw["entry"]["ULCC"]["ap"] = 100
         del self.raw["exit"]["SPY"]
         self.assertEqual(evaluate(self.raw,self.a,self.b)["status"],"unscored")
+
+    def test_timing_failure_visible_before_exit(self):
+        from analysis.ulcc_forward import point
+        entry = self.raw["entry"]
+        entry["ULCC"]["t"] = (self.a-timedelta(seconds=7)).isoformat()
+        self.assertEqual(point(entry,self.a)[1]["ULCC"], "skew")
+        del entry["SPY"]
+        self.assertEqual(point(entry,self.a)[1]["ULCC"], "benchmark")
+
+    def test_history_rejects_short_sessions_and_repeated_dates(self):
+        from analysis.ulcc_history import assess, summarize
+        with self.assertRaises(ValueError):
+            assess(dict(date="2026-12-24",open="09:30",close="13:00"),self.raw)
+        with self.assertRaises(ValueError):
+            summarize([dict(date="2026-12-24")]*2)
+
+    def test_missing_quotes_not_zero_spreads(self):
+        from analysis.ulcc_history import summarize
+        row = dict(date="2026-12-28",scored=False,entry="unavailable",exit="pass",
+                   entry_bps=None,exit_bps=12)
+        sample = summarize([row])
+        self.assertIsNone(sample["entry"]["median"])
+        self.assertEqual(sample["paired"],0)
+        self.assertEqual(sample["exit"]["available"],1)
