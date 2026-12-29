@@ -275,7 +275,7 @@ class ObserverService:
                 if due_at is None:
                     raise ValueError("reaction schedule has an invalid due_at timestamp")
                 allowed_lateness = max(120, min(600, int(row["horizon_seconds"]) // 4))
-                lateness = (current - due_at).total_seconds()
+                lateness = (max(current, requested) - due_at).total_seconds()
                 if lateness > allowed_lateness:
                     self.database.fail_reaction(
                         row["id"],
@@ -284,6 +284,20 @@ class ObserverService:
                     )
                     continue
                 price, observed_at = self.market_data.latest_trade(row["symbol"])
+                completed = utc_now()
+                if observed_at > completed:
+                    raise ValueError("future market trade")
+                if (completed - due_at).total_seconds() > allowed_lateness:
+                    self.database.fail_reaction(row["id"], "capture expired during request", permanent=True)
+                    continue
+                if row["horizon_seconds"] > 0:
+                    if observed_at < due_at:
+                        raise ValueError("trade predates scheduled horizon")
+                    baseline = next((parse_timestamp(r["observed_at"])
+                                     for r in self.database.reaction_context(int(row["event_id"]))
+                                     if r["symbol"] == row["symbol"] and r["horizon_seconds"] == -1), None)
+                    if baseline is not None and observed_at <= baseline:
+                        raise ValueError("trade does not follow detection baseline")
                 age = (requested - observed_at).total_seconds()
                 if age > 900:
                     raise ValueError(f"stale market trade ({age:.0f}s old)")

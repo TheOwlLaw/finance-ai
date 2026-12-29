@@ -1815,7 +1815,7 @@ class Database:
                    JOIN market_reactions b ON b.event_id=p.event_id AND b.symbol=p.symbol
                         AND b.horizon_seconds=-1 AND b.observed_at>=p.as_of
                    JOIN market_reactions o ON o.event_id=p.event_id AND o.symbol=p.symbol
-                        AND o.horizon_seconds=p.horizon_seconds AND o.observed_at>=b.observed_at
+                        AND o.horizon_seconds=p.horizon_seconds AND o.observed_at>b.observed_at
                    LEFT JOIN market_reactions bb ON bb.event_id=p.event_id AND bb.symbol=?
                         AND bb.horizon_seconds=-1 AND bb.observed_at=b.observed_at
                    LEFT JOIN market_reactions bo ON bo.event_id=p.event_id AND bo.symbol=?
@@ -1853,7 +1853,7 @@ class Database:
                    JOIN impact_estimates i ON i.event_id=p.event_id
                    LEFT JOIN prediction_outcomes x ON x.prediction_id=p.id
                    WHERE x.prediction_id IS NULL AND p.label IN ('LONG_CANDIDATE','SHORT_CANDIDATE')
-                     AND p.confidence IS NOT NULL AND p.horizon_seconds>0 AND p.as_of<=o.observed_at"""
+                     AND p.confidence IS NOT NULL AND p.horizon_seconds>0 AND p.as_of<=o.observed_at AND o.observed_at>b.observed_at"""
             ).fetchall()
             for row in rows:
                 outcome = evaluate_directional_prediction(
