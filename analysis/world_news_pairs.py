@@ -1,6 +1,7 @@
 """Paired RSS coverage experiment. Never publishes trading signals."""
 from datetime import timedelta
 from hashlib import sha256
+from pathlib import Path
 import sys
 from time import sleep
 
@@ -34,15 +35,26 @@ def capture(slot):
         raise ValueError("Wrong source")
     query = adapter.query
     record = dict(anchor=anchor.isoformat(), query=query, slot=slot, hits={})
+    batches = {}
     for label in (LABELS if slot%2==0 else LABELS[::-1]):
         adapter.query = query + (" when:1h" if label == "hour" else "")
         try:
-            records = adapter._fetch_rss_fallback(RuntimeError())
+            records = batches[label] = adapter._fetch_rss_fallback(RuntimeError())
             record["hits"][label] = fresh(records, anchor)
         except Exception as exc:
             record["error"] = type(exc).__name__
             break
     record["end"] = utc_now().isoformat()
+    if "error" not in record:
+        try:
+            from analysis.world_news_screen import score
+            from finance_ai.mapping import DeterministicMapper
+            from finance_ai.research import ConservativeEventClassifier
+            mapper = DeterministicMapper.from_json(Path("config/event_mappings.json"))
+            record["scores"] = {k: score(rows, anchor, mapper) for k, rows in batches.items()}
+            record["classifier"] = ConservativeEventClassifier.version
+        except Exception as exc:
+            record["screen_error"] = type(exc).__name__
     publish(path,record)
 
 

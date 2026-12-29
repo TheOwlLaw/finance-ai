@@ -12,7 +12,8 @@ ROOT = Path("research_runs/world-news-pairs")
 LABELS = ("standard", "hour")
 
 
-def summary(records, elapsed):
+def summary(records, elapsed, screen=False):
+    earliest = {}
     seen = set()
     first = {k: {} for k in LABELS}
     by_order = [dict(pairs=0, standard=0, tied=0, hour=0) for _ in LABELS]
@@ -35,17 +36,38 @@ def summary(records, elapsed):
         by_order[slot % 2]["pairs"] += 1
         for label in LABELS:
             for title in record["hits"][label]:
+                if screen and (title not in earliest or slot < earliest[title][0]):
+                    # Standard wins same-slot ties. Never substitute a later copy.
+                    score = record.get("scores", {}).get(label, {}).get(title)
+                    earliest[title] = slot, score, record.get("classifier")
                 first[label][title] = min(slot, first[label].get(title, slot))
     a, b = (first[k].keys() for k in LABELS)
     for title in a | b:
         standard, hour = (first[k].get(title, COUNT) for k in LABELS)
         winner = "tied" if standard == hour else "standard" if standard < hour else "hour"
         by_order[min(standard, hour) % 2][winner] += 1
+    if screen:
+        groups = {}
+        for title, (slot, score, version) in earliest.items():
+            source = "Both" if all(first[k].get(title) == slot for k in LABELS) else (
+                "One-hour" if first["hour"].get(title) == slot else "Standard")
+            key = (source, str(version) if score is not None else "Unscored")
+            row = groups.setdefault(key, {"First search": source, "Classifier": key[1],
+                                          "Titles": 0, "Mapped": 0, "Directional": 0})
+            row["Titles"] += 1
+            if score is None:
+                row["Mapped"] = row["Directional"] = None
+            else:
+                for field in ("mapped", "directional"):
+                    if type(score[field]) is not bool:
+                        raise ValueError("Invalid headline score")
+                    row[field.title()] += score[field]
+        return [groups[k] for k in sorted(groups)]
     return dict(paired=len(seen)-failed, excluded=failed, missed=elapsed-len(seen),
                 standard_only=len(a-b), hour_only=len(b-a), both=len(a&b), by_order=by_order)
 
 
-def closed_slots(root, now):
+def closed_slots(root, now, screen=False):
     elapsed = max(0, min(COUNT, (now-START)//STEP))
     records = []
     for slot in range(elapsed):
@@ -55,7 +77,7 @@ def closed_slots(root, now):
             if record["slot"] != slot:
                 raise ValueError("Wrong slot")
             records.append(record)
-    return elapsed, summary(records, elapsed)
+    return elapsed, summary(records, elapsed, screen)
 
 
 def render_pairs(root, database=None):
@@ -87,6 +109,19 @@ def render_pairs(root, database=None):
                        "Failed or slow pairs are excluded. Coverage alone does not predict returns.")
         except (OSError, KeyError, TypeError, ValueError, AttributeError):
             st.warning("Cannot verify the stored news comparison.")
+
+        if st.checkbox("How many fresh headlines generated a directional prediction?"):
+            try:
+                _, rows = closed_slots(root, now, screen=True)
+                if rows:
+                    st.table(rows)
+                    st.caption("First valid observation per title, using the standard copy for ties. "
+                               "Unscored titles lack a recorded assessment. Direction is measured "
+                               "before liquidity checks. These research signals cannot place orders.")
+                else:
+                    st.info("Waiting for fresh headlines.")
+            except (OSError, KeyError, TypeError, ValueError, AttributeError):
+                st.warning("Cannot verify the headline scores.")
 
         if database is not None and st.checkbox("Compare with the trader's recorded headlines"):
             import sqlite3

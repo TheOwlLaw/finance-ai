@@ -50,6 +50,7 @@ class WorldNewsTests(TestCase):
                 adapter.query="q"
                 study.capture(i)
                 study.capture(i)
+            self.assertEqual(study.load(Path(tmp)/"000.json")["scores"], {"standard": {}, "hour": {}})
             study.capture(2)
             self.assertEqual(calls,["q","q when:1h","q when:1h","q"])
 
@@ -60,3 +61,19 @@ class WorldNewsTests(TestCase):
             for offset, missed in ((-1,0),(0,0),(599,0),(600,1),(86401,144)):
                 n, stats = closed_slots(root, study.START+timedelta(seconds=offset))
                 self.assertEqual((n,stats["missed"]), (missed,missed))
+
+    def test_screen_uses_first_copy_even_when_unscored(self):
+        yes = dict(mapped=True, directional=True)
+        no = dict(mapped=True, directional=False)
+        rows = []
+        for i in range(3):
+            start = study.START + i*study.STEP
+            rows.append(dict(slot=i, anchor=start.isoformat(), end=start.isoformat(),
+                             query="q", hits=dict(standard=[], hour=["a"])))
+        rows[1].update(hits=dict(standard=["b"], hour=["a","b","c"]), classifier="v9",
+                       scores=dict(standard={"b": no}, hour={"a": yes,"b": yes,"c": yes}))
+        rows[2].update(error="timeout", hits=dict(standard=["d"], hour=[]))
+        result = study.summary(reversed(rows), 3, screen=True)
+        self.assertEqual([(r["First search"], r["Classifier"], r["Titles"], r["Directional"])
+                          for r in result], [("Both","v9",1,0), ("One-hour","Unscored",1,None),
+                                            ("One-hour","v9",1,1)])
