@@ -160,6 +160,19 @@ def render(database: Path, project_root=None):
                     st.caption("One reported official. Excludes SEIC and SPCX due to earlier coverage. "
                                "Equal weights, rejected entries held in cash, 0.10% per stock fill. "
                                "Compare 9:37 a.m. to five seconds before close Eastern against SPY midpoints.")
+                    try:
+                        from analysis.disclosed_entry import report as entry_review
+                        opening = entry_review(project_root)
+                        if opening:
+                            passed = sum(row["Check"] == "pass" for row in opening if row["Ticker"] != "SPY")
+                            st.caption(f"Opening snapshot · {passed} of 12 stocks passed · {(12-passed)/12:.1%} held in cash in this simulation.")
+                            if any(row.get("Changed at replay") for row in opening):
+                                st.warning("Opening quotes changed in the post-close replay. The score uses replay quotes.")
+                            if st.checkbox("Show opening quote checks"):
+                                st.dataframe(opening, hide_index=True)
+                                st.caption("SPY is the benchmark. Limits are 15 seconds of quote age, 15 basis points of spread and 5 seconds between stock and benchmark quotes.")
+                    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+                        st.caption("Opening quote review unavailable.")
                     if score["status"]=="measured":
                         st.metric("Quote estimate vs SPY",f"{score['gap_pp']:+.3f} pp")
                         st.caption(f"{score['entered']} of 12 positions passed the entry checks.")
