@@ -181,6 +181,8 @@ def forecast_table(root):
             st.warning("Unable to verify premarket quotes.")
     with st.expander("Historical comparison | Momentum and selector vs SPY"):
         matched_history(root)
+    with st.expander("Daily quote simulation | QQQ, DBC and SPY"):
+        daily_selector_panel(root,now)
     with st.expander("Three forward tests | 21 daily votes"):
         st.caption("Research simulation only. The selector does not place paper orders.")
         try:
@@ -367,6 +369,20 @@ def predictions(root, path):
             st.caption("Overlaps count stock and session matches with the comparison group. Peer returns exclude stocks covered by the same signal policy that day and require complete remaining comparison prices. Peers may belong to other sectors.")
         else:
             st.caption("Waiting for complete sector prices.")
+
+
+def daily_selector_panel(root,now):
+    from analysis.selector_daily import report
+    st.caption("Dec 29 through Jan 28. The selector chose QQQ and momentum chose DBC. This simulation runs independently of paper fills.")
+    try:
+        status,rows = report(Path(root),now)
+    except (ValueError,KeyError,TypeError,OSError,ArithmeticError,IndexError):
+        st.warning("Unable to verify the daily quote simulation.")
+        return
+    st.write(status)
+    if rows:
+        st.dataframe(rows[::-1],hide_index=True)
+    st.caption("Buy at the first qualifying ask from 9:35 through 9:44 Eastern. Each row estimates selling at the bid five seconds before close. Cumulative price returns include 0.10% costs each way and exclude distributions and splits. Quotes delayed at least 16 minutes.")
 
 
 def show_selection(root, snap, runtime, step):
