@@ -207,6 +207,27 @@ def commodity_panel(project_root):
 
 def settlement_panel(database_path, project_root):
     from .official_deals import settlements
+    with st.expander("SEC enforcement headlines"):
+        from analysis.sec_direct import report as sec_report
+        try:
+            now = utc_now()
+            last,newest,count,news,results = sec_report(Path(project_root),now)
+            if last and newest:
+                st.caption(f"Last scan {local_time(last.isoformat())} · {count} distinct releases · Latest publication {local_time(newest.isoformat())}")
+                if (now-last).total_seconds()>2700:
+                    st.warning("The SEC scan is more than 45 minutes old.")
+                if not news:
+                    st.caption("No tracked company matched the direct enforcement headline rules.")
+            else:
+                st.caption("Waiting for SEC releases.")
+            if news:
+                st.dataframe(news[::-1][:30],hide_index=True,column_config={
+                    "Source":st.column_config.LinkColumn("Source",display_text="SEC release")})
+            if results:
+                st.dataframe(results,hide_index=True)
+            st.caption("Research only. The first scan is a baseline. New charges or settlements naming tracked companies must arrive within 30 minutes of publication. Simulations start at least 15 minutes after receipt and compare with SPY and a sector fund after costs. Charges are allegations.")
+        except (ValueError,OSError,KeyError,TypeError,ArithmeticError):
+            st.warning("Unable to verify the SEC release archive.")
     with st.expander("FTC enforcement headlines"):
         from analysis.ftc_direct import report as ftc_report
         try:
