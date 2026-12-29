@@ -214,8 +214,25 @@ def render(database: Path, project_root=None):
         else:
             if unresolved:
                 st.write("**Purchase headlines without tickers**")
-                st.caption("Review only. Related headlines name the same buyer and company within seven days of receipt. They may describe different trades. No ticker is assigned or prediction scored.")
+                from .company_reports import directory_index, evidence
+                try:
+                    index = directory_index((Path(project_root)/"data" if project_root else root)
+                                            / "sec_company_tickers.json")
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    index = None
+                st.caption("Local SEC directory names and related headlines suggest possible symbols. "
+                           "Related reports within seven days may refer to separate transactions. "
+                           "A current name match cannot verify historical ownership or timing. "
+                           "These reports stay outside predictions and orders.")
+                lookup = None
+                if st.button("Check candidate names with Alpaca", help="Read current asset names for unambiguous symbols only."):
+                    from .form4_forward import clients
+                    try:
+                        lookup = clients()[0].asset
+                    except (OSError, ValueError, RuntimeError):
+                        st.warning("Paper asset directory unavailable.")
                 st.dataframe([{"Reported buyer": r["speaker"], "Company": r["company"],
+                               **evidence(r, matches, index, lookup),
                                "Reported ceiling": f"${r['ceiling']:,}", "Received UTC": r["observed"],
                                "Source": r["url"], "Related headlines": len(matches),
                                "Related source": matches[0]["url"] if len(matches)==1 else None}

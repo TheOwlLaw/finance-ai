@@ -42,3 +42,47 @@ def related(row, explicit):
 def review(database):
     explicit = reports(database, purchase)
     return [(row, related(row, explicit)) for row in reports(database, company_report)]
+
+
+def issuer_key(name):
+    text = " ".join(name.casefold().split())
+    text = re.sub(r"^the ", "", text)
+    text = re.sub(r"(?: class [a-z])? common stock$", "", text)
+    return re.sub(r",? (?:incorporated|inc|corporation|corp|pbc)[.]?$", "", text)
+
+
+def directory_index(path):
+    import json
+    index = {}
+    for item in json.loads(path.read_bytes()).values():
+        index.setdefault(issuer_key(item["title"]), set()).add(item["ticker"])
+    return index
+
+
+def evidence(row, related_rows, index, lookup=None):
+    from .official_statements import receipt_timing
+    key = issuer_key(row["company"])
+    directory = index.get(key, set()) if index is not None else set()
+    mentioned = {r["symbol"] for r in related_rows}
+    candidates = directory | mentioned
+    if not candidates:
+        status = "No candidate"
+    elif len(candidates) != 1:
+        status = "Multiple candidates"
+    else:
+        symbol, = candidates
+        if not re.fullmatch("[A-Z]{1,5}", symbol):
+            status = "Unsupported symbol"
+        elif lookup is None:
+            status = "Unchecked"
+        else:
+            try:
+                asset = lookup(symbol)
+                match = (asset["symbol"] == symbol and asset["status"] == "active"
+                         and issuer_key(asset["name"]) == key)
+                status = "Active name match" if match else "Check identity or status"
+            except (OSError, ValueError, KeyError, AttributeError, TypeError, RuntimeError):
+                status = "Lookup unavailable"
+    return {"SEC directory": ", ".join(sorted(directory)) or ("No match" if index is not None else "Unavailable"),
+            "Related ticker": ", ".join(sorted(mentioned)) or "None",
+            "Alpaca asset": status, "Delay (min)": receipt_timing(row, [])["delay_minutes"]}

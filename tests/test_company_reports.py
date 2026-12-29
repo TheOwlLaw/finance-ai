@@ -25,3 +25,25 @@ class ReviewTests(TestCase):
         self.assertEqual(related(row, [other, dict(other, speaker="Rep. Someone Else"),
                                       dict(other, observed="2026-12-08T12:00:01Z"),
                                       dict(other, headline="Other "+other["headline"])]), [other])
+
+    def test_candidate_sources_must_agree(self):
+        from finance_ai.company_reports import evidence
+        row = dict(company="The Example", observed="2026-12-03T14:30Z", published="2026-12-03T14:00Z")
+        def lookup(s):
+            return dict(symbol=s, name="Example, Inc. Class A Common Stock", status="active")
+        result = evidence(row, [], {"example":{"EX"}}, lookup)
+        self.assertEqual(result["Delay (min)"],30)
+        self.assertEqual(result["Alpaca asset"],"Active name match")
+        self.assertNotIn("symbol",result)
+        for directory, news in [({"EX","EXA"}, []), ({"EX"}, [dict(symbol="OTHER")])]:
+            result = evidence(row,news,{"example":directory},lambda s:self.fail())
+            self.assertEqual(result["Alpaca asset"],"Multiple candidates")
+
+    def test_related_only_and_name_mismatch(self):
+        from finance_ai.company_reports import evidence
+        row = dict(company="Example")
+        result = evidence(row,[dict(symbol="EX")],None,
+                          lambda s:dict(symbol=s,name="Example Holdings",status="active"))
+        self.assertEqual(result["SEC directory"],"Unavailable")
+        self.assertEqual(result["Alpaca asset"],"Check identity or status")
+        self.assertIsNone(result["Delay (min)"])
