@@ -42,3 +42,20 @@ class CoverageTests(TestCase):
         self.assertEqual(study_label("scored", empty), "Scored")
         self.assertEqual(study_label("missed", empty), "Missed")
         self.assertEqual(study_label("no_match", dict(continuous=True)), "No match")
+
+
+class SignalTimingTests(TestCase):
+    def test_first_poll_requires_receipt_confirmation(self):
+        from finance_ai.news_coverage import signal_timing
+        end = parse_timestamp("2026-12-24T00:00:00Z")
+        start = end - timedelta(hours=8)
+        records = {"DIS": [1, 2, start.isoformat(), end.isoformat(), "a"]}
+        polls = [(start, "ok", "end"), (start+timedelta(hours=1), "partial", "page_limit")]
+        def row():
+            return signal_timing(records, polls)[0]
+        self.assertEqual(row()["First verified poll"], "Unknown")
+        polls.append((end, "ok", "overlap"))
+        self.assertEqual(row()["First verified poll"], "Yes")
+        polls.extend([(end-timedelta(minutes=1), "ok", "end")]*2)
+        self.assertEqual(row()["First verified poll"], "No")
+        self.assertEqual(row()["Earlier verified polls"], 1)

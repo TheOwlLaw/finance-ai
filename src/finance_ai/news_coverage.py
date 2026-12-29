@@ -46,3 +46,41 @@ def study_label(status, item):
     if status == "no_match" and not item["continuous"]:
         return "Coverage incomplete"
     return status.replace("_", " ").capitalize()
+
+
+def signal_timing(records, polls):
+    verified = {t for t, status, reason in polls
+                if status == "ok" and reason in ("overlap", "end")}
+    rows = []
+    for symbol, (_, _, created, received, _) in sorted(records.items()):
+        start, end = parse_timestamp(created), parse_timestamp(received)
+        if not start or not end or end < start:
+            raise ValueError("Invalid news timestamps")
+        earlier = sum(start < t < end for t in verified)
+        rows.append({"Symbol": symbol, "Delay (min)": round((end-start).total_seconds()/60, 1),
+                     "Earlier verified polls": earlier,
+                     "First verified poll": ("Unknown" if end not in verified else
+                                             "No" if earlier else "Yes")})
+    return rows
+
+
+def registered_timing(root):
+    from analysis import late_target_study, late_targets
+    from .afternoon_breadth import load
+    from .strategy_experiment import digest
+    from .timeutils import utc_now
+
+    initial = late_targets.inputs()
+    if digest(initial) != late_targets.PIN:
+        raise ValueError("Changed initial records")
+    polls = list(observations(root))
+    groups = [(late_targets.DAY, initial)]
+    folder = root/"research_runs/late-targets-v1"
+    now = utc_now()
+    for day, cutoff in late_target_study.schedule(root):
+        status, _ = late_target_study.session(folder, day, cutoff, now)
+        if status in ("pending", "due", "scored"):
+            records = load(folder/(day["date"]+".call.json"))["records"]
+            groups.append((day["date"], records))
+    return [{"Session": day, **row} for day, records in groups
+            for row in signal_timing(records, polls)]

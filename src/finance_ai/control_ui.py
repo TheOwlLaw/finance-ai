@@ -40,6 +40,12 @@ def studies(root, path):
 
 
 @st.cache_data(ttl=300, show_spinner=False)
+def timing_rows(root, now_day):
+    from .news_coverage import registered_timing
+    return registered_timing(root)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
 def coverage_rows(root, now_day):
     from datetime import timedelta
     from analysis.late_target_study import schedule, session
@@ -200,6 +206,12 @@ def forecast_table(root):
                 st.caption("Article receipt counts unavailable.")
             st.dataframe(coverage, hide_index=True, width="stretch")
             st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Empty baskets with gaps are counted as incomplete. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
+            st.write("**When selected headlines arrived**")
+            try:
+                st.dataframe(timing_rows(root, utc_now().date()), hide_index=True, width="stretch")
+                st.caption("Yes means the first verified feed check after publication already contained the story. A long delay can reflect missed checks. These records cannot establish when the provider first made a story available.")
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+                st.caption("Headline timing unavailable.")
         except (ImportError, OSError, ValueError, KeyError, TypeError):
             st.warning("Follow-up study unavailable.")
 
