@@ -112,4 +112,9 @@ if __name__ == "__main__":
             cycle(calendar,market)
         except Exception as exc:
             print(utc_now(),type(exc).__name__,flush=True)
+        try:
+            from analysis.chip_daily import refresh
+            print(utc_now(),"chip attention",refresh(Path.cwd(),broker,market),flush=True)
+        except Exception as exc:
+            print(utc_now(),"chip attention",type(exc).__name__,flush=True)
         sleep(300)

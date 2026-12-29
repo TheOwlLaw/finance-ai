@@ -38,6 +38,17 @@ def snapshot(root, now):
 
 def render_sector(root):
     import streamlit as st
+    with st.expander("Chip export headlines vs comparison days"):
+        from analysis import chip_daily
+        st.caption("December 30 to January 28 · Did the absolute SOXX vs SPY return gap exceed its previous 20-session median? The first search between 8:45 and 9:15 am Eastern determines the group.")
+        try:
+            stats = chip_daily.cycle(root,load(root/chip_daily.ROOT/"calendar.json"))
+            for col,key,label in zip(st.columns(2),("headline","no hit"),("Fresh headlines","No fresh match")):
+                hits,n = stats[key]
+                col.metric(label,f"{hits} of {n}" if n else "Awaiting results")
+            st.caption(f"{stats['pending']} pending · {stats['missed']} missed · {stats['unusable']} unusable. A search can miss real news. This test does not predict direction or submit trades.")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.caption("No verified daily comparison available.")
     with st.expander("Chip export news · December 29"):
         from analysis.chip_attention_dec29 import CALL, ROOT, PIN as pin29, outcome
         try:
