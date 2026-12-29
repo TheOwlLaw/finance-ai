@@ -7,8 +7,9 @@ def aligned(quotes, plan):
     return (max(stamps)-min(stamps)).total_seconds() <= plan["max_mark_skew_seconds"]
 
 
-def report():
+def report(retry=None):
     plan,bars,paths,momentum = setup()
+    closes = {days[-1] for days,_ in paths}
     required = needs(paths)
     for day,names in needs(momentum).items():
         required.setdefault(day,set()).update(names)
@@ -24,6 +25,8 @@ def report():
                 if "missing" in record:
                     break
                 merged.update(record["quotes"])
+        if (merged.keys()!=names or not aligned(merged,plan)) and retry and day not in closes:
+            merged = retry(day,names,plan)
         if merged.keys()!=names or not aligned(merged,plan):
             print("excluded",day)
             continue

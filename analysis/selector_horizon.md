@@ -119,3 +119,18 @@ Adding momentum's trades required more historical quotes. Of 33 disjoint trials,
 In the 17 differing trials the selector beat momentum 11 times, but beat SPY only eight times. Momentum beat SPY five times. Removing the largest improvement over momentum (the trial starting March 23, 2020) reduces the selector's mean advantage over momentum from 3.62 to 1.37 percentage points. The grouping uses all three decisions and is only known after the last rebalance.
 
 Run python -m analysis.selector_increment then python -m analysis.selector_increment_results after the selector quote replay. Both simulations use identical bid and ask observations for shared trades. This compares the paper rule under simulated execution and does not measure actual paper fills.
+
+## First usable minute after a failed opening check
+
+The fixed-time result above stays unchanged. A separate replay retries every minute through 9:44 Eastern after a failed 9:35 check. Every affected fund is repriced together at the first qualifying minute. Closing checks never retry. This tests one possible polling schedule, independent of actual worker timing.
+
+On June 22, 2021 and October 28, 2026 the first retry passed at 9:36. On November 16, 2018 QQQ failed the market validity check at every minute sampled. Exclude that trial. No price is carried forward from a failed check.
+
+| Matched trials | Selector vs SPY | Momentum vs SPY | Selector beat SPY | Momentum beat SPY |
+| --- | ---: | ---: | ---: | ---: |
+| All 32 | +0.79 pp | -1.58 pp | 17 | 13 |
+| 19 with different holdings | -0.68 pp | -4.68 pp | 9 | 5 |
+
+Gaps are mean 63-session return differences. The selector beat momentum in 13 of 19 differing trials. The same funds were held throughout the other 13 trials. Sample composition affects these estimates, so the difference from the fixed-time replay cannot be attributed solely to the one-minute delay.
+
+Run python -m analysis.selector_retry after collecting the selector and momentum quotes. The retry cache is separate from both original archives.
