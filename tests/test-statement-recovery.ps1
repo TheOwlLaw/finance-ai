@@ -4,7 +4,7 @@ $financeLogs = Join-Path $financeRoot 'logs'
 $PythonExecutable = 'mock-python'
 . (Join-Path $financeRoot 'scripts/forecast-recovery.ps1')
 $script:launches = 0
-$script:statementAttempts = $null
+$script:studyAttempts = $null
 function Get-CimInstance {
     if ($script:running) { [pscustomobject]@{CommandLine='python -u -m analysis.statement_hour_pairs --watch'} }
 }
@@ -14,7 +14,7 @@ function Start-Process {
     $script:launches++
 }
 function Assert-StatementStatus($module,$at,$expected) {
-    $actual = Get-FinanceStatementStatus $at $module
+    $actual = Get-FinanceStudyStatus $at $module
     if ($actual -ne $expected) { throw "Expected $expected, received $actual" }
 }
 $now = [datetime]::new(2026,12,29,10,20,0,[DateTimeKind]::Utc)
@@ -28,4 +28,7 @@ Assert-StatementStatus endorsement_quotes $now.AddMinutes(5) started
 Assert-StatementStatus statement_hour_pairs $now.AddDays(1) outside_study
 Assert-StatementStatus endorsement_quotes $now.AddDays(38) outside_study
 Assert-StatementStatus endorsement_quotes $now.AddMinutes(-3) outside_study
-if ($script:launches -ne 3) { throw 'Unexpected launch count' }
+Assert-StatementStatus trial_first_close $now started
+Assert-StatementStatus trial_first_close $now.AddMinutes(1) between_checks
+Assert-StatementStatus trial_first_close $now.AddDays(81).Date outside_study
+if ($script:launches -ne 4) { throw 'Unexpected launch count' }

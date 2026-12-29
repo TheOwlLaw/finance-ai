@@ -106,9 +106,12 @@ function Get-FinanceSecGuidanceStatus([datetime]$now) {
     return 'started'
 }
 
-function Get-FinanceStatementStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes')]$module) {
+function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close')]$module) {
     $start = [datetime]::new(2026,12,29,10,15,0,[DateTimeKind]::Utc)
     $stop = $start.AddDays(1)
+    if ($module -eq 'trial_first_close') {
+        $stop = [datetime]::new(2027,3,20,0,0,0,[DateTimeKind]::Utc)
+    }
     if ($module -eq 'endorsement_quotes') {
         $start = $start.AddMinutes(3)
         $stop = [datetime]::new(2027,2,4,20,44,55,[DateTimeKind]::Utc)
@@ -119,9 +122,9 @@ function Get-FinanceStatementStatus([datetime]$now,[ValidateSet('statement_hour_
     $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
         Where-Object { $_.CommandLine -match $pattern })
     if ($workers.Count) { return 'already_running' }
-    if (!$script:statementAttempts) { $script:statementAttempts = @{} }
-    if ($now -lt $script:statementAttempts[$module]) { return 'between_checks' }
-    $script:statementAttempts[$module] = $now.AddMinutes(5)
+    if (!$script:studyAttempts) { $script:studyAttempts = @{} }
+    if ($now -lt $script:studyAttempts[$module]) { return 'between_checks' }
+    $script:studyAttempts[$module] = $now.AddMinutes(5)
     $log = Join-Path $financeLogs "$module-recovery"
     $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m',"analysis.$module",'--watch') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
     return 'started'
@@ -139,8 +142,8 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     catch { $forecast.sec_earnings = 'error' }
     try { $forecast.sec_guidance = Get-FinanceSecGuidanceStatus $now }
     catch { $forecast.sec_guidance = 'error' }
-    foreach ($module in @('statement_hour_pairs','endorsement_quotes')) {
-        try { $forecast[$module] = Get-FinanceStatementStatus $now $module }
+    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close')) {
+        try { $forecast[$module] = Get-FinanceStudyStatus $now $module }
         catch { $forecast[$module] = 'error' }
     }
     return $forecast

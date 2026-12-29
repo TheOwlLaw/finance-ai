@@ -71,3 +71,12 @@ class ClosingTests(TestCase):
         with self.assertRaises(ValueError):
             reference(self.root,self.snap,self.now,self.market)
         self.market._get.assert_not_called()
+
+    def test_reject_changed_archive(self):
+        reference(self.root,self.snap,self.now,self.market)
+        path, = self.root.glob("research_runs/trial-first-close-v1/*.json")
+        saved = json.loads(path.read_text())
+        saved["payload"]["quotes"]["DBC"]["bid"] += .001
+        path.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(ValueError,"Archive mismatch"):
+            reference(self.root,self.snap,self.now)

@@ -114,15 +114,16 @@ def check(root):
 
 if __name__=="__main__":
     while utc_now()<parse_timestamp("2027-03-20T00:00Z"):
+        interval = 600
         try:
             result = check(Path.cwd())
             print(utc_now(),result,flush=True)
             if result["status"]=="measured":
-                break
+                interval = 3600  # Recheck for ledger corrections without fetching cached quotes.
         except Exception as exc:
             if "--watch" not in sys.argv:
                 raise
             print(utc_now(),type(exc).__name__,flush=True)
         if "--watch" not in sys.argv:
             break
-        sleep(600)
+        sleep(interval)
