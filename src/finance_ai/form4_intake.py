@@ -112,13 +112,17 @@ def parse(raw, cik):
 
 def screen(result, publication):
     stamp = parse_timestamp(publication).astimezone(NY).date()
+    return direct_value(result, lambda day: stamp-timedelta(days=3) <= day <= stamp)
+
+
+def direct_value(result, eligible_date):
     if (not result['insider'] or result['sales'] or result['plan']
             or not re.fullmatch('[A-Z]{1,5}',result['symbol'])
             or result['symbol'] in ('NONE','NULL','NA')):
         return Decimal(0)
     return sum((number(t['price'])*number(t['shares']) for t in result['purchases']
                 if t['direct'] and re.search(r'\bcommon (stock|shares?)\b',t['security'],re.I)
-                and stamp-timedelta(days=3)<=date.fromisoformat(t['day'])<=stamp),Decimal(0))
+                and eligible_date(date.fromisoformat(t['day']))),Decimal(0))
 
 
 def schedule(pending, retries, now):
