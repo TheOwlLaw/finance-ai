@@ -117,7 +117,8 @@ def render(database: Path, project_root=None):
                 if prior.get("paired",0)>1:
                     st.caption(f"Excluding the single best session against SPY, the historical mean was {prior['spy']['omit_best']:+.3f} pp versus SPY.")
                 try:
-                    timing = results(historical(project_root))
+                    paired_history = historical(project_root)
+                    timing = results(paired_history)
                 except FileNotFoundError:
                     timing = None
                 if timing and timing["cash"]:
@@ -125,6 +126,18 @@ def render(database: Path, project_root=None):
                              f"Across {timing['fixed_n']} common-start days, mean differences from SPY were "
                              f"{timing['cash'][0]:+.3f} pp at minute 5 and {timing['cash'][1]:+.3f} pp at minute 30.")
                     st.caption("Timing comparison starts both portfolios in cash at minute 5. Rejected ITA entries stay in cash. The primary headline test still requires both benchmarks.")
+                    from analysis.defense_attribution import report as explain_timing
+                    early,late = explain_timing(project_root,paired_history)
+                    labels = {"skipped":"Cash on rejected days","wait":"Later start vs SPY",
+                              "sector":"ITA vs SPY before costs","spread":"Bid and ask spreads",
+                              "fees":"Modeled fees","excess":"Total vs SPY"}
+                    st.dataframe([{"Average contribution (pp)":label,"5 min":round(early[key],4),
+                                   "30 min":round(late[key],4)} for key,label in labels.items()],
+                                 hide_index=True,width="stretch")
+                    st.caption(f"Average returns after costs were {early['net']:+.3f}% at minute 5, "
+                               f"{late['net']:+.3f}% at minute 30 and {early['spy']:+.3f}% for SPY. "
+                               f"Without each rule's best day its average was {early['net_without_best']:+.3f}% "
+                               f"and {late['net_without_best']:+.3f}%, respectively.")
                 later = later_quotes(project_root,days)
                 if later:
                     st.dataframe(later,hide_index=True,width="stretch")
