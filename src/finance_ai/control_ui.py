@@ -440,6 +440,32 @@ def show_selection(root, snap, runtime, step):
         st.dataframe(table, hide_index=True, width="stretch")
 
 
+def provider_panel(db):
+    from .provider_recovery import interruptions
+
+    with st.expander("Feed interruptions and recovery"):
+        st.caption("Last six hours. Each recovery marks the first successful check after a failure. Order controls show any current trading hold.")
+        try:
+            with db.connect() as connection:
+                events = interruptions(connection, utc_now())
+            if not db.providers_healthy():
+                st.warning("Some active feeds have missing or unsuccessful checks.")
+        except sqlite3.Error:
+            st.caption("Feed history unavailable.")
+            return
+        if not events:
+            st.caption("No failed checks recorded in this window.")
+            return
+        rows = []
+        for event in events:
+            start, end = event["start"], event["end"]
+            rows.append({"Feed": event["provider"], "First error": event["reason"],
+                         "Failures": event["failures"], "First seen": local_time(start.isoformat()),
+                         "Recovered": local_time(end.isoformat()) if end else "Awaiting success",
+                         "Seconds to recovery": round((end-start).total_seconds()) if end else None})
+        st.dataframe(rows, hide_index=True, width="stretch")
+
+
 @st.fragment(run_every=30)
 def panel(path, root):
     db = Database(path)
@@ -481,6 +507,7 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    provider_panel(db)
     main, side = st.columns([2, 1], gap="medium")
     with side, st.container(border=True):
         st.subheader("Order controls")
