@@ -62,6 +62,18 @@ def execution_costs(orders, books):
     return result
 
 
+def gap_attribution(net, budget, costs):
+    """Return additive contributions at fixed fill quantities, in return units."""
+    if net is None:
+        return None
+    strategy, control = costs["strategy"], costs["control"]
+    if any(r["filled"] and r["midpoint_gap"] is None for r in (strategy, control)):
+        return None
+    execution = ((control["midpoint_gap"] or 0) - (strategy["midpoint_gap"] or 0)) / budget
+    charges = (control["modeled_cost"] - strategy["modeled_cost"]) / budget
+    return dict(midpoint=net-execution-charges, execution=execution, charges=charges)
+
+
 def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=None) -> dict:
     with database.connect() as c:
         c.execute('BEGIN')

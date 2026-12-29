@@ -12,7 +12,7 @@ import streamlit as st
 
 import sqlite3
 from .storage import Database
-from .trial_ledger import execution_costs
+from .trial_ledger import execution_costs, gap_attribution
 from .momentum_context import load_context
 from .skew_evaluation import evaluate as evaluate_skew
 from .tagged_news import latest as latest_news
@@ -946,6 +946,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             if all(row['midpoint_gap'] is not None for row in costs.values()):
                 difference = costs['strategy']['midpoint_gap']-costs['control']['midpoint_gap']
                 st.caption(f'Strategy minus benchmark midpoint cost is {difference:+.4f} USD before modeled charges. Positive means execution reduced the strategy lead.')
+            parts = gap_attribution(report['excess_return'], plan['initial_cash_each_leg'], costs)
+            if parts is not None:
+                st.markdown("**What explains the return gap versus SPY?**")
+                st.table([{"Component": label, "Percentage points": f"{100*value:+.4f}"}
+                          for label, value in (
+                              ("At pre-order midpoints", parts["midpoint"]),
+                              ("Paper fills relative to midpoints", parts["execution"]),
+                              ("Modeled charges", parts["charges"]),
+                              ("Net gap versus SPY", report["excess_return"]))])
+                st.caption("The first three rows add to the net gap before rounding. Positive values "
+                           "favor the strategy. The midpoint estimate holds quantities and timing fixed. "
+                           "It includes market moves between orders and assumes midpoint execution.")
             if comparisons:
                 st.caption('Positive values mean a worse average fill. Buys use the ask and sales use the bid. Prices can move between quote and fill. Modeled costs are excluded.')
                 st.dataframe(comparisons,hide_index=True)

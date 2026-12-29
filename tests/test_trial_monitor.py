@@ -218,3 +218,20 @@ class TrialMonitorTests(unittest.TestCase):
 
 
 if __name__=='__main__': unittest.main()
+
+
+class GapAttribution(unittest.TestCase):
+    def test_costs_have_correct_sign_and_reconcile(self):
+        from finance_ai.trial_ledger import gap_attribution
+        costs = dict(strategy=dict(filled=2, midpoint_gap=.30, modeled_cost=.20),
+                     control=dict(filled=1, midpoint_gap=.10, modeled_cost=.10))
+        parts = gap_attribution(.007, 100, costs)
+        self.assertAlmostEqual(parts["midpoint"], .01)
+        self.assertAlmostEqual(parts["execution"], -.002)
+        self.assertAlmostEqual(parts["charges"], -.001)
+        self.assertAlmostEqual(sum(parts.values()), .007)
+        self.assertIsNone(gap_attribution(None, 100, costs))
+        costs["strategy"]["midpoint_gap"] = None
+        self.assertIsNone(gap_attribution(.007, 100, costs))
+        costs["strategy"].update(filled=0, modeled_cost=0)
+        self.assertAlmostEqual(gap_attribution(.007, 100, costs)["midpoint"], .005)
