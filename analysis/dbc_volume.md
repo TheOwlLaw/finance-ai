@@ -59,3 +59,26 @@ across eight disjoint holds. The earlier six such holds gave +0.471 to
 Run python -m analysis.dbc_volume_cases to reproduce the four vote
 combinations. Groups can overlap in time. They are not independent trials.
 This diagnostic follows registration and does not change the forecast.
+
+## Did December distributions change the selection?
+
+The December 28 snapshot was checked against raw SIP closes and cash
+distributions reported by the same broker. The cash column accrues ordinary
+dividends per share without reinvestment for ex-dates strictly after the
+starting close through the final close. This is a retrospective reconciliation.
+
+| Fund and horizon | Price only | Price plus cash | Adjusted closes |
+| --- | ---: | ---: | ---: |
+| DBC, 21 sessions | -4.10% | -1.15% | -1.16% |
+| SPY, 21 sessions | +3.05% | +3.38% | +3.39% |
+| DBC, 126 sessions | +5.69% | +8.94% | +8.93% |
+| SPY, 126 sessions | -0.33% | +0.24% | +0.25% |
+
+DBC ranked first among eight funds on all three 126-session measures.
+SPY changed sign, so using raw prices could change a trend filter.
+The signed DBC volume balance moved from -14.75% raw to -9.05% adjusted.
+The competing SPY forecast was unchanged. Neither December distribution
+is earned on a December 29 entry, even if cash arrives later.
+
+Run python -m analysis.dbc_distributions with the archived cross-market
+snapshot and SIP access. The numbers concern the signal lookback only.
