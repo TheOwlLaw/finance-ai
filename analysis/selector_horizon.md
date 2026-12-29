@@ -82,3 +82,18 @@ The selector beat SPY in 17 of 33 disjoint trials and QQQ in 7 of 33. No win cla
 Run python -m analysis.selector_entry and repeat with --rotations. Each scenario uses the same minute for all affected trades including benchmark entry. Apply the ratio of the adjusted SIP minute open to the daily open, keeping votes and final closing prices fixed. Both sides of each switch pay 0.10% per fill. A basis point is 0.01 percentage point.
 
 The rotation replay had 32 complete trials at 9:38 and 9:44, and 33 elsewhere. Missing bars exclude that trial from both sides of that minute comparison. Minute opens are trade prices and omit actual spreads, delayed fills and rejected orders. Across all tested minutes the largest absolute change against SPY was 1.16 percentage points at 9:42 with switches included.
+
+## Historical bid and ask replay
+
+All 78 checkpoints across the same 33 disjoint trials had qualifying historical SIP quotes. Buy at the ask and sell at the bid five minutes after opening for entries and switches. Liquidate five seconds before the scheduled final close. Charge an additional 0.10% per fill to every strategy.
+
+| Benchmark | Ahead | Tied | Behind | Mean gap | Median gap | Change in mean gap from daily bars |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SPY | 17 | 1 | 15 | +0.73 pp | +0.26 pp | -0.059 pp |
+| QQQ | 7 | 17 | 9 | -0.33 pp | 0.00 pp | -0.020 pp |
+
+For the selector alone, replacing midpoint trades with bid and ask trades reduced terminal returns by 1.22 basis points on average, with a maximum reduction of 5.48 basis points. The comparison with daily bars also includes changes in trade times and the benchmark's own execution prices.
+
+Run python -m analysis.selector_quotes then python -m analysis.selector_quote_results. Each checkpoint uses the last quote strictly before the target, at most 15 seconds old with positive sizes, at most 15 basis points of spread and at most 10 seconds between timestamps across funds. Missing checkpoints exclude the entire affected trial. Scale raw quotes by the ratio of adjusted to raw daily open and check agreement with the closing adjustment.
+
+These simulated fills assume immediate execution at displayed prices. Paper routing, order latency, rejection, intraday stops and account constraints can change outcomes. The single starting schedule and retrospective model selection limit inference.
