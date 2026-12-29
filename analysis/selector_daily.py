@@ -144,6 +144,9 @@ if __name__=="__main__":
             status,rows = report(Path.cwd(),utc_now(),True)
             print(utc_now(),status,len(rows),flush=True)
             if (len(rows)==21 and "Provisional cash" in status) or status=="No qualifying entry":
+                marker = Path.cwd()/BASE/"finished.json"
+                if "--watch" in sys.argv and not marker.exists():
+                    publish(marker,dict(status=status,sessions=len(rows),checked=utc_now().isoformat()))
                 break
         except Exception as exc:
             if "--watch" not in sys.argv:

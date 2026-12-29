@@ -118,11 +118,21 @@ function Get-FinanceSecGuidanceStatus([datetime]$now) {
     return 'started'
 }
 
-function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk')]$module) {
+function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','company_first_rss','company_first_forward','selector_daily')]$module) {
     $start = [datetime]::new(2026,12,29,10,15,0,[DateTimeKind]::Utc)
     $stop = $start.AddDays(1)
     $archive = $null
     $folder = 'disclosed-outcome-v1'
+    if ($module -in @('company_first_rss','company_first_forward','selector_daily')) {
+        $start = [datetime]::new(2026,12,29,13,3,0,[DateTimeKind]::Utc)
+        $stop = [datetime]::new(2027,1,28,0,0,0,[DateTimeKind]::Utc)
+        if ($module -eq 'company_first_forward') { $stop = $stop.AddDays(7) }
+        if ($module -eq 'selector_daily') {
+            $stop = $stop.AddDays(7).AddHours(21).AddMinutes(16)
+            $folder = 'selector-daily-v1'
+            $archive = 'finished.json'
+        }
+    }
     if ($module -eq 'spy_early_risk') {
         $start = [datetime]::new(2026,12,29,11,35,0,[DateTimeKind]::Utc)
         $stop = [datetime]::new(2026,12,30,21,7,0,[DateTimeKind]::Utc)
@@ -194,7 +204,7 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     catch { $forecast.sec_earnings = 'error' }
     try { $forecast.sec_guidance = Get-FinanceSecGuidanceStatus $now }
     catch { $forecast.sec_guidance = 'error' }
-    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk')) {
+    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','company_first_rss','company_first_forward','selector_daily')) {
         try { $forecast[$module] = Get-FinanceStudyStatus $now $module }
         catch { $forecast[$module] = 'error' }
     }
