@@ -72,3 +72,32 @@ points on average. Other maximum-size selections allowed eight to 20
 wins and mean gaps of -3.343 to +1.671 points. The extrema are computed
 separately. Agreement between forecasts trained on the same returns
 does not supply independent confirmation. Keep the original paper rule.
+
+## When all three alternatives agree
+
+Run `python -m analysis.dbc_consensus`. Replace a DBC momentum pick
+with SPY only when DBC volume balance, the ridge prediction and the
+historical mean are all negative. All other picks remain unchanged.
+Use prior closes and volumes and trade at the following open.
+
+From the 2017 to December 28, 2026 archive, 86 such signals had
+complete 21-session outcomes. Taking the first available date after
+each hold gave 12 comparisons. SPY won six and led by 0.292 percentage
+points on average after ten basis points per fill on both funds.
+Across maximum-size disjoint selections, SPY won three to nine times
+and its average gap ranged from -3.271 to +1.304 points.
+
+Full rotation replay across 21 overlapping starting offsets, including
+final exits. Cells show median cumulative return differences in
+percentage points and counts of schedules with a strictly positive gap.
+
+| Cost per fill | vs momentum | vs volume alone | vs passive SPY |
+| --- | ---: | ---: | ---: |
+| 10 bp | +4.185 (13/21) | -17.230 (0/21) | -115.986 (0/21) |
+| 30 bp | +0.893 (11/21) | -14.220 (0/21) | -154.899 (0/21) |
+
+Across all potential decision dates, including incomplete final holds,
+the models removed only 11 of the 113 volume overrides. All 11 fell
+between June 24 and July 11, 2022. The comparison with volume alone
+therefore depends on a single episode. Do not promote this combined
+rule to the paper trial.
