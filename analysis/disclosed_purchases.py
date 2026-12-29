@@ -44,12 +44,20 @@ def hourly(root,now):
 
 
 def review(root,now):
+    return coverage(root,now)[0]
+
+
+def coverage(root,now):
+    anchors = []
     first = {}
     for path in sorted((root/BASE).glob("*.json")):
         data = load(path)
         t = parse_timestamp(data["anchor"])
         if data["query"]!=QUERY or t.strftime("%Y%m%dT%HZ.json")!=path.name or t>now:
             raise ValueError("Unexpected snapshot")
+        if t>=END or t.utcoffset()!=timedelta(0):
+            raise ValueError("Invalid search anchor")
+        anchors.append(t)
         for row in data["hits"]:
             hit = match(row["title"])
             seen,pub = parse_timestamp(row["seen"]),parse_timestamp(row["published"])
@@ -62,7 +70,20 @@ def review(root,now):
                 first[key] = dict(symbol=hit["symbol"],reported_name=hit["speaker"],
                                   published=pub,received=seen,within_6h=seen-pub<=timedelta(hours=6),
                                   source=row["url"])
-    return sorted(first.values(),key=lambda r:r["received"],reverse=True)
+    rows = sorted(first.values(),key=lambda r:r["received"],reverse=True)
+    if not anchors:
+        return rows,None
+    start = min(anchors)
+    def hour(t):
+        return t.replace(minute=0,second=0,microsecond=0)
+    hours = {hour(t) for t in anchors}
+    stop = min(hour(now),END)
+    expected = max(0,(stop-hour(start))//timedelta(hours=1))
+    missing = expected-sum(t<stop for t in hours)
+    live = [r for r in rows if r["published"]>=start]
+    return rows,dict(start=start,latest=max(anchors),missing=missing,
+                     historical=len(rows)-len(live),new=len(live),
+                     timely=sum(r["within_6h"] for r in live))
 
 
 if __name__=="__main__":

@@ -28,3 +28,21 @@ class Disclosed(TestCase):
             self.assertEqual(first["received"],pub+d.timedelta(hours=7))
             with self.assertRaises(ValueError):
                 d.review(root,pub)
+
+    def test_baseline_new_reports_and_missing_closed_hours(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            start = d.END-d.timedelta(hours=10)
+            self.assertEqual(d.coverage(root,start),([],None))
+            for offset in (0,2):
+                t = start+d.timedelta(hours=offset)
+                pub = start+d.timedelta(minutes=1 if offset else -1)
+                row = dict(title=TITLE,url="https://example.org/news",published=pub.isoformat(),seen=t.isoformat())
+                d.publish(root/d.BASE/t.strftime("%Y%m%dT%HZ.json"),dict(query=d.QUERY,anchor=t.isoformat(),hits=[row]))
+            rows, stats = d.coverage(root,start+d.timedelta(hours=3,minutes=50))
+            self.assertEqual(len(rows),2)
+            self.assertEqual(stats["historical"],1)
+            self.assertEqual(stats["new"],1)
+            self.assertEqual(stats["timely"],1)
+            self.assertEqual(stats["missing"],1)
+            self.assertEqual(d.coverage(root,d.END+d.timedelta(days=1))[1]["missing"],8)

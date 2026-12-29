@@ -131,7 +131,7 @@ def render(database: Path, project_root=None):
         with st.expander("Reported purchases vs sales"):
             render_sales_pair(project_root)
         with st.expander("Additional purchase headlines • Disclosed by"):
-            from analysis.disclosed_purchases import review as disclosed_review
+            from analysis.disclosed_purchases import coverage as disclosed_coverage
             from .timeutils import utc_now as checked_now
             st.caption("Secondary reports only. A headline cannot verify ownership or the trade date. "
                        "These reports cannot trigger orders.")
@@ -192,10 +192,19 @@ def render(database: Path, project_root=None):
                                        "Both baskets keep rejected positions in cash.")
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Sector comparison unavailable.")
-                extra = disclosed_review(project_root,checked_now())
+                extra, coverage = disclosed_coverage(project_root,checked_now())
+                if coverage:
+                    st.caption(f"Search began {coverage['start']:%b %d, %Y %H:%M} UTC. "
+                               f"Latest search {coverage['latest']:%b %d %H:%M} UTC. "
+                               f"{coverage['missing']} completed hours without a saved search.")
+                    st.write(f"{coverage['historical']} reports published before tracking began. "
+                             f"{coverage['new']} published since then.")
+                    if coverage["new"]:
+                        st.caption(f"{coverage['timely']} of {coverage['new']} new reports arrived within six hours of publication. This measures only reports found by the search.")
+                    else:
+                        st.caption("No new reports yet to measure delivery speed.")
                 if extra:
-                    st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names. "
-                             f"{sum(r['within_6h'] for r in extra)} received within six hours of publication.")
+                    st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names.")
                     st.dataframe(extra,hide_index=True,column_config={"source":st.column_config.LinkColumn("Source",display_text="Read")})
                 else:
                     st.caption("No matching reports recorded.")
