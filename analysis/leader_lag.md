@@ -288,3 +288,16 @@ in 14 schedules and SPY in seven, using each schedule's last completed
 training block. These are dependent sensitivity checks on previously
 examined data. The QQQ concentration and weaker forecast scores argue
 against replacing the frozen trial with this timing rule.
+
+### December 28 missed session
+
+Run `python -m analysis.missed_window 2026-12-24 2026-12-28` with
+the original local preflight logs and historical price access. The
+December 28 preflight selected DBC. Windows recorded a clock jump spanning
+the opening window. The available sleep records did not establish a cause.
+
+Using the same 87 offsets and fee assumptions as December 24, the mean
+December 28 mark was −0.322% for DBC and +0.215% for SPY. DBC trailed by
+0.537 percentage points on average, with gaps from −0.581 to −0.438.
+Each replay assumes a separate initial purchase. Do not compound the two
+days or treat either estimate as an executed fill or a 21-session outcome.

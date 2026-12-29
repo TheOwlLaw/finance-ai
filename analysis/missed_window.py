@@ -66,4 +66,10 @@ def run(date):
 
 
 if __name__ == "__main__":
-    print(run("2026-12-24"))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sessions", nargs="*", default=["2026-12-24"])
+    args = parser.parse_args()
+    from datetime import date
+    for session in args.sessions:
+        print(session, run(date.fromisoformat(session).isoformat()))
