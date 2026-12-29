@@ -33,3 +33,16 @@ class CommodityPanelTests(unittest.TestCase):
         self.assertIn("Ineligible", app.warning[0].value)
         self.assertEqual(app.dataframe[0].value["Switch vs SPY"].tolist(), ["+0.50 pp"]*2)
         self.assertIn("did not meet", app.markdown[-1].value)
+
+    def test_review_matches_visible_period(self):
+        scores = {fee:dict(challenger=.025, rotation=.01, spy=.02) for fee in ("10","30")}
+        rows = [dict(session="2026-12-18"), dict(session="2026-12-21",returns=False)]
+        with patch("analysis.commodity_replay.audit",return_value=rows) as audit:
+            self.render()
+            audit.assert_not_called()
+            app = self.render(completed=1, through="2026-12-21", scores=scores)
+            self.assertEqual(len(app.dataframe),2)
+            self.assertIn("could not be reproduced",app.warning[0].value)
+            shifted = self.render(completed=1, through="2026-12-22", scores=scores)
+            self.assertEqual(len(shifted.dataframe),1)
+            self.assertTrue(any("return check unavailable" in c.value for c in shifted.caption))

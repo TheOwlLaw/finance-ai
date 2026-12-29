@@ -188,16 +188,19 @@ def commodity_panel(project_root):
         elif not data.get("missing_since"):
             st.info("Waiting for the first session. Results are due 30 minutes after the close.")
         st.caption("The switch must beat both rotation and SPY at both cost levels with all inputs on time.")
-        try:
-            from analysis.commodity_replay import audit
-            checks = audit(Path(project_root))
-            st.write("**Independent return check**")
-            st.caption("Each row compares a separate market download with the original prices, signal and cumulative returns at both cost levels. The first row predates entry. A price revision can leave the signal unchanged.")
-            st.dataframe(checks, hide_index=True)
-            if any(r.get("signal") is False or r.get("returns") is False for r in checks):
-                st.warning("At least one archived signal or return could not be reproduced.")
-        except (ImportError, OSError, ValueError, KeyError, TypeError, ArithmeticError):
-            st.caption("Independent return check unavailable.")
+        if rows:
+            try:
+                from analysis.commodity_replay import audit
+                checks = audit(Path(project_root))
+                if len(checks)!=data["completed"]+1 or checks[-1]["session"]!=data["through"]:
+                    raise ValueError("Session mismatch")
+                st.write("**Independent return check**")
+                st.caption("Each row compares a separate market download with the original prices, signal and cumulative returns at both cost levels. The first row predates entry. A price revision can leave the signal unchanged.")
+                st.dataframe(checks, hide_index=True)
+                if any(r.get("signal") is False or r.get("returns") is False for r in checks):
+                    st.warning("At least one archived signal or return could not be reproduced.")
+            except (ImportError, OSError, ValueError, KeyError, TypeError, ArithmeticError):
+                st.caption("Independent return check unavailable.")
         if data["status"] == "complete":
             st.write("Final result exceeded both benchmarks." if data["passed"] else "Final result did not meet all criteria.")
 
