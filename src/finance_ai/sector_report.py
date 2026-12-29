@@ -49,6 +49,19 @@ def render_sector(root):
             st.caption(f"{stats['pending']} pending · {stats['missed']} missed · {stats['unusable']} unusable. A search can miss real news. This test does not predict direction or submit trades.")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("No verified daily comparison available.")
+    with st.expander("Overnight rotation vs holding SPY"):
+        from analysis.chip_overnight import report as overnight
+        st.caption("December 30 to January 28 · The same premarket choices are held overnight. Trade only on changes. Adjusted opening prices and a modeled final sale at the latest close include 10 basis points per fill. Spreads are excluded.")
+        try:
+            result = overnight(root)
+            if result is None:
+                st.caption("Waiting for verified closing prices.")
+            else:
+                st.dataframe(result["rows"],hide_index=True,width="stretch")
+                st.caption(f"Through {result['end']} · {result['sessions']} sessions · {result['switches']} days with different picks · {result['missing']} missing or unusable searches. Missing days carry the prior holding or initial cash.")
+            st.caption("Research simulation only. No orders submitted.")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.warning("Could not verify the overnight return comparison.")
     with st.expander("Does switching to SPY on chip news help?"):
         st.caption("Intraday SPY pays two modeled costs each day. In 124 historical 20-session periods, trading SPY from open to close each day trailed holding SPY by a median 4.65 percentage points at 10 basis points per fill. The historical test used daily prices without spreads.")
         from analysis.chip_rotation import report as rotation

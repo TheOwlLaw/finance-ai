@@ -122,4 +122,9 @@ if __name__ == "__main__":
             print(utc_now(),"chip rotation",rotation(Path.cwd(),market),flush=True)
         except Exception as exc:
             print(utc_now(),"chip rotation",type(exc).__name__,flush=True)
+        try:
+            from analysis.chip_overnight import report as overnight
+            print(utc_now(),"chip overnight",overnight(Path.cwd(),market),flush=True)
+        except Exception as exc:
+            print(utc_now(),"chip overnight",type(exc).__name__,flush=True)
         sleep(300)
