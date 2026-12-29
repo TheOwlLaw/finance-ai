@@ -1,11 +1,13 @@
 """Discover earnings filings in the existing SEC feed, isolated from trading."""
 from collections import defaultdict
 from contextlib import closing
+import hashlib
 import json
 from pathlib import Path
 import re
 import sqlite3
 
+from finance_ai.filing_exhibits import select_exhibit_links
 from finance_ai.config import Settings
 from finance_ai.filing_research import SecFilingResearch, normalize_cik
 from finance_ai.storage import Database
@@ -36,6 +38,27 @@ def candidates(records, directory, known, captured=()):
     return list(found.values())[:20]
 
 
+def complete_filings(local, limit, since):
+    """A later unrelated successful scan cannot close an unfinished filing."""
+    saved = defaultdict(set)
+    for accession,url in local.execute("SELECT accession,document_url FROM corporate_filing_exhibits"):
+        saved[accession].add(url)
+    complete = set()
+    for accession,url,path,expected in local.execute(
+            "SELECT accession,document_url,raw_path,content_hash FROM corporate_filing_documents WHERE filed_on>=?",
+            (since,)):
+        try:
+            raw = Path(path).read_bytes()
+            if hashlib.sha256(raw).hexdigest()!=expected:
+                continue
+            links = select_exhibit_links(raw,url,limit)["selected"]
+            if all(link["document_url"] in saved[accession] for link in links):
+                complete.add(accession)
+        except (OSError,ValueError):
+            continue
+    return complete
+
+
 def discover(root):
     settings = Settings.from_env(root)
     policy = json.loads((root/"config/filing_research.json").read_text())
@@ -45,9 +68,8 @@ def discover(root):
     path = root/ROOT/"filings.sqlite3"
     if path.exists():
         with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as local:
-            last = local.execute("SELECT status FROM corporate_filing_runs ORDER BY id DESC LIMIT 1").fetchone()
-            if last and last[0]=="ok":
-                captured = {r[0] for r in local.execute("SELECT accession FROM corporate_filing_documents")}
+            captured = complete_filings(local,policy.get("max_exhibits_per_filing",3),
+                                        (now.date()-timedelta(days=14)).isoformat())
     with closing(sqlite3.connect(settings.database_path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
         rows = db.execute("""SELECT v.title,v.summary FROM events e JOIN event_versions v
             ON v.event_id=e.id AND v.version=e.latest_version WHERE e.provider='SEC'
