@@ -43,3 +43,11 @@ class RemainingNewsTests(TestCase):
         with patch.object(n,"utc_now",return_value=now),self.assertRaises(ValueError):
             decide(self.root,"COST",self.pair,now-n.MIN,(self.broker,self.market))
         self.assertFalse((self.root/ROOT).exists())
+
+    def test_incomplete_series_is_not_filled(self):
+        del self.market.adjusted_minutes_batch.return_value["COST"][2]
+        self.assertIn("Missing COST minute data at 16:06 UTC",self.run_at(22)["Status"])
+        self.assertFalse((self.root/ROOT/"COST.json").exists())
+        row = decide(self.root,"COST",self.pair,self.t+51*n.MIN)
+        self.assertIn("Missed",row["Status"])
+        self.assertIn("16:06",row["Status"])

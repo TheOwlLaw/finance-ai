@@ -15,11 +15,21 @@ def decide(root, symbol, pair, now, sources=None):
         return None
     path = root/ROOT/(symbol+".json")
     row = {"Ticker":symbol,"Start UTC":entry.strftime("%H:%M"),"End UTC":end.strftime("%H:%M")}
+    evidence = path.with_suffix(".missing")
     if not path.exists() and sources and ready<=now<entry:
         broker,market = sources
         if market.feed!="sip":
             raise ValueError("Expected SIP")
         bars = market.adjusted_minutes_batch([symbol,"SPY"],t.isoformat(),(t+5*n.MIN).isoformat())
+        expected = [t+i*n.MIN for i in range(6)]
+        for name in (symbol,"SPY"):
+            actual = [n.parse_timestamp(b["t"]) for b in bars[name]]
+            missing = [v.strftime("%H:%M") for v in expected if v not in actual]
+            if missing:
+                reason = f"Missing {name} minute data at {', '.join(missing)} UTC"
+                if not evidence.exists():
+                    n.publish(evidence,dict(pair=pair,reason=reason))
+                return dict(row,Status=reason)
         x = n.signal(bars,symbol,t)
         checked = n.parse_timestamp(broker.clock()["timestamp"])
         now = n.utc_now()
@@ -29,6 +39,12 @@ def decide(root, symbol, pair, now, sources=None):
         n.publish(path,dict(pair=pair,symbol=symbol,bars=bars,checked=checked.isoformat(),
                             recorded=now.isoformat(),pick=symbol if x>0 else "SPY"))
     if not path.exists():
+        if evidence.exists():
+            saved = n.load(evidence)
+            if saved["pair"]!=pair:
+                raise ValueError("Changed receipt")
+            prefix = "Missed · " if now>=entry else "Earlier check · "
+            return dict(row,Status=prefix+saved["reason"])
         return dict(row,Status="Missed" if now>=entry else "Awaiting signal")
     call = n.load(path)
     checked, recorded = (n.parse_timestamp(call[k]) for k in ("checked","recorded"))
