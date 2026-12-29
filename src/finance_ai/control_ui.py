@@ -768,6 +768,15 @@ def panel(path, root):
                     st.caption("No additional matches.")
             except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
                 st.caption("News receipt archive unavailable.")
+    if (root/"research_runs/headline-tags-v1/nvda-peer-audit.json").exists():
+        with st.expander("NVIDIA news vs chip peers · December 29"):
+            st.caption("Direct means NVIDIA was tagged. Outside means the headline mentioned NVIDIA without a watchlist ticker tag.")
+            try:
+                from analysis.headline_peer_audit import audit
+                st.caption("NVDA retrospective replay before costs. Peers are AMD, AVGO, INTC, MU and QCOM, equally weighted. The 30-minute window begins one minute after the initial move. Two stories cannot establish predictive value or causality.")
+                st.dataframe(audit(root),hide_index=True)
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+                st.caption("NVDA peer comparison unavailable.")
     if (root/"research_runs/delayed-news-v1/lmt-endpoints.json").exists():
         with st.expander("Separate LMT forecast · December 29"):
             try:
