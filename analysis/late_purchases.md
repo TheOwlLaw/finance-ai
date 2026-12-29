@@ -138,3 +138,18 @@ The dashboard counts earlier gaps strictly below the December 29 gap.
 The names were selected later and unrelated news may have affected
 those days. This is neither a tradable historical forecast nor a test
 of causality. The December 29 hypothesis remains outperformance of SPY.
+
+### Explaining the historical shortfall
+
+Run `python -m analysis.disclosed_costs`. Preserve each day's rejected
+positions and original weights. First compare stock midpoint returns
+and cash separately to their respective shares of SPY. Next replace
+midpoints with ask entries and bid exits. Finally apply modeled fees to
+the crossed prices. Verify that these four changes sum to each original
+score before averaging.
+
+The mean daily contributions in percentage points were -0.0740 from
+stocks at midpoints, -0.0789 from cash, -0.0262 from spreads and -0.1014
+from modeled fees. Even removing both trading costs left a -0.1529 gap
+at unchanged eligibility. Midpoint execution is hypothetical. Apply the
+same decomposition to December 29 only if its quote score is valid.

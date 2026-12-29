@@ -160,6 +160,21 @@ def render(database: Path, project_root=None):
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Historical quote comparison unavailable.")
                     try:
+                        from analysis.disclosed_costs import history as prior_costs, forward as current_costs
+                        def breakdown(period,parts):
+                            return {"Period":period,"Stocks at midpoint":parts["stocks"],
+                                    "Cash":parts["cash"],"Spread":parts["spread"],
+                                    "Modeled fees":parts["fees"],"Total vs SPY":sum(parts.values())}
+                        costs = [breakdown("Prior daily mean",prior_costs(project_root))]
+                        current = current_costs(project_root)
+                        if current:
+                            costs.append(breakdown("December 29",current))
+                        st.caption("Contributions to the gap versus SPY in percentage points. "
+                                   "Rejected allocations stay in cash. Fees are simulated.")
+                        st.table(costs)
+                    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+                        st.caption("Cost breakdown unavailable.")
+                    try:
                         from analysis.disclosed_sectors import report as sector_report
                         sector = sector_report(project_root)
                         st.caption("Sector funds matched by 21 daily moves relative to SPY before entry. "
