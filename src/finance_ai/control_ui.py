@@ -780,6 +780,16 @@ def panel(path, root):
                 st.caption(f"Contributions in percentage points · Stocks {parts['stocks']:+.4f}, cash {parts['cash']:+.4f}, spread {parts['spread']:+.4f}, modeled fees {parts['fees']:+.4f}.")
                 st.dataframe(pd.DataFrame(data["rows"]).round(4),hide_index=True,width="stretch")
                 st.caption("Each slot carries 1/12 weight. Failed entry checks leave cash. Sector ETFs were matched by prior co-movement before the open. References use midpoints. Simulated trades cross the spread and pay 0.10% per fill.")
+                try:
+                    from analysis.disclosed_age import audit
+                    ages = pd.DataFrame(audit(root))
+                    matched = ages.dropna()
+                    st.write("**Headline timing**")
+                    st.caption(f"All 12 reports were already public for at least {ages['Trading minutes before receipt'].min():.0f} regular trading minutes when collected. These timestamps describe articles, not the transactions or original filings.")
+                    st.caption(f"{len(matched)} stocks had valid quotes in both windows. The earlier replay ends five seconds before the December 28 close. The interim replay covers December 29 from 8:37 to 11 a.m. Central. These unequal windows show individual net gaps before portfolio weighting. Blank cells indicate excluded comparisons.")
+                    st.dataframe(ages.round(3),hide_index=True,width="stretch")
+                except (OSError,ValueError,KeyError,TypeError):
+                    st.caption("Headline timing unavailable.")
             except (OSError,ValueError,KeyError,TypeError):
                 st.caption("Interim disclosure comparison unavailable.")
     if (root/"research_runs/headline-tags-v1/nvda-peer-audit.json").exists():
