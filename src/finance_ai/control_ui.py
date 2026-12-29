@@ -729,6 +729,21 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    with st.expander("Commodity weakness | Next session vs SPY"):
+        try:
+            from analysis import peer_forward
+            peer_rows = peer_forward.report(root)
+            stats = peer_forward.summary(peer_rows)
+            st.caption("Research only. A weak reading predicts DBC will trail SPY from open to close. Other days form the comparison group. Results exclude costs.")
+            st.write(f"{len(peer_rows)} of 63 sessions reached | {stats['missed']} missed")
+            if peer_rows:
+                st.dataframe([{"Group": key, "Scored": g["scored"], "Below SPY": g["below"],
+                               "Average gap (pp)": g["mean_pp"]} for key,g in stats["groups"].items()])
+                st.dataframe(list(reversed(peer_rows)))
+            else:
+                st.info("First reading due after 3:20 p.m. Central on December 29 for the December 30 session.")
+        except Exception:
+            st.warning("Could not verify commodity weakness records.")
     with st.expander("Commodity breadth | 63-session forward test"):
         try:
             from analysis.breadth_forward import report as breadth_report

@@ -34,9 +34,9 @@ def score(rows, fee):
     return {key:100*(value-1) for key,value in wealth.items()}
 
 
-def evidence(root, name, calendar, names, now, online, deadline=None):
+def evidence(root, name, calendar, names, now, online, deadline=None, *, folder=ROOT, pin=PIN):
     due = stamp(calendar[-1],"close")+timedelta(minutes=20)
-    path = root/ROOT/(name+".json")
+    path = root/folder/(name+".json")
     if now<due:
         return None
     if not path.exists():
@@ -50,12 +50,12 @@ def evidence(root, name, calendar, names, now, online, deadline=None):
         observed = utc_now()
         if abs((observed-check).total_seconds())>30 or (deadline and max(observed,check)>=deadline):
             raise ValueError("Clock or deadline mismatch")
-        record = dict(pin=PIN,name=name,observed=observed.isoformat(),raw=raw)
+        record = dict(pin=pin,name=name,observed=observed.isoformat(),raw=raw)
         now = observed
     else:
         record = load(path)
     seen = parse_timestamp(record["observed"])
-    if (record["pin"]!=PIN or record["name"]!=name or not due<=seen<=now or
+    if (record["pin"]!=pin or record["name"]!=name or not due<=seen<=now or
             (deadline and seen>=deadline)):
         raise ValueError("Invalid observation")
     days,bars = normalize_bars(record["raw"],names,"SPY")
