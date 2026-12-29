@@ -29,3 +29,21 @@ Run `python -m analysis.dec24_entry` from the project root with the
 archived forecasts and consolidated data access. The replay verifies
 the original outcomes, matches daily opens and closes, and requires
 complete synchronized minute bars. It uses a separate local cache.
+
+## Forward timing comparison
+
+Before the December 30 registration cutoff, fix the comparison for the
+remaining 19 sessions through January 27, 2027. Use only scored baskets
+from the original late analyst study. No trade changes or extra forecasts.
+
+The primary measure is the equal-day average of the ten-minute mean gap
+minus the registered open gap, in percentage points. Report both levels
+against SPY. Use the same prices, offsets and cost conventions described
+above for each day's own basket and close. Each qualifying session
+contributes once. No-match and missed sessions carry no return. Incomplete
+minute sets are retried and excluded until verified. Never select the
+best minute. A positive change alone does not imply a gain against SPY.
+
+Run `python -m analysis.late_target_timing` for one check. The local
+forecast monitor also checks on its next startup. The dashboard reads
+the separate timing archive without making market data requests.

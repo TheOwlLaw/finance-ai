@@ -199,6 +199,8 @@ def forecast_table(root):
             else:
                 st.caption("Waiting for the first scored basket.")
             st.caption("Each stock carries equal weight. The gap vs SPY equals the stock gap vs sectors plus the sector gap vs SPY, in percentage points.")
+            from analysis.late_target_timing import render as render_timing
+            render_timing(root)
             st.write("**News collection coverage**")
             if coverage and "By cutoff" in coverage[0]:
                 st.caption("First archived stories per UTC publication day. Timing eligible means received over six hours after publication and by midnight UTC, before filtering by issuer or headline. Late arrivals never change registered forecasts.")

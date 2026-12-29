@@ -49,7 +49,8 @@ class SectorCheck(TestCase):
         follow = dict(session="2026-12-28", status="scored")
         sector.side_effect = [TimeoutError(), [initial], [initial, dict(follow, status="KeyError")],
                               [initial, follow]]
-        self.assertEqual([cycle() for _ in range(4)], [False, False, False, True])
+        with patch("analysis.late_target_timing.report", return_value=[dict(status="no_match")]*19):
+            self.assertEqual([cycle() for _ in range(4)], [False, False, False, True])
         self.assertEqual(refresh.call_count, 12)
         self.assertEqual(primary.call_count, 4)
         sector.assert_called_with(Path.cwd(), publish)

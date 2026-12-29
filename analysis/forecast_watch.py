@@ -69,6 +69,13 @@ def cycle():
         finished = finished and not missing and len(rows) == report["counts"].get("scored", 0) + 1
     except Exception as exc:
         sectors, finished = type(exc).__name__, False
+    try:
+        from analysis.late_target_timing import report as timing_report
+        timing = timing_report(Path.cwd(), publish)
+        finished = finished and all(r["status"] in ("scored", "missed", "no_match") for r in timing)
+    except Exception as exc:
+        print("Timing comparison", type(exc).__name__, flush=True)
+        finished = False
     print(utc_now().isoformat(), states, report, sectors, flush=True)
     return finished and all(v == "scored" for v in states.values())
 
