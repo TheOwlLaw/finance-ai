@@ -685,6 +685,19 @@ def panel(path, root):
         else:
             st.caption("No orders recorded for this trial.")
     forecast_table(root)
+    if (root/"research_runs/delayed-news-v1/call.json").exists():
+        with st.expander("Additional news predictions · December 29"):
+            st.caption("First matching story per ticker in both collectors with a trader start from 16:00 UTC. A five-minute lead selects the stock, otherwise SPY. The 30-minute test starts 50 minutes after the first full minute begins. Research only.")
+            try:
+                from analysis.news_remaining import report as news_report
+                calls = news_report(root,path)
+                if calls:
+                    st.dataframe(pd.DataFrame(calls), hide_index=True, width="stretch")
+                    st.caption("Correct compares midpoint direction. Net results cross the stock spread and charge 0.10% per fill. An SPY pick matches the benchmark. Simultaneous calls can share market moves.")
+                else:
+                    st.caption("No additional matches.")
+            except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
+                st.caption("News receipt archive unavailable.")
     if (root/"research_runs/ownership-13g").exists():
         with st.expander("SEC ownership disclosures · Schedule 13G"):
             st.caption("Cover pages may describe the same shares. The largest individual percentage is shown without adding ownership figures. The event date alone cannot establish a purchase. Research only.")

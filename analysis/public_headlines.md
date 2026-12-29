@@ -424,3 +424,20 @@ are omitted. The adaptive rule matched SPY by never taking a position.
 Neither directional alternative led even before costs. These are
 intraday comparisons, not daily portfolio returns or evidence of a news
 effect. No paper execution change follows from this test.
+
+## Additional matched news on December 29
+
+Run python -m analysis.news_remaining for the rest of this session.
+The monitor began after the initial NVDA score and after observing
+that COST and LMT had matching receipts. The rule applies to all
+first matched ticker stories with trader start at or after 16:00 UTC
+and an exit strictly before the close. It requires the same article
+and version in both collectors. Each ticker can have one prediction.
+Use the trader's next full minute as time zero. Wait until minute 22
+to obtain six delayed minute opens. Positive five-minute relative
+performance versus SPY selects the stock. Otherwise retain SPY.
+The local and broker timestamps must precede minute 50. Never backfill
+a missed decision. Score minutes 50 to 80 using the NVDA quote rules
+and costs, with quotes available after minute 96. Concurrent stories
+are correlated and these exploratory results exclude unpaired prices.
+The monitor exits two hours after close and cannot submit orders.
