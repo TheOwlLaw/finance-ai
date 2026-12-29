@@ -46,3 +46,33 @@ registration. This exploratory replay only measures quote availability
 at two instants. It cannot establish whether orders would have filled at
 other times. Retain the execution checks and keep the five-session
 comparison separate from paper returns.
+
+### Should insider signals avoid overnight exposure?
+
+Run `python -m analysis.insider_overnight` with the archived SEC study.
+Enter on the first SPY session strictly after filing. Compare continuous
+holding, buying each open and selling each close, and holding only from
+each close to the next open inside the same window. Assume zero interest
+on cash. Charge stocks 10 bp per side and compare to gross continuous
+SPY. Equal-weight unique symbols within entry dates, then average dates.
+The script also reports daytime performance against gross daytime SPY.
+
+| Filing period | Sessions | Continuous vs SPY | Daytime vs SPY | Overnight vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| 2023 | 5 | −0.315 pp | −1.693 pp | −0.933 pp |
+| 2023 | 20 | +0.275 pp | −5.161 pp | −4.420 pp |
+| 2024–Sep 2026 | 5 | +0.114 pp | −1.818 pp | +1.745 pp |
+| 2024–Sep 2026 | 20 | −1.474 pp | −6.314 pp | −1.878 pp |
+
+
+The complete-price sample retained 39 symbol-date pairs across 35 dates
+from 42 earlier filings and 117 pairs across 97 dates from 126 later
+filings. Missing prices and repeated exposures limit generalization.
+
+The later five-session overnight result won on 45 of 97 dates with a
+median gap of −0.133 pp. HCWB on May 12, 2025 contributed a +229.746 pp
+gap. The archived adjusted price jumped from 31.26 at the first close
+to 90 at the next open. Excluding the five strongest dates changed the
+mean to −0.952 pp. These are retrospective averages across overlapping
+windows, without quote or fill verification. Keep both timing variants
+out of paper execution.
