@@ -33,3 +33,18 @@ The six-stock laggard rule failed the positive late return requirement. Keep it 
 All 480 signals were available. Of these, 453 had paired prices. The 27 exclusions included 11 laggards and nine leaders. The separately downloaded NVDA and SPY quotes matched at all three times on all 80 days.
 
 With the local price archives, run `python -m analysis.chip_exits` and `python -m analysis.chip_earlier`. The optional `--capture` flag fetches missing exit or six-stock files using the configured SIP feed. Both require the original fixed calendar and control archives.
+
+## Set sector exposure before entry
+
+A follow-up replay removes dependence on future quote availability when setting the weight. Count the six stocks lagging SPY by more than 0.20 pp using the same rounded five-minute signal. Allocate that fraction of the portfolio equally across all six names. Keep the balance in SPY. Hold rejected stock slots in cash, with no reassignment. If an exit fails quote checks, retry the whole basket each minute for up to three minutes. Preserve the original entry. A failed final attempt leaves the day unscored. This replay only tests the late exit and uses the original cost assumptions.
+
+All 100 sessions scored. Across 600 constituent checks, 18 entry quotes were rejected, including checks on days when the model could hold zero chip exposure. September 1 required one extra minute at exit.
+
+| Sessions | Mean sector weight | Constant allocation vs SPY | Timing contribution | Dynamic allocation vs SPY |
+|---|---:|---:|---:|---:|
+| Earlier 80 | 39.58% | -0.1021 | +0.0665 | -0.0355 |
+| Recent 20 | 39.17% | +0.1485 | +0.1034 | +0.2519 |
+
+The constant control uses each period's average weight. Dropping any one day kept the timing contribution positive in both periods and left the earlier dynamic return negative. Circularly shifting the full weight sequence by every nonzero session offset within each period matched or beat actual timing once in 79 shifts and once in 19 shifts. These shifts overlap and the periods informed the rule, so these counts are descriptive and do not establish statistical significance.
+
+The earlier sample still fails the positive excess requirement. Keep the paper strategy unchanged. Reproduce with `python -m analysis.chip_allocation` after collecting the earlier archives. Add `--capture` to retrieve missing retry quotes.
