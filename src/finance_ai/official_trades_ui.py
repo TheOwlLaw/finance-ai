@@ -665,6 +665,17 @@ def render_praise_forward(root,database):
                 st.caption("No qualifying company-first headlines in the trader news archive.")
         except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
             st.caption("Company-first review unavailable.")
+        try:
+            from analysis.company_first_rss import review as targeted_review
+            latest,extra = targeted_review(root,utc_now())
+            if latest:
+                st.caption(f"Separate hourly search completed {latest[0]:%b %d %H:%M UTC}. "
+                           f"{latest[1]} headlines checked in that search. {len(extra)} matching reports since monitoring began. Reports may overlap the trader archive.")
+                if extra:
+                    st.dataframe(extra[:30],hide_index=True,column_config={
+                        "Source":st.column_config.LinkColumn("Source",display_text="Report")})
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            st.caption("Independent company-first search unavailable.")
     try:
         from analysis.praise_coverage import audit
         from .trial_ui import local_sleep_history

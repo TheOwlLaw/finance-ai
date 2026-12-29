@@ -53,17 +53,10 @@ def paused_until(root,now):
     return latest if latest > now and now < END else None
 
 
-def hourly(root,now):
-    if now>=END:
-        return
-    path = root/BASE/now.strftime("%Y%m%dT%HZ.json")
-    if path.exists():
-        return
+def fetch_rss(root,query):
     pauses = root/BASE/"backoff"
-    if paused_until(root,now):
-        return
     try:
-        rows = GdeltNewsAdapter("Research",QUERY,"FinanceAI/1.0")._fetch_rss_fallback(RuntimeError())
+        return GdeltNewsAdapter("Research",query,"FinanceAI/1.0")._fetch_rss_fallback(RuntimeError())
     except HTTPError as error:
         if error.code == 429:
             failed = utc_now()
@@ -78,6 +71,17 @@ def hourly(root,now):
                     pass
             publish(pauses/failed.strftime("%Y%m%dT%H%M%S%f.pause"),dict(until=until.isoformat()))
         raise
+
+
+def hourly(root,now):
+    if now>=END:
+        return
+    path = root/BASE/now.strftime("%Y%m%dT%HZ.json")
+    if path.exists():
+        return
+    if paused_until(root,now):
+        return
+    rows = fetch_rss(root,QUERY)
     hits = []
     for row in rows:
         if not match(row.title) or not row.published_at:
