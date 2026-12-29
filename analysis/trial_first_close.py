@@ -39,6 +39,27 @@ def completion(order, opening, cutoff):
     return terminal.isoformat()
 
 
+def cash_effect(books,equity,budget):
+    """Scale invested capital including fees, holding observed fill prices fixed."""
+    rows = []
+    for leg,label in (("strategy","Strategy"),("control","SPY")):
+        cash = books[leg]["cash"]
+        spent = budget-cash
+        if not all(isfinite(x) for x in (budget,cash,equity[leg])) or not 0<spent<=budget+.02:
+            raise ValueError("Invalid first-session allocation")
+        actual = 100*(equity[leg]-budget)/budget
+        full = 100*(equity[leg]-budget)/spent
+        rows.append({"Allocation":label,"Cash ($)":cash,"Deployed (%)":100*spent/budget,
+                     "Actual (%)":actual,"Fully invested (%)":full,"Cash effect (pp)":actual-full})
+    full_gap = rows[0]["Fully invested (%)"]-rows[1]["Fully invested (%)"]
+    change = rows[0]["Cash effect (pp)"]-rows[1]["Cash effect (pp)"]
+    actual_gap = 100*(equity["strategy"]-equity["control"])/budget
+    if abs(full_gap+change-actual_gap)>1e-8:
+        raise ValueError("Cash difference does not reconcile")
+    return dict(rows=rows,full_gap=full_gap,change=change,
+                reversal=min(actual_gap,full_gap)<-1e-10 and max(actual_gap,full_gap)>1e-10)
+
+
 def reference(root,snapshot,now,market=None):
     report = snapshot["report"]
     day = report.get("first_session")
@@ -101,6 +122,7 @@ def reference(root,snapshot,now,market=None):
     equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*marks[s]
               for leg,s in symbols.items()}
     return dict(status="measured",session=day,at=at.isoformat(),equity=equity,marks=marks,
+                allocation=cash_effect(books,equity,plan["initial_cash_each_leg"]),
                 partial_legs=sorted(r["leg"] for r in fills if r["status"]!="filled"),
                 gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
 

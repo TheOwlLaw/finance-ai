@@ -60,6 +60,11 @@ class ClosingTests(TestCase):
         self.assertEqual(result["partial_legs"],["strategy"])
         self.assertAlmostEqual(result["equity"]["strategy"],100.76)
         self.assertAlmostEqual(result["gap_pp"],-.05)
+        allocation = result["allocation"]
+        self.assertTrue(allocation["reversal"])
+        self.assertAlmostEqual(allocation["full_gap"],1/1.001)
+        self.assertAlmostEqual(allocation["change"],-.05-1/1.001)
+        self.assertAlmostEqual(allocation["rows"][0]["Cash ($)"],59.96)
 
     def test_first_partial_does_not_prove_terminal_quantity(self):
         order = self.snap["orders"][0]
@@ -133,3 +138,14 @@ class ClosingTests(TestCase):
         self.market._get.side_effect = [dict(quotes=[])]
         self.assertIsNone(common_entry(*args,self.now,self.market))
         self.assertFalse((self.root/"research_runs/first-paired-entry-v1").exists())
+
+    def test_idle_cash_cushions_losses(self):
+        from analysis.trial_first_close import cash_effect
+        books = dict(strategy={"cash":50},control={"cash":0})
+        result = cash_effect(books,dict(strategy=98,control=97),100)
+        self.assertEqual(result["full_gap"],-1)
+        self.assertEqual(result["change"],2)
+        self.assertTrue(result["reversal"])
+        books["strategy"]["cash"] = 100
+        with self.assertRaises(ValueError):
+            cash_effect(books,dict(strategy=100,control=97),100)

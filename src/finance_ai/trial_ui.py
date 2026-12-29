@@ -1038,6 +1038,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 c.metric("Difference",f"{estimate['gap_pp']:+.3f} pp")
                 if estimate["partial_legs"]:
                     st.caption("Partial fills with unspent cash included · "+", ".join(estimate["partial_legs"]))
+                allocation = estimate["allocation"]
+                st.dataframe(allocation["rows"],hide_index=True,width="stretch")
+                st.caption(f"Unspent cash changed the gap by {allocation['change']:+.4f} pp. "
+                           f"Fully invested gap at the same average fill prices and proportional costs would be {allocation['full_gap']:+.4f} pp. "
+                           "Larger fills might have received different prices.")
+                if allocation["reversal"]:
+                    st.warning("Unspent cash changed which allocation led. The paper score uses actual filled quantities.")
                 st.caption("Reference time "+estimate["at"])
                 if not estimate["partial_legs"]:
                     try:
