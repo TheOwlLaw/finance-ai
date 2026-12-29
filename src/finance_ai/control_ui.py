@@ -676,6 +676,20 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    with st.expander("Commodity breadth | 63-session forward test"):
+        try:
+            from analysis.breadth_forward import report as breadth_report
+            study = breadth_report(root)
+            st.write(f"{study['status'].capitalize()} | {study['completed']} of 3 windows scored")
+            st.caption("Dec 30 to Apr 2. If fewer than three of four commodity funds rose over five sessions, replace a DBC pick with SPY. Research only.")
+            if study["calls"]:
+                st.dataframe(study["calls"], hide_index=True, width="stretch")
+            if study["scores"]:
+                st.caption("Compounded returns (%) after charging each entry and exit. Benchmark is SPY.")
+                st.dataframe([{"Cost (bps)":fee,**{k:round(v,3) for k,v in vals.items()}}
+                              for fee,vals in study["scores"].items()],hide_index=True,width="stretch")
+        except (OSError,KeyError,ValueError,TypeError):
+            st.caption("Unable to verify commodity research records.")
     watch = root/"research_runs/dbc-bid-watch"
     if watch.exists():
         with st.expander("December 29 | DBC price checks between portfolio updates"):
