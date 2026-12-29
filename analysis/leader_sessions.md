@@ -79,3 +79,35 @@ points before costs. This includes both kinds of failed confirmation.
 It gives little reason to override the paper DBC entry based on a
 portfolio-wide result. Fund concentration was examined after observing
 the aggregate results. These are exploratory comparisons.
+
+## Could we have selected gold ahead of time?
+
+Run python -m analysis.leader_session_years. Across 2023 through
+December 28, 2026, remove blocks by entry year without joining prices
+across gaps. Recompute the GLD mean replacement gain on retained blocks
+before scoring timing. These are cumulative gross log percentage points
+averaged across 21 overlapping starts, without annualization.
+
+| Entry year removed | GLD timing | Positive starts |
+|---|---:|---:|
+| None | 17.797 | 19 |
+| 2023 | 19.136 | 19 |
+| 2024 | 15.822 | 19 |
+| 2025 | 7.270 | 16 |
+| 2026 | 14.065 | 19 |
+
+For each year from 2023 to 2026, rank funds using only complete blocks
+from July 2017 through the preceding year. Choose the highest positive
+mean cumulative timing contribution across starts, counting a start with
+no within-fund contrast as zero. Apply the SPY substitution only when
+that year's chosen fund wins momentum and fails confirmation. Keep all
+other original positions. Carry across year boundaries until rebalance.
+
+The procedure chose QQQ all four times. At 10 bp per fill the mean
+annualized return gap was -0.196 percentage points against original
+momentum and +0.218 against SPY. Only 10 of 21 starts beat SPY.
+At 30 bp the gaps fell to -0.285 and -1.676 respectively.
+This uses archived adjusted prices and prior closes for decisions.
+The research question itself was chosen after seeing these years.
+Gold's retrospective result gives insufficient evidence to deploy this
+selection procedure.
