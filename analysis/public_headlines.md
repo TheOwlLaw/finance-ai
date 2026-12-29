@@ -257,3 +257,30 @@ A title seen by one search alone can move into the first-seen category
 when the other search catches up. The initial snapshot includes older
 headlines. These counts measure observed search coverage, not vendor
 indexing speed. They never register forecasts or submit orders.
+
+## Does an initial reaction continue after receipt?
+
+From December 16 through 24, 2026, 25 first versions of ticker-tagged
+articles reached the collector within 15 minutes of publication. Ten
+single-ticker observations qualified over four sessions after excluding
+off-hours receipts, incomplete remaining sessions and repeat ticker-days.
+A tag does not guarantee that the company was the subject.
+
+Start at the next full minute after receipt. Measure the first five
+minutes of stock return minus SPY, allow one minute for a decision,
+then measure the next 30 minutes in the initial relative direction.
+Zero initial gaps score zero. Use adjusted SIP minute opens throughout.
+Compare to the same ticker and time from the previous five sessions,
+recomputing direction each time. Controls can include unrelated news.
+
+| December date | Tickers | Signed gap (pp) | Matched average (pp) |
+| --- | ---: | ---: | ---: |
+| 16 | 4 | +0.003 | -0.017 |
+| 17 | 1 | -0.184 | +0.089 |
+| 18 | 4 | -0.107 | +0.018 |
+| 23 | 1 | -0.115 | -0.021 |
+| Equal-day mean | | -0.101 | +0.017 |
+
+Run python -m analysis.news_continuation using the local tagged archive
+and SIP access. These are retrospective relative moves before costs.
+Neither a continuation nor a reversal trade is justified by four days.
