@@ -103,3 +103,19 @@ These simulated fills assume immediate execution at displayed prices. Paper rout
 The selector gained 23.06 percentage points against SPY from March 22 to June 21, 2022. Excluding this trial reduced the mean gap from +0.733 to +0.035 percentage points. Excluding the worst trial instead raised it to +1.313. The strongest four consecutive trials ran from March 27, 2025 through March 27, 2026. Excluding those four alone left +0.045 percentage points.
 
 The dashboard shows the individual trials and lets you switch the reference to QQQ. Each exclusion uses hindsight and leaves all other forecasts unchanged. The small remaining average after removing the strongest trial makes the full-sample estimate a weak basis for promoting the selector. Run python -m analysis.selector_sensitivity after collecting the historical quotes.
+
+## When did the selector add value over momentum?
+
+The strongest trial against SPY came from holding DBC throughout March 22 to June 21, 2022. Momentum did exactly the same. Both also made identical choices during the strongest four consecutive trials, mostly holding GLD. During the weakest trial beginning March 30, 2026, both started in DBC. The selector switched to QQQ on May 29, finishing 17.84 percentage points behind SPY while momentum stayed in DBC and finished 25.91 points behind.
+
+Adding momentum's trades required more historical quotes. Of 33 disjoint trials, 30 had complete synchronized prices for both strategies. The other three had an invalid QQQ market on November 16, 2018, a missing DBC quote on June 22, 2021, or excessive timestamp separation on October 28, 2026. Excluding these changes the sample.
+
+| Decisions | Trials | Mean selector gap vs SPY | Mean momentum gap vs SPY |
+| --- | ---: | ---: | ---: |
+| Same holdings throughout | 13 | +2.94 pp | +2.94 pp |
+| At least one different holding | 17 | -0.44 pp | -4.06 pp |
+| All matched | 30 | +1.02 pp | -1.02 pp |
+
+In the 17 differing trials the selector beat momentum 11 times, but beat SPY only eight times. Momentum beat SPY five times. Removing the largest improvement over momentum (the trial starting March 23, 2020) reduces the selector's mean advantage over momentum from 3.62 to 1.37 percentage points. The grouping uses all three decisions and is only known after the last rebalance.
+
+Run python -m analysis.selector_increment then python -m analysis.selector_increment_results after the selector quote replay. Both simulations use identical bid and ask observations for shared trades. This compares the paper rule under simulated execution and does not measure actual paper fills.
