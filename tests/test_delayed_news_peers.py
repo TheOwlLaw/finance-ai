@@ -24,4 +24,14 @@ class PeerStudy(TestCase):
 
     def test_no_substitution_for_missing_peers(self):
         del self.raw["last"]["MU"]
-        self.assertEqual(compare(self.raw,self.t,-.35),dict(status="unpaired",missing=["MU"]))
+        self.assertEqual(compare(self.raw,self.t,-.35),dict(status="unpaired",missing=["MU"],checks={"MU":("exit","unavailable")}))
+
+    def test_stale_relative_to_benchmark_is_final_exclusion(self):
+        from finance_ai.control_ui import news_exclusions
+        self.raw["first"]["QCOM"]["t"] = (self.t+50*news.MIN-timedelta(seconds=7)).isoformat()
+        row = compare(self.raw,self.t,-.35)
+        self.assertEqual(row["checks"], {"QCOM":("entry","skew")})
+        self.assertIn("QCOM entry (more than 5 seconds from SPY)",news_exclusions(row))
+        del self.raw["first"]["SPY"]
+        main = news.result(self.raw,"NVDA",self.t,-.35)
+        self.assertIn("SPY quote failed checks",news_exclusions(main))

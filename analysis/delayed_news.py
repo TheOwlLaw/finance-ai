@@ -27,7 +27,8 @@ def result(raw, symbol, t, x):
     entry, end = t+50*MIN, t+80*MIN
     scored = replay([symbol],entry,end,raw)
     if not scored["entered"] or scored["gap_pp"] is None:
-        return dict(status="unpaired", reasons=scored["rejected"] or scored["exit_issues"])
+        return dict(status="unpaired", stage="entry" if scored["rejected"] else "exit",
+                    reasons=scored["rejected"] or scored["exit_issues"])
     net = scored["gap_pp"]
     def growth(name):
         def mid(key):

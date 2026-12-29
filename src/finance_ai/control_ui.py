@@ -120,6 +120,16 @@ def coverage_rows(root, now_day):
             for cutoff,item in sorted(polls.items(), reverse=True)]
 
 
+def news_exclusions(row):
+    reasons = {"skew":"more than 5 seconds from SPY", "spread":"spread over 15 basis points",
+               "unavailable":"missing or invalid quote", "benchmark":"SPY quote failed checks"}
+    checks = row.get("checks")
+    if checks is None:
+        checks = {s:(row["stage"],why) for s,why in row["reasons"].items()}
+    return "Unscored · " + ", ".join(f"{s} {stage} ({reasons[why]})"
+                                      for s,(stage,why) in checks.items())
+
+
 def delayed_news_panel(root):
     from analysis.delayed_news import assessment, ROOT, MIN
 
@@ -143,7 +153,7 @@ def delayed_news_panel(root):
                 if row["low"] <= 0 <= row["high"]:
                     st.caption("The quote range includes zero, so the direction is uncertain.")
             else:
-                st.caption("No qualifying quote pair." if row["status"]=="unpaired" else "Awaiting archived quotes.")
+                st.caption(news_exclusions(row) if row["status"]=="unpaired" else "Awaiting archived quotes.")
         except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
             st.warning("Unable to verify the news forecast.")
         if (root/ROOT/"peers.json").exists():
@@ -154,6 +164,8 @@ def delayed_news_panel(root):
                 st.caption(f"Initial NVDA gap {peer['initial']:+.3f} pp vs equal weights of AMD, AVGO, INTC, MU and QCOM. Same 30-minute window. Both comparisons use the same NVDA move.")
                 if peer["status"] == "measured":
                     st.caption(f"NVDA minus peers at midpoints {peer['gap']:+.3f} pp · After spreads and fees on both sides {peer['after_costs']:+.3f} pp.")
+                elif peer["status"] == "unpaired":
+                    st.caption(news_exclusions(peer))
                 elif peer["status"] != "pending":
                     st.caption("Waiting for complete verified quotes for all five peers, NVDA and SPY.")
             except (OSError, ValueError, KeyError, TypeError, ArithmeticError):

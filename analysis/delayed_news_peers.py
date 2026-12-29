@@ -11,7 +11,8 @@ def compare(raw, t, x):
     rows = {s:news.result(raw,s,t,x) for s in ("NVDA",*PEERS)}
     failed = [s for s,r in rows.items() if r["status"]!="measured"]
     if failed:
-        return dict(status="unpaired",missing=failed)
+        return dict(status="unpaired",missing=failed,
+                    checks={s:(rows[s]["stage"],rows[s]["reasons"][s]) for s in failed})
     def avg(k):
         return mean(rows[s][k] for s in PEERS)
     stock = rows["NVDA"]
