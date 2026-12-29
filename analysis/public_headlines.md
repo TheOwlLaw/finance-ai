@@ -396,3 +396,31 @@ ticker-days over only three sessions. Five directions were correct.
 All four stock selections lost to SPY after costs, averaging −0.243
 percentage points. The five SPY selections matched the benchmark by
 construction. This small clustered sample does not support trading.
+
+## Same-time switching test on earlier NVDA sessions
+
+Run python -m analysis.nvda_walk. This retrospective check uses August 6
+through November 27, 2026, before the 20 sessions above. There is no news
+filter. The first 20 sessions initialize the model. Each of 60 later days
+uses the preceding 20 sessions and the sign of the current 09:34 to 09:39
+Eastern price gap versus SPY. Require at least five prior matches with the
+same sign and positive average net excess after removing the best match.
+Otherwise stay in SPY. Outcomes cover 10:24 to 10:54 Eastern. All 60
+sessions had qualifying quote pairs.
+
+Mean contributions to the gap versus SPY in percentage points per
+evaluation day, including days spent in SPY, rounded independently.
+
+| Rule | NVDA days | Wins on NVDA days | Midpoints | Spread | Modeled charges | Net |
+|---|---:|---:|---:|---:|---:|---:|
+| Adaptive | 0 | 0 | 0 | 0 | 0 | 0 |
+| Buy after lead | 26 | 3 | −0.06903 | −0.00470 | −0.08644 | −0.16018 |
+| Buy after lag | 34 | 4 | −0.12676 | −0.00685 | −0.11285 | −0.24646 |
+| Always NVDA | 60 | 7 | −0.19579 | −0.01155 | −0.19930 | −0.40663 |
+
+The comparison assumes a standing SPY benchmark at midpoints. NVDA
+purchases cross the spread and pay 0.10% per fill. SPY switching costs
+are omitted. The adaptive rule matched SPY by never taking a position.
+Neither directional alternative led even before costs. These are
+intraday comparisons, not daily portfolio returns or evidence of a news
+effect. No paper execution change follows from this test.
