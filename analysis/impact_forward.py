@@ -132,4 +132,9 @@ if __name__ == "__main__":
             print(utc_now(),"relative risk",risk_review(Path.cwd(),market),flush=True)
         except Exception as exc:
             print(utc_now(),"relative risk",type(exc).__name__,flush=True)
+        try:
+            from analysis.form4_rejected_moves import review as rejected_moves
+            print(utc_now(),"Form 4 rejected sessions",len(rejected_moves(Path.cwd(),market)),flush=True)
+        except Exception as exc:
+            print(utc_now(),"Form 4 rejected sessions",type(exc).__name__,flush=True)
         sleep(300)

@@ -829,6 +829,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"Both checks passed on {checks_by_time['pairs']} stock-days. Counts can include repeated observations across screens.")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("Liquidity history unavailable.")
+        try:
+            from analysis.form4_rejected_moves import review as rejected_moves
+            moves = rejected_moves(Path(project_root))
+            if moves:
+                st.markdown("**How did stocks that failed the screen move?**")
+                st.caption("Adjusted open-to-close price moves versus SPY. These estimates omit spreads and fees. Each stock needs prices on the screen date and five prior sessions. Missing stocks are excluded. The change compares the day’s gap with the same stocks’ five-day average gap.")
+                st.dataframe([{"Session":r["date"],"Covered":f"{r['covered']}/{r['total']}",
+                               "Beat SPY":r["wins"],"Mean gap (pp)":r["gap"],
+                               "Median gap (pp)":r["median"],"Change (pp)":r["change"],
+                               "Missing":", ".join(r["missing"])} for r in moves],hide_index=True)
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.caption("Rejected stock price comparison unavailable.")
         screen_path = Path(project_root)/screen_root/'latest.json'
         if screen_path.exists():
             try:
