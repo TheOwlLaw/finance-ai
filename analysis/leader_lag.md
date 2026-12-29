@@ -324,3 +324,26 @@ on the reference in three schedules and pooled in none. Schedules
 reuse data and these histories informed earlier research. The December
 29 call remains unchanged. A probability above 50% alone provides
 little evidence that the models add timing value.
+
+### Do larger forecasts predict larger gains?
+
+Run `python -m analysis.relative_payoffs`. Convert the averaged probability
+to an expected 21-session QQQ gap versus SPY using the historical mean
+winning and losing gaps. Start with 2007–2016 examples and add each later
+outcome only after the final close. Both funds pay 10 bp per side in each
+standalone block. The baseline is the expanding mean of completed gaps.
+Across the 2,359 overlapping windows, wins averaged +1.964 percentage
+points and losses or ties averaged −1.754 points.
+
+Both models always predicted a positive gap. Median root mean square
+error across the 21 schedules was 2.399 points for trend, 2.403 for
+pooled and 2.404 for the baseline. Median correlation between predicted
+and realized gaps was −0.069 for trend and −0.172 for pooled.
+
+As a diagnostic, choose QQQ only when the expected gap exceeds the
+expanding baseline, otherwise use SPY. Trend trailed always choosing
+QQQ in all 21 schedules by a median 0.207 points per block. Pooled
+always selected SPY under this rule. The small differences in forecast
+error gave no useful timing advantage. These are arithmetic averages
+of standalone trades on previously examined data, not compounded
+portfolio returns or independent observations.

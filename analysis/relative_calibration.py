@@ -22,7 +22,7 @@ def forecasts(models, days, bars):
         yield probabilities, realized["QQQ"] > realized["SPY"]
 
 
-def main():
+def initialize():
     strategy = read("config/paper_trial_v1.json")["strategy"]
     train, test = early(strategy["symbols"]), recent(strategy)
     if train[0][-1] >= test[0][0]:
@@ -33,6 +33,11 @@ def main():
         grid = [d for d in train[0][127:] if d >= "2007"][offset:]
         list(replay(model,*train,grid[:len(grid)//STEP*STEP],STEP))
         models.append(model)
+    return models, train, test
+
+
+def main():
+    models, _, test = initialize()
     baseline = mean(m.predict(False)["QQQ"][1] for m in models)
     rows = list(forecasts(models,*test))
     print("Entry range",test[0][127],test[0][-STEP],"fixed prior",baseline)
