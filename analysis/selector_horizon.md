@@ -67,3 +67,18 @@ At each open, fit ridge regression to the preceding 36 disjoint 21-session QQQ m
 Error is root mean squared error across all complete 21-session forecasts. The trading test replaces QQQ with SPY only when predicted QQQ underperformance exceeds twice the per-fill cost. At 0.10% per fill, this changed 158 earlier and 258 recent trials. At 0.30%, only 27 recent trials changed and their average return fell by 1.19 percentage points.
 
 These 63-session trials overlap and start later than the full selector study because the model needs training history. Compare only the matched rows above. Run python -m analysis.selector_macro with the local archives.
+
+## Does trading five minutes after the open change the comparison?
+
+The selector beat SPY in 17 of 33 disjoint trials and QQQ in 7 of 33. No win classification changed at any matched minute from 9:35 through 9:44 Eastern. These trials run backward in 63-session blocks from December 28, 2026 to September 19, 2018. This is one starting schedule. Its 51.5% SPY win rate differs from the 58.1% across overlapping windows.
+
+| Trades moved to 9:35 | Benchmark | Mean gap change | Median absolute change | Largest absolute change |
+| --- | --- | ---: | ---: | ---: |
+| First entry | SPY | -3.04 bp | 9.60 bp | 44.96 bp |
+| First entry | QQQ | +0.23 bp | 0.00 bp | 39.67 bp |
+| Entry and switches | SPY | -4.44 bp | 10.42 bp | 44.96 bp |
+| Entry and switches | QQQ | -1.17 bp | 0.00 bp | 39.67 bp |
+
+Run python -m analysis.selector_entry and repeat with --rotations. Each scenario uses the same minute for all affected trades including benchmark entry. Apply the ratio of the adjusted SIP minute open to the daily open, keeping votes and final closing prices fixed. Both sides of each switch pay 0.10% per fill. A basis point is 0.01 percentage point.
+
+The rotation replay had 32 complete trials at 9:38 and 9:44, and 33 elsewhere. Missing bars exclude that trial from both sides of that minute comparison. Minute opens are trade prices and omit actual spreads, delayed fills and rejected orders. Across all tested minutes the largest absolute change against SPY was 1.16 percentage points at 9:42 with switches included.
