@@ -652,6 +652,19 @@ def render_praise_forward(root,database):
                "Both publication and receipt must fall within the study, at most 15 minutes apart. "
                "Simulated entry 15 minutes after receipt or at 9:35 Eastern, whichever is later. "
                "Exit five seconds before close. Quotes include spreads and we deduct 0.10% per fill.")
+    with st.expander("Company-first support headlines"):
+        from analysis.company_first import review as company_first
+        from .timeutils import utc_now
+        st.caption("Secondary reports naming a company before the official. Verify the original statement before drawing conclusions. These matches are separate from the registered study and cannot trigger orders.")
+        try:
+            matches = company_first(database,utc_now())
+            if matches:
+                st.dataframe(matches[:30],hide_index=True,column_config={
+                    "Source":st.column_config.LinkColumn("Source",display_text="Report")})
+            else:
+                st.caption("No qualifying company-first headlines in the trader news archive.")
+        except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+            st.caption("Company-first review unavailable.")
     try:
         from analysis.praise_coverage import audit
         from .trial_ui import local_sleep_history
