@@ -578,6 +578,23 @@ def render_praise_forward(root,database):
                "Simulated entry 15 minutes after receipt or at 9:35 Eastern, whichever is later. "
                "Exit five seconds before close. Quotes include spreads and we deduct 0.10% per fill.")
     try:
+        from analysis.praise_coverage import audit
+        from .trial_ui import local_sleep_history
+        from .timeutils import utc_now
+        checks = audit(database,local_sleep_history(),utc_now())
+        st.dataframe([{"Period":period,"Successful":r["success"],"Other results":r["other"],
+                       "Covered (%)":round(r["percent"],1),"Uncovered hours":round(r["missed_minutes"]/60,1),
+                       "Longest gap (h)":round(r["longest_minutes"]/60,1),
+                       "Sleep overlap (h)":None if r["sleep_overlap"] is None else round(r["sleep_overlap"]/60,1)}
+                      for period,r in checks.items() if r],hide_index=True)
+        st.caption("Coverage counts publication times followed by a successful targeted search within "
+                   "15 minutes, including overnight. Only completed windows count. Other feeds can "
+                   "supply stories, and indexing delays can hide them. Sleep records may be incomplete.")
+        if checks["Study"] is None:
+            st.caption("The first study coverage window ends December 29 at 09:30 UTC.")
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+        st.caption("Targeted search coverage unavailable.")
+    try:
         rows = report(root,database)
         if rows:
             st.dataframe(rows,hide_index=True)
