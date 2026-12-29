@@ -562,6 +562,15 @@ def gap_panel(snapshot, root=None):
                    "Each midpoint comes from its own pre-order quote. Feed differences and price changes before fills "
                    "can affect the estimate, and midpoint fills may have been unavailable.")
         if root is not None:
+            if (root/"research_runs/dbc-entry-delay").exists():
+                try:
+                    from analysis.dbc_entry_delay import report as entry_timing
+                    timings = entry_timing(root)
+                    st.write("**December 29 | Would a later DBC entry have helped?**")
+                    st.dataframe(pd.DataFrame(timings).round(4),hide_index=True,width="stretch")
+                    st.caption("Historical quote replay from 8:35 AM to 1 PM Central. Both funds buy at the ask and sell at the bid with 0.10% costs per side. Waiting effect compares delayed SPY with SPY bought at 8:35. Add it to the same-entry gap to compare DBC with the original SPY start. These hypothetical entries were selected after the fact and exclude actual fills.")
+                except (ValueError,KeyError,TypeError,OSError):
+                    st.caption("Unable to verify the December 29 timing replay.")
             try:
                 from analysis.first_session_marks import review
                 rows = review(root, snapshot, utc_now())
