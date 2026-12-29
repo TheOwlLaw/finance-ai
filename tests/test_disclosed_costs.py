@@ -44,3 +44,13 @@ class BasketCosts(TestCase):
         for names in ([],["A","A"],["SPY"]):
             with self.assertRaises(ValueError):
                 components({},q.ENTRY,q.END,names=names)
+
+    def test_traded_benchmark_uses_ask_then_bid_and_both_fees(self):
+        from analysis.disclosed_costs import paired_costs
+        parts = dict(stocks=.3,cash=-.2,spread=-.04,fees=-.1)
+        raw = dict(first={"SPY":dict(ap=101,bp=99)},last={"SPY":dict(ap=104,bp=102)})
+        r = paired_costs(parts,raw)
+        self.assertAlmostEqual(r["gross"],.1)
+        self.assertAlmostEqual(r["drag"],.14)
+        self.assertAlmostEqual(r["original"],-.04)
+        self.assertAlmostEqual(r["matched"],-.04+100*(1.03-102/101*.999/1.001))

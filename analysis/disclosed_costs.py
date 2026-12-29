@@ -31,7 +31,18 @@ def components(raw,entry,end,*,names=None):
     return parts
 
 
-def history(root):
+def paired_costs(parts,raw):
+    """Also compare with a same-day SPY purchase and sale, at identical fees."""
+    first,last = (raw[k]["SPY"] for k in ("first","last"))
+    mid = (last["ap"]+last["bp"])/(first["ap"]+first["bp"])
+    traded = last["bp"]/first["ap"]*.999/1.001
+    drag = -parts["spread"]-parts["fees"]
+    gross = parts["stocks"]+parts["cash"]
+    return dict(gross=gross,drag=drag,original=gross-drag,
+                matched=gross-drag+100*(mid-traded))
+
+
+def history(root,*,paired=False):
     parts = []
     for row in prior(root):
         saved = q.load(root/BASE/(row["date"]+".json"))
@@ -40,18 +51,20 @@ def history(root):
                           stamp(day,"close")-timedelta(seconds=5))
         if part is None or not isclose(sum(part.values()),row["gap"],abs_tol=1e-10):
             raise ValueError("Changed session score")
-        parts.append(part)
+        parts.append(paired_costs(part,saved['raw']) if paired else part)
+    if paired:
+        return parts
     return {k:mean(r[k] for r in parts) for k in parts[0]}
 
 
-def forward(root):
+def forward(root,*,paired=False):
     row = q.report(root)
     if row["status"]!="measured":
         return None
     parts = components(q.load(root/q.OUT)["raw"],q.ENTRY,q.END)
     if not parts or not isclose(sum(parts.values()),row["gap_pp"],abs_tol=1e-10):
         raise ValueError("Forward score mismatch")
-    return parts
+    return paired_costs(parts,q.load(root/q.OUT)["raw"]) if paired else parts
 
 
 if __name__=="__main__":

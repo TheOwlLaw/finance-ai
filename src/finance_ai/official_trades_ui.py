@@ -175,6 +175,15 @@ def render(database: Path, project_root=None):
                         st.caption("Contributions to the gap versus SPY in percentage points. "
                                    "Rejected allocations stay in cash. Fees are simulated.")
                         st.table(costs)
+                        from statistics import mean
+                        paired_days = prior_costs(project_root,paired=True)
+                        flips = sum(day["gross"]>0>=day["original"] for day in paired_days)
+                        st.caption(f"Spreads and fees reduced the historical basket return by {mean(day['drag'] for day in paired_days):.3f} pp per session on average. They erased a lead over SPY on {flips} of {len(paired_days)} days.")
+                        st.caption("Additional comparison assumes buying SPY at the ask and selling at the bid with the same 0.10% charge per fill. This assumes a daily round trip in SPY. The original score uses SPY midpoints.")
+                        st.write(f"Against traded SPY the basket averaged {mean(day['matched'] for day in paired_days):+.3f} pp and won {sum(day['matched']>0 for day in paired_days)} of {len(paired_days)} prior sessions.")
+                        if current:
+                            same_day = current_costs(project_root,paired=True)
+                            st.write(f"December 29 vs traded SPY {same_day['matched']:+.3f} pp. Basket spreads and fees cost {same_day['drag']:.3f} pp.")
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Cost breakdown unavailable.")
                     try:
