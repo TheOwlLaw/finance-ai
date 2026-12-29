@@ -55,6 +55,14 @@ def render(database: Path, project_root=None):
                 st.metric("Mean gap vs SPY", f"{sum(scored)/len(scored):+.3f} pp" if scored else "Awaiting scores")
                 st.caption(f"{len(scored)} of {len(rows)} sessions scored. Gaps are in percentage points.")
                 st.dataframe(rows, hide_index=True)
+                if st.checkbox("Show purchase search coverage by session"):
+                    from analysis.purchase_activity import audit
+                    from .timeutils import utc_now as activity_now
+                    st.caption("The first eligible receipt is more than six hours after the study starts. "
+                               "Count only targeted searches that start and finish within each interval. "
+                               "Gaps include both edges. One hour is a diagnostic threshold. "
+                               "Successful polls cannot establish that a publisher listed every report.")
+                    st.dataframe(audit(project_root,database,rows,activity_now()), hide_index=True)
                 if any(r["status"] == "receipt mismatch" for r in rows):
                     st.warning("Some baskets differ from the news archive and are excluded from the mean.")
                 if details:

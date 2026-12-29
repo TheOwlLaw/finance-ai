@@ -31,3 +31,19 @@ weights in cash. A failed exit or benchmark check leaves the day unmeasured.
 Missing minute bars in the primary study do not suppress this comparison.
 Recheck the receipt list and replay archived quotes on each read.
 Quotes are indicative and this study submits no orders.
+
+## Interpreting empty registrations
+
+On the public official trade monitor, open the late purchase section and
+select **Show purchase search coverage by session**. The first possible
+eligible receipt falls after 11:00 UTC on December 29, six hours after
+the earliest allowed publication. Later intervals run from the preceding
+cutoff to the current cutoff, including intervening weekends.
+
+Count only targeted purchase searches started and completed inside the
+elapsed interval. Show successful runs, nonempty responses, failures and
+the longest time between successes, including the edges. Flag an empty
+registration as limited when no successful search returned records or a
+gap exceeded one hour. The hour is a diagnostic choice. Searches cannot
+establish what publishers indexed or whether an official actually traded.
+The original basket, deadline and scores remain unchanged.
