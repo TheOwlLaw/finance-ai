@@ -1079,6 +1079,20 @@ class ObserverTests(unittest.TestCase):
         self.assertTrue(all(thesis.label.value == "LONG_CANDIDATE" for thesis in theses))
         self.assertTrue(all(thesis.evidence and thesis.counterarguments for thesis in theses))
 
+    def test_secondary_evidence_and_fresh_news_screen(self):
+        from finance_ai.models import SourceAuthority
+        from analysis.world_news_screen import score, report
+        row = replace(record(self.now, "Federal funds decision approved",
+                             "Board reduces the interest rate immediately"),
+                      authority=SourceAuthority.SECONDARY_NEWS)
+        event = build_event(row, self.mapper)
+        theses = ConservativeEventClassifier().classify(event, 90, self.now, ResearchPolicy())
+        self.assertTrue(all(t.symbol and "secondary_news" in t.evidence[1] for t in theses))
+        stale = replace(row, title="Older", published_at=self.now-timedelta(minutes=16))
+        future = replace(row, title="Future", published_at=self.now+timedelta(seconds=1))
+        result = report(score([row, row, stale, future], self.now, self.mapper).values())
+        self.assertEqual(result, dict(unique=1, mapped=1, directional=1, vetoes={}))
+
     def test_confirmed_restriction_creates_short_candidates(self):
         restrictive = record(self.now, "Federal funds decision approved", "Board raises the interest rate immediately")
         event = build_event(restrictive, self.mapper)

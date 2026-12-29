@@ -218,7 +218,7 @@ class ConservativeEventClassifier:
                 if label is DecisionLabel.LONG_CANDIDATE
                 else "Confirmed restrictive action may pressure the mapped liquid exposure over the stated horizon."
             ),
-            evidence=(event.canonical_url, f"official source; action terms: {', '.join(action_hits)}"),
+            evidence=(event.canonical_url, f"{event.authority.value}; action terms: {', '.join(action_hits)}"),
             counterarguments=("The action may already be priced in.", "Cross-asset reaction may contradict the first-order mapping."),
             gate_reasons=(), classifier_version=self.version, prompt_version=self.prompt_version,
             signal_type=signal_type, direction="positive" if label is DecisionLabel.LONG_CANDIDATE else "negative",
