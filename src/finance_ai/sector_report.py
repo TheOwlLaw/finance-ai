@@ -38,6 +38,23 @@ def snapshot(root, now):
 
 def render_sector(root):
     import streamlit as st
+    with st.expander("Chip export news · December 29"):
+        from analysis.chip_attention_dec29 import CALL, ROOT, PIN as pin29, outcome
+        try:
+            call = load(root/CALL)
+            if digest(call)!=pin29:
+                raise ValueError("Changed registration")
+            st.write(f"Forecast · Absolute SOXX versus SPY open-to-close difference above {call['median_pp']:.4f} percentage points.")
+            st.caption("Threshold uses the previous 20 sessions. A single headline prompted this test. It predicts move size only and submits no orders.")
+            path = root/ROOT/"outcome.json"
+            if path.exists():
+                result = outcome(load(path),call,utc_now())
+                st.metric("Absolute gap (pp)",f"{result['gap_pp']:.4f}")
+                st.write("Forecast correct" if result["above"] else "Forecast missed")
+            else:
+                st.caption("Awaiting verified closing prices · Eligible December 29 after 4:16 pm Eastern.")
+        except (OSError,ValueError,TypeError,KeyError,AttributeError):
+            st.warning("Could not verify the December 29 forecast.")
     with st.expander("Chip export news · December 24"):
         now = utc_now()
         try:
