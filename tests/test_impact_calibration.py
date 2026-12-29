@@ -37,3 +37,21 @@ class ImpactCalibrationTests(unittest.TestCase):
         self.assertIsNone(move({}, day, MINUTE, 14400))
         day["close"] = "13:31"
         self.assertFalse(self.score())
+
+    def test_forward_registration_and_matching(self):
+        from analysis.impact_forward import FUNDS, forecast, score
+        bars = dict.fromkeys(FUNDS, self.prices)
+        rows = forecast(self.days[:-1], self.days[-1], bars)
+        self.assertEqual(len(rows), 4)
+        call = dict(day=self.days[-1], registered="2026-12-11T12:00Z", rows=rows)
+        result = score(call, bars, [self.row, self.row])
+        event = result["report"]["SPY/14400/event"]
+        self.assertEqual(event["count"], 1)
+        self.assertAlmostEqual(event["median_mae_bp"], 300)
+        self.assertAlmostEqual(event["comparator_mae_bp"], 0)
+        self.assertNotIn("XLI/14400/event", result["report"])
+        call["registered"] = "2026-12-11T14:30Z"
+        with self.assertRaises(ValueError):
+            score(call, bars, [])
+        with self.assertRaises(ValueError):
+            forecast(self.days[1:], self.days[-1], bars)

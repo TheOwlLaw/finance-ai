@@ -14,3 +14,9 @@ The rule model provides a range for absolute moves. Its midpoint is an experimen
 Errors are mean absolute errors in basis points. SPY range coverage was 84.72% with mean width 144.82 bp against a mean absolute move of 33.38 bp. Broad ranges can cover most moves while giving poor midpoint predictions. The one-hour sample had only one mark each for three funds.
 
 Windows overlap heavily. This is a diagnostic of magnitude on mapped funds and does not measure direction, causation or attainable profits. Retain the prior-session median as a challenger for additional sessions. Keep trading rules unchanged.
+
+## Forward comparison
+
+Run python -m analysis.impact_forward locally with SIP and observer access. From December 29 through January 28 the process checks every five minutes. It saves forecasts in research_runs/impact-forward-v1 during the twelve hours before each open and skips missed openings. It needs the PC running and the process must be relaunched after reboot.
+
+Each fund gets one-hour and four-hour forecasts starting at each full minute after the open with an endpoint strictly before the close. The first comparator is the prior session at that offset when available. The second is the first matching event midpoint estimated during the preceding minute, retrieved from the observer after close. Only the historical forecasts are frozen by this worker. Outcomes are aligned by row to the forecast file. After a 16-minute delay following the close, missing exact prices remain unscored. Treat each day as one observation per fund and horizon when comparing mean errors across days.
