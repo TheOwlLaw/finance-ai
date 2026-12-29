@@ -113,6 +113,23 @@ def forecast_table(root):
             st.caption("Both models selected QQQ. One result cannot establish forecast accuracy or an advantage over holding QQQ.")
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             st.warning("Unable to verify the adaptive forecast.")
+    with st.expander("All seven fund forecasts against SPY"):
+        try:
+            from analysis.relative_call import panel_snapshot
+            panel = panel_snapshot(root, now)
+            st.caption("Dec 29 open to Jan 28 close · Estimated chance of beating SPY. A tie counts as a miss for the fund. Both sides pay 0.10% per trade.")
+            st.dataframe([{"Fund": s, "Trend": f"{p[0]:.1%}", "Pooled": f"{p[1]:.1%}",
+                           "Gap vs SPY": f"{panel['gaps'][s]:+.3f} pp" if "gaps" in panel else "Pending"}
+                          for s,p in panel["forecasts"].items()], hide_index=True)
+            if "losses" in panel:
+                a,b = panel["losses"]
+                st.write(f"Mean Brier loss · Trend {a:.4f} · Pooled {b:.4f} · Constant 50% forecast 0.2500")
+                st.caption("Lower is better. Prices from the cross-market archive for "+panel["source_day"])
+            else:
+                st.caption(panel["status"].capitalize())
+            st.caption("These forecasts share one market window. The separate QQQ study uses its own price archive.")
+        except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError):
+            st.warning("Unable to verify all seven forecasts and matching prices.")
     with st.expander("SPY, QQQ and gold vs SPY · 63 sessions"):
         st.caption("Dec 28, 2026 to Mar 30, 2027 · Equal initial dollars in SPY, QQQ and GLD. Adjusted prices with 0.10% per side. Research only.")
         try:

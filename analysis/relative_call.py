@@ -45,13 +45,20 @@ if __name__ == "__main__":
 PIN = "aec6244622fe341149c06a527abcf941921dae5fc99d76de445af16376f8391d"
 
 
-def snapshot(root, now):
+def registered_call():
     call = json.loads(FILE.read_bytes())
     plan = registration()
     days = call["days"]
     if (digest(call) != PIN or days != plan["calendar"][1:22] or
             not parse_timestamp(call["registered"]) < parse_timestamp("2026-12-29T14:30Z")):
         raise ValueError("Changed forecast")
+    return call
+
+
+def snapshot(root, now):
+    call = registered_call()
+    plan = registration()
+    days = call["days"]
     result = dict(status="pending", probabilities=call["probabilities"]["QQQ"])
     if now < due(days[-1]):
         return result
@@ -67,5 +74,39 @@ def snapshot(root, now):
             return bars[symbol][days[-1]]["c"]/bars[symbol][days[0]]["o"]
         gap = 100*(gross("QQQ")-gross("SPY"))*9990/10010
         result.update(status="scored", gap=gap, losses=[(p-(gap>0))**2 for p in result["probabilities"]])
+        break
+    return result
+
+
+def panel_snapshot(root, now):
+    """Score all fixed forecasts as one cross-section, without selecting winners."""
+    from statistics import mean
+    call = registered_call()
+    probs, days = call["probabilities"], call["days"]
+    result = dict(status="pending", forecasts=probs)
+    if now < due(days[-1]):
+        return result
+    result["status"] = "awaiting prices"
+    for day in registration()["calendar"][21:]:
+        if due(day) > now:
+            break
+        path = root/"research_runs/cross-market-shadow-v1"/(day+".json")
+        if not path.exists():
+            continue
+        data = load(path)
+        observed = parse_timestamp(data["observed"])
+        if observed < due(day):
+            continue
+        if (data["plan"]["id"] != "cross-market-shadow-v1" or data["result"]["day"] != day
+                or not due(days[-1]) <= observed <= now or observed >= parse_timestamp(data["next_open"])):
+            raise ValueError("Invalid price snapshot")
+        dates, bars = normalize_bars(data["bars"], ["SPY", *probs], "SPY")
+        if dates != data["days"] or dates[-1] != day or [d for d in dates if days[0]<=d<=days[-1]] != days:
+            raise ValueError("Incomplete evaluation calendar")
+        def growth(s):
+            return bars[s][days[-1]]["c"]/bars[s][days[0]]["o"]
+        gaps = {s:100*(growth(s)-growth("SPY"))*9990/10010 for s in probs}
+        losses = [mean((p[k]-(gaps[s]>0))**2 for s,p in probs.items()) for k in (0,1)]
+        result.update(status="scored", gaps=gaps, losses=losses, source_day=day)
         break
     return result
