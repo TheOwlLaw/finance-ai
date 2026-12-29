@@ -124,6 +124,17 @@ def forecast_table(root):
             st.caption("Both models selected QQQ on all 2,359 overlapping entry dates tested from July 2017 to November 2026. Holding QQQ matched every selection. The models showed no advantage from switching funds.")
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             st.warning("Unable to verify the adaptive forecast.")
+    with st.expander("Three forward tests | 21 daily votes"):
+        try:
+            from analysis.selector_forward import check as check_selector
+            selections = check_selector(root,now)
+            st.dataframe([{"First session":r["start"],"Last session":r["end"],"Status":r["status"],
+                           "Pick":r.get("target") or ("Cash" if "target" in r else ""),
+                           "vs SPY (pp)":r.get("vs_spy"),"vs QQQ (pp)":r.get("vs_qqq"),
+                           "vs momentum (pp)":r.get("vs_momentum")} for r in selections],hide_index=True)
+            st.caption("Separate 21-session simulations with 0.10% per fill. Each choice is recorded before the opening bell. The first QQQ period overlaps the rolling selection below. No orders.")
+        except (OSError,ValueError,KeyError,TypeError,ArithmeticError,IndexError):
+            st.warning("Unable to verify the three forward tests.")
     with st.expander("Rolling strategy selection | QQQ vs SPY and DBC"):
         try:
             from analysis.relative_call import panel_snapshot

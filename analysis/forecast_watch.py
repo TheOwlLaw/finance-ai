@@ -82,6 +82,12 @@ def cycle():
 
 def refresh_all():
     now = utc_now()
+    if os.name == "nt" and now < parse_timestamp("2027-04-02T00:00Z"):
+        try:
+            from analysis.selector_forward import check as check_selector
+            check_selector(Path.cwd(),now,True)
+        except Exception as exc:
+            print(now.isoformat(), "selector", type(exc).__name__, flush=True)
     if os.name == "nt":
         try:
             from analysis.ownership_recovery import recover
