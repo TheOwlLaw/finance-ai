@@ -288,6 +288,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.caption('Latest worker step: '+step['status'].replace('_',' ')+'.')
     if report['status'] == 'armed' or report.get('first_session'):
         show_openings(database_path, root, trial_id)
+    from .trial_pending import pending_decision
+    pending = pending_decision(snapshot)
+    if pending:
+        st.warning(pending[0])
+        st.dataframe(pending[1], hide_index=True, width="stretch")
+        st.caption("Holdings include partial fills and prior sessions. The worker checks outstanding orders before retrying. Do not submit duplicates.")
     if snapshot.get('blocks'):
         with st.expander('Recent paper trial restrictions'):
             st.caption('Up to 30 reasons grouped by observation date and status. Counts are worker checks. A later check may have succeeded. Offline periods leave no observations.')
