@@ -106,6 +106,11 @@ def refresh_all():
             print(now.isoformat(), "purchase sectors", type(exc).__name__, flush=True)
     if os.name == "nt":
         try:
+            from finance_ai.trial_fill_sip import refresh as refresh_fills
+            refresh_fills(Path.cwd())
+        except Exception as exc:
+            print(now.isoformat(), "SIP fill comparison", type(exc).__name__, flush=True)
+        try:
             from finance_ai.trial_qqq import refresh as refresh_qqq
             refresh_qqq(Path.cwd())
         except Exception as exc:

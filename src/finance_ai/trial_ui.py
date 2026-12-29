@@ -1005,6 +1005,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
     if any(row['filled'] for row in costs.values()):
+        with st.expander("Completed paper orders versus consolidated quotes"):
+            from .trial_fill_sip import compare as compare_fills
+            st.caption("Average simulated fill versus the last eligible SIP quote before completion. "
+                       "Positive values mean worse prices. Buys use the ask and sales use the bid. "
+                       "Available after 16 minutes. Partial orders are excluded. Multiple fills can span different prices.")
+            try:
+                completed = compare_fills(Path(project_root),snapshot,utc_now())
+                if completed:
+                    st.dataframe(completed,hide_index=True)
+                else:
+                    st.caption("Awaiting completed orders.")
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):
+                st.warning("Could not verify the consolidated quote comparison.")
         with st.expander('Paper fills versus pre-order quotes'):
             st.caption("DBC and SPY entry replay, December 14–22, 2026. IEX and consolidated SIP "
                        "quotes both passed in 4,097 of 4,200 sampled seconds. The absolute difference "
