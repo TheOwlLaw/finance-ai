@@ -375,3 +375,24 @@ matched ticker with different receipt minutes, assign the two scores
 to earlier and later regardless of collector. Average each group over
 the same tickers. If all receipt minutes tie, timing is untested.
 The primary collector comparison still includes ties.
+
+## Delayed news continuation
+
+Run python -m analysis.delayed_news. This separate December 29 check
+uses the trader's first eligible NVDA receipt, matched to the same
+article and version in the minute collector. Starting at 09:34 Eastern,
+NVDA lagged SPY by 0.3802 percentage points over five minutes.
+The saved call at 10:16:33 Eastern therefore chose SPY for 10:24–10:54.
+The 50-minute wait allows delayed signal data. Quotes are scored after
+11:10 Eastern. No orders are sent.
+
+A positive initial gap selects the stock at the ask and sells at the bid,
+charging 0.10% on each fill. Otherwise keep SPY for zero relative return.
+SPY uses midpoints throughout. Direction is scored separately using
+stock and benchmark midpoints. Missing pairs remain unscored.
+
+The retrospective December 16–28 archive produced nine eligible
+ticker-days over only three sessions. Five directions were correct.
+All four stock selections lost to SPY after costs, averaging −0.243
+percentage points. The five SPY selections matched the benchmark by
+construction. This small clustered sample does not support trading.
