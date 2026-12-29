@@ -769,6 +769,19 @@ def panel(path, root):
         with st.expander("December 29 · Gaps in DBC loss monitoring"):
             try:
                 from analysis.dbc_gap_review import report as review_gaps
+                from analysis.dbc_paired_gaps import report as paired_gaps
+                if st.button("Refresh delayed DBC and SPY quotes"):
+                    try:
+                        market = paper_clients()[1]
+                        paired_gaps(root,snap,utc_now(),market)
+                        review_gaps(root,snap,utc_now(),market)
+                    except Exception:
+                        st.warning("Unable to finish the refresh. Showing saved observations.")
+                comparisons = paired_gaps(root,snap,utc_now())
+                if comparisons:
+                    st.write("**Strategy minus SPY during valuation gaps**")
+                    st.dataframe(pd.DataFrame(comparisons).round(4),hide_index=True,width="stretch")
+                    st.caption("Differences in percentage points. Last and next shown are the recorded dashboard values. Delayed consolidated quotes reprice both positions at the start, halfway through and at the end of each gap. Midpoint low uses the DBC bid and SPY ask. Midpoint high reverses those sides. A single observation cannot establish the full range during a gap.")
                 reviewed = review_gaps(root,snap,utc_now())
                 if reviewed:
                     st.dataframe(reviewed,hide_index=True,width="stretch")
