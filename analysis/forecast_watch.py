@@ -75,6 +75,14 @@ def cycle():
 
 def refresh_all():
     now = utc_now()
+    if os.name == "nt":
+        try:
+            from analysis.ownership_recovery import recover
+            recovered = recover(now)
+            if any(v != "no action" for v in recovered.values()):
+                print(now.isoformat(), "ownership recovery", recovered, flush=True)
+        except Exception as exc:
+            print(now.isoformat(), "ownership recovery", type(exc).__name__, flush=True)
     if os.name == "nt" and now < parse_timestamp("2027-02-04T00:00:00Z"):
         try:
             from analysis.late_purchases import report as late_report
