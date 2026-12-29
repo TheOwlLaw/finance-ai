@@ -213,6 +213,24 @@ def render(database: Path, project_root=None):
                               for r in history],hide_index=True)
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
     if project_root:
+        with st.expander("Does the one-hour search add timely headlines?"):
+            from analysis.statement_increment import report as incremental
+            from .timeutils import utc_now as checked_time
+            try:
+                data = incremental(Path(project_root),database,checked_time())
+                st.caption(f"{data['paired']} successful pairs · {data['excluded']} excluded pairs. "
+                           "Only one-hour results with complete receipts enter the comparison.")
+                cols = st.columns(3)
+                for col,key,label in zip(cols,("extra","earlier","already_seen"),
+                                         ("Only in search by deadline","Search arrived first","Trader already had it")):
+                    col.metric(label,data.get(key,0))
+                st.caption(f"Among additional headlines, {data.get('tracked_extra',0)} named a tracked company "
+                           f"and {data.get('chip_extra',0)} mentioned chips and exports. These groups can overlap.")
+                st.caption(f"{data.get('pending',0)} awaiting deadline · {data.get('conflict',0)} conflicting publication times · "
+                           f"{data.get('late',0)} late. Results compare normalized headlines against the trader archive "
+                           "15 minutes after publication. Topic mentions alone do not trigger orders.")
+            except (OSError,sqlite3.Error,ValueError,KeyError,TypeError,AttributeError):
+                st.warning("Could not verify incremental news coverage.")
         with st.expander("Stock endorsements vs SPY and sector funds"):
             render_endorsements(Path(project_root),database)
         with st.expander("Direct buy recommendations vs SPY and sector funds"):
