@@ -1187,6 +1187,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(rotation["status"])
         except (OSError,ValueError,KeyError,TypeError):
             st.warning("Unable to verify the 21-session paper comparison.")
+    with st.expander("QQQ, DBC and SPY at the first paper fill"):
+        from analysis.trial_first_close import reference, selector_quotes
+        st.caption("Quote replay from just before the earlier Dec 29 paper fill. Buy at the ask and sell at the bid five seconds before close on Dec 29 or Jan 28. Includes 0.10% per fill. Excludes distributions and splits. These are simulated prices.")
+        try:
+            now = utc_now()
+            aligned = selector_quotes(Path(project_root),snapshot,reference(Path(project_root),snapshot,now),now)
+            if aligned:
+                st.dataframe(aligned,hide_index=True,width="stretch")
+            else:
+                st.caption("Requires two complete Dec 29 fills and verified quotes after the close.")
+        except (OSError,ValueError,KeyError,TypeError,ArithmeticError):
+            st.warning("Unable to verify the three-fund quote replay.")
     with st.expander("First session near close · Strategy vs SPY"):
         from analysis.trial_first_close import reference, attribution
         st.caption("Separate estimate using paired opening fills, remaining cash and modeled entry costs. Delayed consolidated midpoints five seconds before the scheduled close. No exit assumed.")

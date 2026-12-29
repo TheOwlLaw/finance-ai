@@ -190,3 +190,30 @@ class ClosingTests(TestCase):
                 self.snap["orders"].append(dict(status="filled",filled_qty=.9,side="sell",
                                                 execution_session="2027-01-05"))
                 self.assertIn("holdings changed",compare()["status"])
+
+class SelectorQuoteTests(TestCase):
+    def test_earlier_fill_ask_to_bid_and_cache(self):
+        from analysis.trial_first_close import selector_quotes
+        from unittest.mock import patch
+        from datetime import timedelta
+        market = Mock(feed="sip")
+        day = "2026-12-29"
+        snap = dict(plan=dict(max_quote_age_seconds=15,max_spread_bps=15,max_mark_skew_seconds=10,cost_bps_each_fill=10),
+                    orders=[dict(leg=leg,symbol=s,side="buy",status="filled",execution_session=day,filled_qty=1,
+                                 filled_at=day+"T14:37:0"+sec+"Z")
+                            for leg,s,sec in [("strategy","DBC","5"),("control","SPY","1")]])
+        estimate = dict(status="measured",session=day,partial_legs=[])
+        def quotes(m,at,limits,symbols):
+            return {s:dict(time=(at-timedelta(seconds=1)).isoformat(),bid=price,ask=price+.01)
+                    for s in symbols for price in [102 if s=="QQQ" and at.hour==20 else 100]}
+        with TemporaryDirectory() as tmp, patch("analysis.trial_first_close.boundary",side_effect=quotes) as fetch:
+            now = parse_timestamp(day+"T21:16Z")
+            rows = selector_quotes(Path(tmp),snap,estimate,now,market)
+            self.assertEqual(len(rows),1)
+            self.assertEqual(fetch.call_args_list[0].args[1],parse_timestamp(day+"T14:37:01Z"))
+            self.assertAlmostEqual(rows[0]["QQQ vs SPY (pp)"],200/100.01*.999/1.001)
+            self.assertEqual(selector_quotes(Path(tmp),snap,estimate,now),rows)
+            later = parse_timestamp("2027-01-28T21:16Z")
+            self.assertEqual(len(selector_quotes(Path(tmp),snap,estimate,later,market)),2)
+            estimate["partial_legs"] = ["strategy"]
+            self.assertEqual(selector_quotes(Path(tmp),snap,estimate,later,market),[])

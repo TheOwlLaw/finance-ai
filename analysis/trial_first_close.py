@@ -189,6 +189,13 @@ def common_entry(root,orders,plan,now,market=None):
     """Both legs marked immediately before the earlier completion."""
     at = min(parse_timestamp(o["filled_at"]) for o in orders)
     symbols = sorted({o["symbol"] for o in orders})
+    quotes = aligned_quotes(root,at,symbols,plan,now,market)
+    if quotes is None:
+        return None
+    return {s:midpoint(quotes[s],at,plan) for s in symbols}
+
+
+def aligned_quotes(root,at,symbols,plan,now,market):
     limits = dict(max_age_seconds=plan["max_quote_age_seconds"],
                   max_spread_bps=plan["max_spread_bps"],max_skew_seconds=plan["max_mark_skew_seconds"])
     key = digest(["sip",at.isoformat(),symbols,limits])
@@ -213,7 +220,38 @@ def common_entry(root,orders,plan,now,market=None):
     times = [parse_timestamp(q["time"]) for q in quotes.values()]
     if (max(times)-min(times)).total_seconds()>limits["max_skew_seconds"]:
         raise ValueError("Entry quotes misaligned")
-    return {s:midpoint(quotes[s],at,plan) for s in symbols}
+    for quote in quotes.values():
+        midpoint(quote,at,plan)
+    return quotes
+
+
+def selector_quotes(root,snapshot,estimate,now,market=None):
+    if estimate.get("status")!="measured" or estimate["session"]!="2026-12-29" or estimate["partial_legs"]:
+        return []
+    orders = [o for o in snapshot["orders"] if o["execution_session"]==estimate["session"]
+              and o["status"]=="filled" and float(o["filled_qty"])>0]
+    if len(orders)!=2 or {(o["leg"],o["symbol"],o["side"]) for o in orders}!={
+            ("strategy","DBC","buy"),("control","SPY","buy")}:
+        return []
+    start = min(parse_timestamp(o["filled_at"]) for o in orders)
+    symbols = ["DBC","QQQ","SPY"]
+    plan = snapshot["plan"]
+    entry = aligned_quotes(root,start,symbols,plan,now,market)
+    if not entry:
+        return []
+    fee = plan["cost_bps_each_fill"]/10000
+    results = []
+    for end in ("2026-12-29T20:59:55Z","2027-01-28T20:59:55Z"):
+        at = parse_timestamp(end)
+        exit_quotes = aligned_quotes(root,at,symbols,plan,now,market)
+        if exit_quotes:
+            returns = {s:100*(exit_quotes[s]["bid"]*(1-fee)/(entry[s]["ask"]*(1+fee))-1)
+                       for s in symbols}
+            results.append({"Through":end[:10],"Entry UTC":start.isoformat(),
+                            **{s+" (%)":v for s,v in returns.items()},
+                            "QQQ vs SPY (pp)":returns["QQQ"]-returns["SPY"],
+                            "QQQ vs DBC (pp)":returns["QQQ"]-returns["DBC"]})
+    return results
 
 
 def attribution(root,snapshot,estimate,now):
@@ -272,6 +310,10 @@ def check(root):
                   and o["status"]=="filled" and float(o["filled_qty"])>0]
         if common_entry(root,orders,snap["plan"],now,market) is None:
             result["timing"] = "awaiting aligned quotes"
+        try:
+            result["selector"] = selector_quotes(root,snap,result,now,market)
+        except Exception as exc:
+            result["selector"] = type(exc).__name__
     return result
 
 
