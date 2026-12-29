@@ -676,6 +676,25 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    watch = root/"research_runs/dbc-bid-watch"
+    if watch.exists():
+        with st.expander("December 29 | DBC price checks between portfolio updates"):
+            try:
+                from analysis.dbc_bid_watch import estimate
+                from finance_ai.afternoon_breadth import load as read_sample
+                sample = read_sample(max(watch.glob("2026-*.json")))
+                value = estimate(sample, snap, utc_now())
+                if value is None:
+                    st.caption("No current qualifying bid at page refresh.")
+                else:
+                    st.metric("Estimated strategy value at refresh", f"${value:.2f}")
+                    st.caption(f"IEX bid ${sample['bid']:.2f} at {sample['quote']} including account cash before exit costs.")
+                st.write(f"{sample['valid']} of {sample['samples']} checks passed. "
+                         f"During gaps of five minutes or longer, {sample['covered']} of {sample['gaps']} checks passed.")
+                st.caption(f"Last check {sample['sampled']} | {sample['errors']} errors. "
+                           "Same IEX feed, sampled separately through the close. Does not affect orders or SPY comparisons.")
+            except (KeyError, TypeError, OSError, ValueError):
+                st.caption("Price check unavailable.")
     if (root/"research_runs/dbc-gap-review").exists():
         with st.expander("December 29 · Gaps in DBC loss monitoring"):
             try:
