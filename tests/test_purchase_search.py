@@ -75,3 +75,15 @@ class SearchTest(TestCase):
             path.write_text("{}")
             with self.assertRaises(KeyError):
                 coverage(root,self.now+timedelta(hours=4))
+
+    def test_timing_separates_backlog_gaps_and_search_delay(self):
+        from analysis.purchase_search import QUERIES, compare_first
+        def poll(hour, hits):
+            stamp = (self.now + timedelta(hours=hour)).isoformat()
+            return dict(anchor=stamp, searches={k:dict(query=q+" when:7d", hits={
+                name:dict(received=stamp, published=(self.now+timedelta(hours=pub)).isoformat())
+                for name,pub in hits.items()}) for k,q in QUERIES.items()})
+        rows = [poll(12,dict(old=-7,gap=1,slow=-6,edge=6)),poll(0,{}),poll(14,dict(edge=6))]
+        counts, timing = compare_first(rows, opportunities=True)
+        self.assertEqual(counts["total"],4)
+        self.assertEqual(timing,dict(backlog=1,no_poll=1,late_with_poll=1,timely=1))

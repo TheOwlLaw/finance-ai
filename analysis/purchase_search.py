@@ -60,11 +60,13 @@ def hourly(root, now):
     return "captured"
 
 
-def compare_first(samples):
+def compare_first(samples, *, opportunities=False):
     """Same poll is a tie. Never count publisher time as receipt."""
     first = {}
+    anchors = []
     for sample in sorted(samples, key=lambda s: parse_timestamp(s["anchor"])):
         anchor = parse_timestamp(sample["anchor"])
+        anchors.append(anchor)
         for label, query in QUERIES.items():
             search = sample["searches"][label]
             if search["query"] != query+" when:7d":
@@ -74,19 +76,32 @@ def compare_first(samples):
                 received = parse_timestamp(hit["received"])
                 if not published <= anchor <= received:
                     raise ValueError("Invalid search timing")
-                first.setdefault((title,published), {}).setdefault(label, (anchor,received))
+                seen = first.setdefault((title,published), {})
+                if label not in seen or received < seen[label][1]:
+                    seen[label] = (anchor,received)
     counts = dict(total=len(first), late=0, same_poll=0, focused_first=0, general_first=0,
                   focused_only=0, general_only=0)
+    timing = dict(backlog=0, no_poll=0, late_with_poll=0, timely=0)
     for (_,published), seen in first.items():
         label = min(seen, key=lambda k: seen[k][1])
         if seen[label][1]-published > timedelta(hours=6):
             counts["late"] += 1
+            deadline = published + timedelta(hours=6)
+            if deadline < anchors[0]:
+                timing["backlog"] += 1
+            elif any(published <= t <= deadline for t in anchors):
+                timing["late_with_poll"] += 1
+            else:
+                timing["no_poll"] += 1
         elif len(seen)==1:
             counts[label+"_only"] += 1
         elif seen["focused"][0] == seen["general"][0]:
             counts["same_poll"] += 1
         else:
             counts[label+"_first"] += 1
+    timing["timely"] = counts["total"] - counts["late"]
+    if opportunities:
+        return counts, timing
     return counts
 
 
@@ -110,8 +125,9 @@ def coverage(root, now):
     elapsed = int((closed-first).total_seconds()//3600)
     missing = [first+timedelta(hours=i) for i in range(elapsed)
                if first+timedelta(hours=i) not in slots]
+    counts, timing = compare_first(slots.values(), opportunities=True)
     return dict(polls=len(slots), latest=parse_timestamp(slots[max(slots)]["anchor"]),
-                missing=missing, counts=compare_first(slots.values()))
+                missing=missing, counts=counts, timing=timing)
 
 
 if __name__ == "__main__":

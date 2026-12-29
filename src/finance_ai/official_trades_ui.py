@@ -23,7 +23,15 @@ def render_search_comparison(root):
     cols = st.columns(3)
     cols[0].metric("Paired checks", report["polls"])
     cols[1].metric("Missing hours", len(report["missing"]))
-    cols[2].metric("Found within 6 hours", f'{counts["total"]-counts["late"]} of {counts["total"]}')
+    timing = report["timing"]
+    opportunities = timing["timely"] + timing["late_with_poll"]
+    cols[2].metric("Found within 6 hours", f'{timing["timely"]} of {opportunities}'
+                   if opportunities else "No eligible reports")
+    st.caption(f'{timing["backlog"]} headlines were already past the deadline when monitoring began. '
+               f'{timing["no_poll"]} had no paired check during their six-hour window. '
+               f'{timing["late_with_poll"]} arrived late despite a check. '
+               "The rate includes only observed headlines with a check started within six hours "
+               "of publication. It cannot measure undiscovered reports.")
     st.caption(f'Latest check started {report["latest"]:%b %d, %Y at %H:%M UTC}. '
                "Coverage starts with the first saved pair and excludes the unfinished hour from gaps.")
     if report["missing"]:
