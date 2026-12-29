@@ -52,3 +52,31 @@ applies the seven-day filter and its score remains unchanged.
 Run `python -m analysis.purchase_repeats` after the window replay. Missing
 supplemental minute bars are requested separately. A missing price at any
 fixed offset prevents the comparison.
+
+## How much of the gap tracked sector funds?
+
+Match each stock with the sector ETF whose daily returns relative to SPY
+had the highest positive correlation with the stock's own relative returns
+over the preceding 21 sessions. Exclude the entry session. The fund list
+is XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLV and XLY.
+These are statistical comparisons, not industry classifications.
+
+| Session | Stocks vs SPY (pp) | Matched funds vs SPY (pp) | Stocks vs matched funds (pp) |
+| --- | ---: | ---: | ---: |
+| December 17 | +0.228 | +0.016 | +0.212 |
+| December 23 | +1.313 | +0.243 | +1.070 |
+| December 24 | -0.667 | +0.043 | -0.710 |
+| Equal-day mean | +0.291 | +0.101 | +0.191 |
+
+Columns round independently. Match one fund per stock, preserving repeat
+fund weights. Compare the same minute offsets 7, 9 and 11 with each
+session's close. Only stocks incur the original 10 basis points per side.
+Funds and SPY are uncharged benchmarks. Use SPY for unmatched stocks.
+
+With 63 prior sessions, the mean stock gap over the funds is +0.192
+points. ANT has insufficient history at that horizon and uses SPY.
+Without December 23, the mean stock gap is -0.249 points at 21 sessions
+and -0.253 at 63. The remainder can reflect different market exposures,
+noise and other news. It does not identify an effect of political trades.
+
+Run `python -m analysis.purchase_sectors` after the window replay.
