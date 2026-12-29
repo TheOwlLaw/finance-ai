@@ -798,6 +798,13 @@ def panel(path, root):
             try:
                 from analysis.news_exits import report as exit_report
                 exits = exit_report(root)
+                if exits["checks"]:
+                    st.dataframe(pd.DataFrame(exits["checks"]).replace({"Quote check":{
+                        "skew":"Stock and SPY timestamps too far apart", "spread":"Spread too wide",
+                        "benchmark":"Invalid SPY quote", "unavailable":"Missing or invalid stock quote",
+                        "pass":"Passed"}}),hide_index=True,width="stretch")
+                    if any(c["Quote check"]!="pass" for c in exits["checks"]):
+                        st.warning("A required quote failed validation. This pair cannot produce a combined score.")
                 if exits["status"]=="pending":
                     st.caption("Next delayed quote check · "+local_time(exits["due"]))
                 elif exits["status"]=="unpaired":

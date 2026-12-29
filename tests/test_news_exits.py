@@ -21,3 +21,13 @@ class ExitTest(TestCase):
         self.assertIsNone(compare("COST",*self.times,self.raw))
         with self.assertRaises(ValueError):
             compare("COST",*reversed(self.times),self.raw)
+
+    def test_quality_identifies_missing_stock_and_benchmark(self):
+        from analysis.news_exits import quality
+        times = dict(entry=self.times[0])
+        raw = dict(entry=self.raw["entry"])
+        checks = quality(raw,times)
+        self.assertEqual([c["Quote check"] for c in checks],["pass","unavailable"])
+        del raw["entry"]["SPY"]
+        self.assertEqual([c["Quote check"] for c in quality(raw,times)],["benchmark"]*2)
+        self.assertEqual(quality({},times),[])

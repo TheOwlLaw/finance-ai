@@ -45,6 +45,19 @@ def history(root,market):
             yield day["date"],s,paired
 
 
+def quality(raw,times):
+    from analysis.purchase_quotes import normalize, point_reason
+    checks = []
+    for key,quotes in raw.items():
+        pair = {s:normalize(quotes.get(s)) for s in (*NAMES,"SPY")}
+        for s in NAMES:
+            reason = point_reason(pair,s,times[key])
+            if point_reason(pair,"SPY",times[key])!="pass":
+                reason = "benchmark"
+            checks.append({"Observation":key,"Stock":s,"Quote check":reason})
+    return checks
+
+
 def report(root,market=None):
     plan = n.load(root/n.ROOT/"exit-plan.json")
     calls = [n.load(root/ROOT/"COST.json"),n.load(root/n.ROOT/"lmt-endpoints.json")]
@@ -59,7 +72,7 @@ def report(root,market=None):
         due = at+16*n.MIN
         path = root/FOLDER/(key+".json")
         if now<due or (market is None and not path.exists()):
-            return dict(status="pending",next=key,due=due.isoformat())
+            return dict(status="pending",next=key,due=due.isoformat(),checks=quality(raw,times))
         if not path.exists():
             quotes = n.latest(market,at,NAMES)
             now = n.utc_now()
@@ -70,8 +83,8 @@ def report(root,market=None):
         raw[key] = saved["quotes"]
     rows = {s:compare(s,**times,raw=raw) for s in NAMES}
     if not all(rows.values()):
-        return dict(status="unpaired",rows=rows)
-    return dict(status="measured",rows=rows,change=mean(v["change"] for v in rows.values()))
+        return dict(status="unpaired",rows=rows,checks=quality(raw,times))
+    return dict(status="measured",rows=rows,checks=quality(raw,times),change=mean(v["change"] for v in rows.values()))
 
 
 if __name__=="__main__":
