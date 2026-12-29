@@ -2,14 +2,15 @@
 from pathlib import Path
 from datetime import timedelta
 from time import sleep
+import hashlib
 import sys
 import re
-from finance_ai.filing_exhibits import guidance_statements
+from finance_ai.filing_exhibits import guidance_statements, LEGACY_CLAIM_VERSION, SUPPORTED_CLAIM_VERSIONS
 
 from analysis.sec_earnings_discovery import ROOT as EXTRA
 from analysis.late_purchase_quotes import clients, digest, latest, load, publish, replay
 from finance_ai.config import Settings
-from finance_ai.filing_research import read_filing_research
+from finance_ai.filing_research import FilingText, read_filing_research
 from finance_ai.leadership_forward import stamp
 from finance_ai.timeutils import parse_timestamp, utc_now
 
@@ -39,7 +40,25 @@ def issuer_claims(text):
             yield claim
 
 
-def select(documents, previous, day):
+def archived_bytes(row):
+    payload = Path(row["raw_path"]).read_bytes()
+    if hashlib.sha256(payload).hexdigest() != row["content_hash"]:
+        raise ValueError("SEC archive hash mismatch")
+    return payload
+
+
+def verify_exhibit(ex):
+    version = ex["parser_version"]
+    if version not in SUPPORTED_CLAIM_VERSIONS:
+        raise ValueError("Unknown SEC exhibit parser")
+    parser = FilingText()
+    parser.feed(archived_bytes(ex).decode("utf-8", errors="replace"))
+    parser.close()
+    if parser.text(preserve_blocks=version != LEGACY_CLAIM_VERSION) != ex["text_content"]:
+        raise ValueError("SEC exhibit text mismatch")
+
+
+def select(documents, previous, day, *, verify=True):
     lower = stamp(previous,"open")-5*MIN
     upper = stamp(day,"open")-5*MIN
     groups = {}
@@ -48,10 +67,16 @@ def select(documents, previous, day):
                 or not previous["date"]<=doc["filed_on"]<=day["date"]
                 or parse_timestamp(doc["content_observed_at"])>upper):
             continue
+        checked = False
         for ex in doc["exhibits"]:
             seen = parse_timestamp(ex["content_observed_at"])
             if seen>upper or ex["text_truncated"]:
                 continue
+            if verify:
+                if not checked:
+                    archived_bytes(doc)
+                    checked = True
+                verify_exhibit(ex)
             for claim in issuer_claims(ex["text_content"]):
                 key = doc["symbol"]
                 groups.setdefault(key,[]).append((seen,doc["accession"],ex["content_hash"],

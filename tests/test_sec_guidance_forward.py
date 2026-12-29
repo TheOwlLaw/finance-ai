@@ -1,5 +1,5 @@
 from unittest import TestCase
-from analysis.sec_guidance_forward import select, score, stamp, MIN, RULE
+from analysis.sec_guidance_forward import select as verified_select, score, stamp, MIN, RULE
 
 PREV = dict(date="2026-12-28",open="09:30",close="16:00")
 DAY = dict(date="2026-12-29",open="09:30",close="16:00")
@@ -13,7 +13,39 @@ def doc(direction="raised",minute=-6):
                 content_observed_at=seen,accession="a",exhibits=[ex])
 
 
+def select(*args):
+    return verified_select(*args, verify=False)
+
+
 class GuidanceTests(TestCase):
+    def test_verify_before_registration(self):
+        from hashlib import sha256
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from finance_ai.filing_exhibits import CLAIM_VERSION
+
+        d = doc()
+        ex = d["exhibits"][0]
+        ex["parser_version"] = CLAIM_VERSION
+        with TemporaryDirectory() as folder:
+            for row, name, data in [(d, "parent", b"8-K"), (ex, "release", b"<p>Company raised its guidance.</p>")]:
+                path = Path(folder)/name
+                path.write_bytes(data)
+                row.update(raw_path=str(path), content_hash=sha256(data).hexdigest())
+            signals = verified_select([d, doc(minute=-4)], PREV, DAY)
+            self.assertEqual(signals["ABC"]["direction"], "raised")
+            ex["text_content"] = "Company lowered its guidance."
+            with self.assertRaisesRegex(ValueError, "text mismatch"):
+                verified_select([d], PREV, DAY)
+            Path(ex["raw_path"]).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                verified_select([d], PREV, DAY)
+            Path(ex["raw_path"]).write_bytes(data)
+            ex["text_content"] = "Company raised its guidance."
+            d["content_hash"] = "bad"
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                verified_select([d], PREV, DAY)
+
     def test_asof_and_duplicates(self):
         row = select([doc(),doc(),doc("lowered",-4)],PREV,DAY)
         self.assertEqual(row["ABC"]["direction"],"raised")
