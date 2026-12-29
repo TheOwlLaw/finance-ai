@@ -1,5 +1,6 @@
 """Fixed first-month quote simulation independent of broker order completion."""
-from datetime import timedelta
+from datetime import date, timedelta
+from math import isfinite
 from pathlib import Path
 import json
 from time import sleep
@@ -52,6 +53,47 @@ def score(entry, exit_quotes, bps):
             "DBC vs SPY (pp)":moves["DBC"]-moves["SPY"]}
 
 
+def accruals(actions, start, end, entry, bps):
+    totals = dict.fromkeys(NAMES,0.)
+    seen,dates = set(),set()
+    for kind,item in actions:
+        symbol = item["symbol"]
+        if kind!="cash_dividends" or symbol not in totals or not item.get("id") or item["id"] in seen:
+            raise ValueError("Review corporate action")
+        seen.add(item["id"])
+        ex = date.fromisoformat(item["ex_date"])
+        if not date.fromisoformat(start)<ex<=date.fromisoformat(end):
+            continue
+        rate = float(item["rate"])
+        if (symbol,ex) in dates or item.get("special") is not False or not isfinite(rate) or rate<=0:
+            raise ValueError("Review dividend")
+        dates.add((symbol,ex))
+        totals[symbol] += 100*rate/(entry[symbol]["ask"]*(1+bps/10000))
+    return totals
+
+
+def supplement(root, days, plan, now, market, entry, rows):
+    through = rows[-1]["Session"]
+    path = root/BASE/"actions"/(through+".json")
+    if market is not None and not path.exists():
+        actions = list(market.corporate_actions(NAMES,"2026-09-30","2027-04-28"))
+        publish(path,dict(through=through,checked=now.isoformat(),actions=actions))
+    if not path.exists():
+        return "Pending distribution check"
+    record = load(path)
+    if record["through"]!=through or not due(through)-timedelta(seconds=5)<=parse_timestamp(record["checked"])<=now:
+        raise ValueError("Invalid distribution archive")
+    updates = []
+    for row in rows:
+        cash = accruals(record["actions"],days[0],row["Session"],entry,plan["cost_bps_each_fill"])
+        if row["Status"]=="Measured":
+            updates.append((row,{s+" incl. cash vs SPY (pp)":row[s+" vs SPY (pp)"]+cash[s]-cash["SPY"]
+                                 for s in ("QQQ","DBC")}))
+    for row,values in updates:
+        row.update(values)
+    return "Provisional cash through "+through
+
+
 def replay(root, days, plan, now, market=None):
     opening = due(days[0]).replace(hour=9,minute=30)
     for m in range(plan["entry_window_start_minutes_after_open"],plan["entry_window_end_minutes_after_open"]):
@@ -73,7 +115,13 @@ def replay(root, days, plan, now, market=None):
             rows.append(dict(Session=day,Status="Measured",**score(entry,quotes,plan["cost_bps_each_fill"])))
         else:
             rows.append(dict(Session=day,Status="Pending" if quotes is None else "Failed quote checks"))
-    return f"Simulated entry at {at:%H:%M} Eastern",rows
+    status = f"Simulated entry at {at:%H:%M} Eastern"
+    if rows:
+        try:
+            status += " · "+supplement(root,days,plan,now,market,entry,rows)
+        except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+            status += " · Corporate actions unavailable or require review"
+    return status,rows
 
 
 def report(root, now, write=False):
@@ -95,7 +143,7 @@ if __name__=="__main__":
         try:
             status,rows = report(Path.cwd(),utc_now(),True)
             print(utc_now(),status,len(rows),flush=True)
-            if len(rows)==21 or status=="No qualifying entry":
+            if (len(rows)==21 and "Provisional cash" in status) or status=="No qualifying entry":
                 break
         except Exception as exc:
             if "--watch" not in sys.argv:

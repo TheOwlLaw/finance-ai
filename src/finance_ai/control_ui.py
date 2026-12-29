@@ -382,7 +382,8 @@ def daily_selector_panel(root,now):
     st.write(status)
     if rows:
         st.dataframe(rows[::-1],hide_index=True)
-    st.caption("Buy at the first qualifying ask from 9:35 through 9:44 Eastern. Each row estimates selling at the bid five seconds before close. Cumulative price returns include 0.10% costs each way and exclude distributions and splits. Quotes delayed at least 16 minutes.")
+    st.caption("Buy at the first qualifying ask from 9:35 through 9:44 Eastern. Each row estimates selling at the bid five seconds before close. Price returns include 0.10% costs each way. Quotes are delayed at least 16 minutes.")
+    st.caption("Cash comparisons add ordinary dividends from ex-dates after entry without reinvestment. They are provisional and do not affect paper balances. If a split or ambiguous payment needs review, price returns may be misleading and cash comparisons are withheld.")
 
 
 def show_selection(root, snap, runtime, step):
