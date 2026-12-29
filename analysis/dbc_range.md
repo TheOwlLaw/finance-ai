@@ -55,3 +55,15 @@ the dates. Do not infer a 77/79 chance of coverage at the current width.
 
 Run python -m analysis.dbc_range_selection to reproduce the conditional
 results. This diagnostic leaves both registered forecasts unchanged.
+
+## Direction and point forecasts recorded before the open
+
+Score the December 28 momentum pick of DBC and volume pick of SPY by
+direction only. A zero realized gap ties both. For the expanding ridge
+and historical mean models in [the replay](relative_ridge.md), multiply
+their gross DBC minus SPY predictions by 0.999/1.001 to match the
+holding-period score. The resulting predictions are -0.785 and -0.613
+percentage points rounded. Compare absolute errors at full precision
+with a zero-gap reference using the same verified 21 sessions. These
+forecasts share inputs. One result cannot establish repeatable accuracy.
+Only momentum sets the initial paper target.

@@ -69,3 +69,19 @@ class ConditionalRange(TestCase):
                 for i,g in [(0,-2),(1,1),(22,-1),(43,2)]]
         self.assertEqual(coverage(rows,lambda x:x),
                          dict(total=4,below=1,above=1,inside=2,disjoint=3,inside_range=(1,2)))
+
+
+class DirectionTests(TestCase):
+    def test_pending_score_ties_and_cost_basis(self):
+        from finance_ai.dbc_range_report import forecast_rows
+        self.assertTrue(all("Direction" not in r for r in forecast_rows()))
+        self.assertEqual(forecast_rows(0)[0]["Direction"],"Tie")
+        rows = forecast_rows(-1)
+        self.assertEqual(rows[0]["Direction"],"Incorrect")
+        self.assertEqual(rows[1]["Direction"],"Correct")
+        self.assertEqual(rows[2]["Absolute error"],"0.215 pp")
+        self.assertEqual(rows[3]["Absolute error"],"0.387 pp")
+        self.assertEqual(rows[4]["Absolute error"],"1.000 pp")
+        self.assertEqual(forecast_rows(1)[0]["Direction"],"Correct")
+        with self.assertRaises(ValueError):
+            forecast_rows(float("nan"))

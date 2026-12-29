@@ -56,9 +56,38 @@ def refresh(root):
     return "scored"
 
 
+# Gross DBC minus SPY forecasts from the December 28 close.
+# Apply the same round-trip factor as score() before comparing magnitudes.
+CALLS = (
+    ("126-session momentum", "DBC", None),
+    ("Volume balance", "SPY", None),
+    ("Ridge regression", "SPY", -0.7862232433164418),
+    ("Historical mean", "SPY", -0.6142056382198479),
+    ("Zero gap", "Tie", 0.0),
+)
+
+
+def forecast_rows(gap=None):
+    from math import isfinite
+    if gap is not None and not isfinite(gap):
+        raise ValueError("Invalid return gap")
+    rows = []
+    for method,pick,gross in CALLS:
+        predicted = None if gross is None else gross*.999/1.001
+        row = {"Method":method,"Pick":pick,
+               "DBC minus SPY":"Direction only" if predicted is None else f"{predicted:+.3f} pp"}
+        if gap is not None:
+            winner = "DBC" if gap>0 else "SPY" if gap<0 else "Tie"
+            row["Direction"] = ("Reference" if pick=="Tie" else "Tie" if winner=="Tie"
+                                else "Correct" if pick==winner else "Incorrect")
+            row["Absolute error"] = "—" if predicted is None else f"{abs(gap-predicted):.3f} pp"
+        rows.append(row)
+    return rows
+
+
 def render_range(root):
     import streamlit as st
-    with st.expander("DBC versus SPY | 21-session forecast ranges"):
+    with st.expander("DBC versus SPY | 21-session forecasts"):
         st.caption("December 29 open through January 28 close. Both ranges target 80% coverage. "
                    "They estimate the size of the return gap in percentage points, not its direction.")
         now = utc_now()
@@ -67,6 +96,15 @@ def render_range(root):
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             st.warning("Range result could not be verified.")
             return
+        st.markdown("**Which fund will finish ahead?**")
+        st.table(forecast_rows(result["gap"] if result else None))
+        st.caption("December 28 forecasts for the same holding period. Negative gaps favor SPY. "
+                   "The zero gap is a reference for forecast error. The methods share data, "
+                   "so agreement does not count as independent evidence.")
+        st.caption("Only momentum determines the initial paper target. The model and mean both "
+                   "favored SPY against a DBC momentum pick in 28 earlier nonoverlapping periods. "
+                   "SPY won 13 and trailed by 0.183 percentage points on average.")
+        st.markdown("**How wide could the gap be?**")
         rows = []
         for name, width in WIDTHS.items():
             row = {"Method":name, "Lower":-width, "Upper":width}
@@ -87,7 +125,7 @@ def render_range(root):
             st.caption("Scoring opens January 28, 2027 at 4:16 p.m. Eastern.")
         else:
             st.warning("Waiting for verified prices for all 21 sessions.")
-        st.markdown("**Separate directional forecast · SPY ahead of DBC**")
+        st.markdown("**Why volume favors SPY**")
         st.caption("Through December 28, DBC had three more down days than up days over 21 sessions. "
                    "Down-day volume exceeded up-day volume by 9.05% of total volume. Both rules "
                    "favor SPY. They share the same price data and count as one prediction.")
