@@ -673,6 +673,19 @@ def panel(path, root):
         else:
             st.caption("No orders recorded for this trial.")
     forecast_table(root)
+    if (root/"research_runs/ownership-13g").exists():
+        with st.expander("SEC ownership disclosures · Schedule 13G"):
+            st.caption("Cover pages may describe the same shares. The largest individual percentage is shown without adding ownership figures. The event date alone cannot establish a purchase. Research only.")
+            try:
+                from analysis.ownership_13g import review
+                filings = review(root, path)
+                if filings:
+                    st.dataframe(filings, hide_index=True, width="stretch",
+                                 column_config={"SEC":st.column_config.LinkColumn("SEC", display_text="Filing")})
+                else:
+                    st.caption("No matched disclosures.")
+            except (OSError, ValueError, sqlite3.Error, KeyError):
+                st.caption("Ownership archive unavailable.")
     predictions(root, path)
 
 
