@@ -260,8 +260,10 @@ indexing speed. They never register forecasts or submit orders.
 
 ## Does an initial reaction continue after receipt?
 
-From December 16 through 24, 2026, 25 first versions of ticker-tagged
-articles reached the collector within 15 minutes of publication. Ten
+From December 16 through 24, 2026, 22 first versions of ticker-tagged
+articles reached the collector within 15 minutes of publication.
+This count excludes three locally captured ownership filings that arrived
+after hours and were included in the original receipt count. Ten
 single-ticker observations qualified over four sessions after excluding
 off-hours receipts, incomplete remaining sessions and repeat ticker-days.
 A tag does not guarantee that the company was the subject.
@@ -284,3 +286,21 @@ recomputing direction each time. Controls can include unrelated news.
 Run python -m analysis.news_continuation using the local tagged archive
 and SIP access. These are retrospective relative moves before costs.
 Neither a continuation nor a reversal trade is justified by four days.
+
+## Was the collector polling before the deadline?
+
+Run python -m analysis.tagged_polling for a read-only check of first
+vendor receipts against successful, nonempty ticker-news responses.
+It reads both historical and current worker log names. Local ownership
+and financing records are excluded. Each deadline starts at publication.
+
+At 07:27 UTC on December 29 the archive contained 342 vendor articles.
+Of these, 22 arrived within 15 minutes, 50 had deadlines before the first
+available poll, 269 had no successful nonempty response recorded during
+the window and one arrived late despite partial coverage. None arrived
+late with a response in every five-minute segment. At six hours 154 were
+timely, 42 predated the logs and 146 had no recorded response in time.
+
+Missing logs, watchlist changes and paging can affect coverage. A response
+timestamp does not prove that a specific article was indexed. Keep the
+original 15-minute deadline for the continuation diagnostic.

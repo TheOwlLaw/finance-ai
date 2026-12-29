@@ -50,7 +50,8 @@ def main():
     path = archive_path(Settings.from_env().database_path)
     with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
         rows = db.execute("""SELECT observed,created,symbols FROM stories
-            WHERE timely=1 AND observed>='2026-12-16' AND observed<'2026-12-25'""").fetchall()
+            WHERE timely=1 AND article!='' AND article NOT GLOB '*[^0-9]*'
+            AND observed>='2026-12-16' AND observed<'2026-12-25'""").fetchall()
     broker,market = clients()
     if market.feed!="sip":
         raise ValueError("Expected SIP")

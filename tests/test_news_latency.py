@@ -37,3 +37,21 @@ class LatencyTests(TestCase):
             result=audit(root,database)
             self.assertEqual(sum(r['total'] for r in result.values()),1)
             self.assertEqual(result['Over 15 minutes']['inside_gap'],1)
+
+    def test_service_log_names_and_deadline_coverage(self):
+        from analysis.tagged_polling import classify
+        from finance_ai.news_latency import polls
+        minute = timedelta(minutes=1)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/"logs").mkdir()
+            rows = [dict(tagged_news=dict(status="ok",new=0,seen=int(i!=7),
+                    observed=(NOW+i*minute).isoformat())) for i in (0,7,15)]
+            (root/"logs"/"serve-current.log").write_text("\n".join(map(json.dumps,rows)))
+            times = sorted(polls(root,nonempty=True))
+            self.assertEqual(times,[NOW,NOW+15*minute])
+            self.assertEqual(classify(NOW,NOW+15*minute,times,15),"timely")
+            self.assertEqual(classify(NOW,NOW+16*minute,times,15),"partial")
+            self.assertEqual(classify(NOW,NOW+16*minute,sorted(polls(root)),15),"full")
+            self.assertEqual(classify(NOW-20*minute,NOW,times,15),"before_logs")
+            self.assertEqual(classify(NOW+16*minute,NOW+40*minute,times,15),"no_poll")

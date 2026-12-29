@@ -10,15 +10,18 @@ from .tagged_news import archive_path
 from .timeutils import parse_timestamp
 
 
-def polls(root):
+def polls(root, *, nonempty=False):
     receipts = {}
-    for path in (root/'logs').glob('goal-paper-*.log'):
+    logs = root/'logs'
+    for path in (*logs.glob('goal-paper-*.log'), *logs.glob('serve-*.log')):
         with path.open('rb') as stream:
             for line in stream:
                 if b'"tagged_news"' not in line:
                     continue
                 try:
                     row = json.loads(line)['tagged_news']
+                    if nonempty and row.get("seen",0) <= 0:
+                        continue
                     stamp = parse_timestamp(row['observed'])
                     if stamp and row['status']=='ok':
                         receipts[stamp] = row.get('pages',1),row['new']
