@@ -140,6 +140,11 @@ if __name__ == "__main__":
         finished = refresh_all()
         if os.name == "nt":
             try:
+                from analysis.disclosed_purchases import hourly as disclosed_hourly
+                disclosed_hourly(Path.cwd(),utc_now())
+            except Exception as exc:
+                print(utc_now().isoformat(), "additional purchase search", type(exc).__name__, flush=True)
+            try:
                 from analysis.purchase_search import hourly
                 status = hourly(Path.cwd(), utc_now())
                 if status == "captured":

@@ -128,6 +128,21 @@ def render(database: Path, project_root=None):
                     st.caption("Waiting for the first registered basket.")
             except (ImportError, OSError, ValueError, KeyError):
                 st.caption("Quote comparison unavailable.")
+        with st.expander("Additional purchase headlines • Disclosed by"):
+            from analysis.disclosed_purchases import review as disclosed_review
+            from .timeutils import utc_now as checked_now
+            st.caption("Secondary reports only. A headline cannot verify ownership or the trade date. "
+                       "These reports are excluded from forecasts and orders.")
+            try:
+                extra = disclosed_review(project_root,checked_now())
+                if extra:
+                    st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names. "
+                             f"{sum(r['within_6h'] for r in extra)} received within six hours of publication.")
+                    st.dataframe(extra,hide_index=True,column_config={"source":st.column_config.LinkColumn("Source",display_text="Read")})
+                else:
+                    st.caption("No matching reports recorded.")
+            except (OSError,KeyError,ValueError,TypeError,AttributeError):
+                st.warning("Unable to verify the additional headline archive.")
     with st.expander("News search activity"):
         try:
             history = search_history(database)
