@@ -1,0 +1,23 @@
+# Does the momentum winner lead SPY both overnight and during market hours?
+
+On December 28, 2026 the DBC to SPY growth ratio over 126 intervals fell 5.696% overnight and rose 15.219% during regular hours. The two growth factors multiply to approximately 1.0866. These relative changes are not additive percentage point differences.
+
+## Prospective disagreement
+
+For the December 29 opening decision this research rule selects SPY. The paper trial retains DBC. If both enter that session, compare the existing SPY control with DBC over the first 21 sessions. No additional order or independent observation is created. If entry slips to a different session the December 29 comparison is missed.
+
+## Historical test
+
+Use the original positive momentum winner from the prior close. Replace a non-SPY winner with SPY unless both relative components are positive. Keep cash decisions. Enter at the next adjusted open, rotate every 21 sessions and liquidate at the last close. Charge each buy and sale. The overnight factor spans the prior close to the next open. The regular factor spans that open to its close. Reconcile their product against the full relative growth factor before each decision.
+
+Each cell shows the median across 63 offsets of the mean 63-session return difference in percentage points. Parentheses count offsets with positive mean differences. Each offset uses complete nonoverlapping 63-session trials. Offsets share observations.
+
+| Period | Cost per fill | Versus original | Versus SPY |
+|---|---:|---:|---:|
+| Aug 2006 to Dec 2016 | 10 bp | -0.086 (25) | +0.398 (41) |
+| Jul 2017 to Dec 2022 | 10 bp | +1.467 (59) | -0.559 (4) |
+| Jan 2023 to Dec 28, 2026 | 10 bp | +0.734 (50) | +1.477 (54) |
+| Jul 2017 to Dec 28, 2026 | 10 bp | +1.024 (57) | +0.168 (39) |
+| Jul 2017 to Dec 28, 2026 | 30 bp | +0.950 (57) | -0.167 (25) |
+
+Only two nonoverlapping 21-session DBC holds in the recent period had the current regular-only pattern. DBC beat SPY once. The broader improvement does not establish a DBC-specific advantage. Cost sensitivity, repeated exploration of these histories and weak performance versus SPY before 2023 argue against changing the trial. Run python -m analysis.leader_sessions using the local adjusted histories.
