@@ -146,6 +146,18 @@ def render(database: Path, project_root=None):
                         st.caption(f"{score['entered']} of 12 positions passed the entry checks.")
                     else:
                         st.caption(score["status"].capitalize())
+                    try:
+                        from analysis.disclosed_sectors import report as sector_report
+                        sector = sector_report(project_root)
+                        st.caption("Sector funds matched by 21 daily moves relative to SPY before entry. "
+                                   "These are statistical matches, not industry classifications.")
+                        st.caption(" · ".join(f"{s} / {f}" for s,f in sector["picks"].items()))
+                        if sector["status"]=="measured":
+                            st.caption(f"Matched funds vs SPY {sector['peer_pp']:+.3f} pp. "
+                                       f"Stocks after costs vs fund midpoints {sector['residual_pp']:+.3f} pp. "
+                                       "Both baskets keep rejected positions in cash.")
+                    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+                        st.caption("Sector comparison unavailable.")
                 extra = disclosed_review(project_root,checked_now())
                 if extra:
                     st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names. "

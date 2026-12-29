@@ -81,3 +81,27 @@ points per side. Compare to SPY midpoints. Hold failed allocations in
 cash. No eligible entry, missing benchmark or failed exit means no
 score. Start scoring at 21:16 UTC. No orders or changes to the 19
 scheduled baskets. One session cannot establish repeatability.
+
+### Secondary sector comparison
+
+Before the open freeze each ticker's most positively correlated sector
+fund using 21 daily adjusted returns through December 28 after subtracting
+SPY returns from each series. The local history is pinned in
+`analysis.disclosed_sectors`. These matches can cross industries.
+
+| Fund | Stocks |
+| --- | --- |
+| XLB | BMY |
+| XLC | META, NTRA |
+| XLF | JPM, KEY |
+| XLI | EMR, ROIV |
+| XLK | FPS, SNPS |
+| XLP | CMS |
+| XLU | TWLO, XEL |
+
+Keep the same cash weights for failed stock entries. Compare active
+positions with fund midpoints at the same times. Report the fund basket
+gap versus SPY and subtract it from the original stock gap. The residual
+includes stock trading costs. Missing required fund quotes suppress
+the secondary estimate only. A positive residual cannot establish a
+causal effect from one group of headlines.

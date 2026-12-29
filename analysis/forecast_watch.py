@@ -143,6 +143,9 @@ if __name__ == "__main__":
                 try:
                     from analysis.disclosed_outcome import report as initial_report
                     initial_report(Path.cwd(),True)
+                    if (Path.cwd()/"research_runs/disclosed-outcome-v1/peers.json").exists():
+                        from analysis.disclosed_sectors import report as sector_report
+                        sector_report(Path.cwd(),True)
                 except Exception as exc:
                     print(utc_now().isoformat(), "initial purchase test", type(exc).__name__, flush=True)
             try:
