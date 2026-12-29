@@ -45,7 +45,7 @@ def window_text(next_open: str, plan: dict) -> str:
     exchange = ZoneInfo('America/New_York')
     eastern = f"{start.astimezone(exchange):%H:%M} to {end.astimezone(exchange):%H:%M} ET"
     utc = f"{start.astimezone(ZoneInfo('UTC')):%H:%M} to {end.astimezone(ZoneInfo('UTC')):%H:%M} UTC"
-    return f"{start.strftime('%a, %b %d')} Â· {start.strftime('%I:%M')}â€“{end.strftime('%I:%M %p %Z')} | {eastern} | {utc}"
+    return f"{start.strftime('%a, %b %d')} · {start.strftime('%I:%M')}–{end.strftime('%I:%M %p %Z')} | {eastern} | {utc}"
 
 
 def render_cash_returns(snapshot, supplemental):
@@ -133,11 +133,11 @@ def show_openings(database_path, root, trial_id):
                                                       for t in events["boots"]) else "None found"),
                        "Sleep overlap": overlap(intervals, parse_timestamp(r["window_start"]),
                                                 parse_timestamp(r["window_end"])),
-                       "Target": r["target"], "Decision": r["decision_status"] or "â€”",
+                       "Target": r["target"], "Decision": r["decision_status"] or "—",
                        "Orders": r["orders"], "Orders with fills": r["orders_with_fills"],
-                       "Session restrictions": ", ".join(r["blocks"]).replace("_", " ") or "â€”"}
+                       "Session restrictions": ", ".join(r["blocks"]).replace("_", " ") or "—"}
                       for r in rows], hide_index=True)
-        st.caption(f"Local calendar through {through} Â· Updates every minute while open")
+        st.caption(f"Local calendar through {through} · Updates every minute while open")
 
 
 @st.cache_data(ttl=60)
@@ -388,7 +388,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.caption('Exploratory forward test. The earlier historical robustness checks were not met, and market outperformance remains unproven.')
 
     if measured:
-        with st.expander('Cash distributions Â· supplemental estimate'):
+        with st.expander('Cash distributions · supplemental estimate'):
             supplemental = cached_estimate(database_path, snapshot)
             if not supplemental:
                 st.info('No recent distribution check matches this session and its fills.')
@@ -418,7 +418,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 if n:
                     label = 'Final' if volume['status'] == 'complete' else 'Interim'
                     st.metric(f"{label} SPY return through {volume['through']}", f"{volume['returns']['SPY']:+.2%}")
-                    st.caption(' Â· '.join(f"SPY minus {s} {v*100:+.2f} percentage points" for s,v in volume['gaps'].items()))
+                    st.caption(' · '.join(f"SPY minus {s} {v*100:+.2f} percentage points" for s,v in volume['gaps'].items()))
                 if volume['status'] == 'complete':
                     st.write('Forecast correct' if volume['positive'] else 'Forecast missed')
 
@@ -480,7 +480,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     if inventory.get('status') in ('observed','stale'):
         with st.container(border=True):
             st.subheader('US commercial crude inventories')
-            st.caption(f"Week ending {inventory['week']} Â· Million barrels excluding strategic reserves Â· Research only")
+            st.caption(f"Week ending {inventory['week']} · Million barrels excluding strategic reserves · Research only")
             if inventory['status']=='stale':
                 st.warning('The latest available report is more than nine days old.')
             if inventory['revised']:
@@ -489,14 +489,14 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.metric('Weekly change',f"{inventory['change']:+.3f}")
                 st.metric('Five-year seasonal median',f"{inventory['seasonal']:+.3f}")
                 st.metric('Difference from median',f"{inventory['deviation']:+.3f}")
-            st.caption('Released '+local_time(inventory['released'])+' Â· First observed '+local_time(inventory['first_seen'])+
-                       ' Â· Checked '+local_time(inventory['checked']))
+            st.caption('Released '+local_time(inventory['released'])+' · First observed '+local_time(inventory['first_seen'])+
+                       ' · Checked '+local_time(inventory['checked']))
             st.caption('The comparison uses nearby weeks from the previous five years. It does not measure analyst expectations or predict DBC returns.')
             study = inventory.get('study',{})
             if study.get('status')=='review_required':
                 st.warning('Inventory study unavailable. Check the archived evidence.')
             elif study:
-                st.caption(f"One-hour DBC vs SPY study Â· {study['measured']} measured Â· {len(study['pending'])} pending Â· {sum(study['skipped'].values())} excluded")
+                st.caption(f"One-hour DBC vs SPY study · {study['measured']} measured · {len(study['pending'])} pending · {sum(study['skipped'].values())} excluded")
                 if study['status']=='pricing_incomplete':
                     st.warning('Some mature observations lack verified prices. Results are incomplete.')
                 if study['measured']:
@@ -604,7 +604,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     if shadow.get('status') == 'recorded':
         with st.container(border=True):
             st.subheader('Cross-market forecast')
-            st.caption(f"Research only Â· {shadow['day']} close Â· No orders from this model")
+            st.caption(f"Research only · {shadow['day']} close · No orders from this model")
             with st.container(horizontal=True):
                 st.metric('Risk-adjusted trend', shadow['target'] or 'Cash')
                 st.metric('126-session leader', shadow['original'] or 'Cash')
@@ -648,7 +648,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                         st.caption('This scenario isolates older prices leaving the window. It does not forecast prices or change the rebalance schedule.')
             options = shadow.get('options', {})
             if options.get('results'):
-                st.caption(f"Indicative options Â· {options['expiration']} expiry Â· Put minus call implied volatility near 25 delta. Research only.")
+                st.caption(f"Indicative options · {options['expiration']} expiry · Put minus call implied volatility near 25 delta. Research only.")
                 st.dataframe([{'Fund':symbol, 'Put IV':f"{r['put_iv']:.2%}" if 'put_iv' in r else 'Unavailable',
                                'Call IV':f"{r['call_iv']:.2%}" if 'call_iv' in r else 'Unavailable',
                                'Difference':f"{r['skew_points']:+.2f} pp" if 'skew_points' in r else r['status'].replace('_',' ')}
@@ -656,21 +656,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 if st.button('Check SPY loss prediction history',key='check_skew'):
                     audit = evaluate_skew(root)
                     sample = audit['nonoverlapping']
-                    st.caption(f"{sample['count']} nonoverlapping windows scored Â· {audit['pending']} pending Â· {audit['missing']} missing options Â· {len(audit['invalid'])} invalid")
+                    st.caption(f"{sample['count']} nonoverlapping windows scored · {audit['pending']} pending · {audit['missing']} missing options · {len(audit['invalid'])} invalid")
                     if audit['invalid']:
                         st.warning('Archive mismatch. Review required before interpreting results.')
                     elif audit['status']=='insufficient_evidence':
                         st.info('Waiting for 20 nonoverlapping windows including at least five losses and five nonlosses.')
                     else:
-                        st.write(f"Loss ranking accuracy Â· Options {sample['skew_auc']:.1%} Â· Trailing volatility {sample['realized_auc']:.1%}")
+                        st.write(f"Loss ranking accuracy · Options {sample['skew_auc']:.1%} · Trailing volatility {sample['realized_auc']:.1%}")
                         st.caption('Fraction of loss and nonloss pairs where the loss had the higher risk score. Ties receive half credit.')
             elif options.get('error'):
                 st.caption('Options data unavailable for this close.')
             evaluation = shadow['evaluation']
             if evaluation['status'] == 'pending':
-                st.caption(f"Oldest pending forecast from {evaluation['day']} Â· {evaluation['completed']} of 21 sessions complete.")
+                st.caption(f"Oldest pending forecast from {evaluation['day']} · {evaluation['completed']} of 21 sessions complete.")
             elif evaluation['status'] == 'measured':
-                st.caption(f"Scored forecast from {evaluation['day']} Â· {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
+                st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
 
     with st.expander('White House deal announcements'):
         st.caption('Review only. Reports naming the same issuer and dollar amount within 30 days may describe one deal. Distinct deals can share a value. No orders are generated.')
@@ -683,10 +683,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('No qualifying company deals in the captured articles.')
             for deal in deals[:10]:
                 lag = (deal['observed'] - deal['published']).total_seconds()/3600
-                st.write(f"{deal['symbol']} Â· {deal['evidence']}")
-                st.caption(f"Published {local_time(deal['published'].isoformat())} Â· First seen {local_time(deal['observed'].isoformat())} Â· Delay {lag:.1f} hours")
+                st.write(f"{deal['symbol']} · {deal['evidence']}")
+                st.caption(f"Published {local_time(deal['published'].isoformat())} · First seen {local_time(deal['observed'].isoformat())} · Delay {lag:.1f} hours")
                 for index, url in enumerate(deal['sources'], 1):
-                    st.link_button(f"{deal['symbol']} {deal['dollars']:,} | Source {index} Â· {url.rstrip('/').split('/')[-1]}", url)
+                    st.link_button(f"{deal['symbol']} {deal['dollars']:,} | Source {index} · {url.rstrip('/').split('/')[-1]}", url)
 
     with st.expander('Import prices'):
         try:
@@ -702,7 +702,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
 
     with st.expander('Array Digital | AD versus SPY'):
         from .ownership_quotes import latest as ownership_latest
-        st.caption('December 18â€“24, 2026. Research only. The original forecast uses adjusted daily prices with 10 bp per side. The separate quote check uses the first 09:35 ET ask and final bid five seconds before close, excluding fees and distributions.')
+        st.caption('December 18–24, 2026. Research only. The original forecast uses adjusted daily prices with 10 bp per side. The separate quote check uses the first 09:35 ET ask and final bid five seconds before close, excluding fees and distributions.')
         try:
             array = ownership_latest(Path(project_root))
         except (OSError, KeyError, TypeError, ValueError):
@@ -720,11 +720,11 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                         if 'error' in point:
                             st.warning(key.title()+' unavailable: '+point['error'])
                         else:
-                            st.write(key.title()+' spreads Â· '+', '.join(f'{s} {v:.2f} bp' for s,v in point['spreads'].items()))
+                            st.write(key.title()+' spreads · '+', '.join(f'{s} {v:.2f} bp' for s,v in point['spreads'].items()))
                             if not point['passed']:
                                 st.warning('Spread above 15 bp. The quote comparison fails the liquidity check.')
                 if 'excess' in quotes.get('comparison',{}):
-                    st.metric('Quote replay Â· AD minus SPY', f"{100*quotes['comparison']['excess']:+.2f} percentage points")
+                    st.metric('Quote replay · AD minus SPY', f"{100*quotes['comparison']['excess']:+.2f} percentage points")
             else:
                 st.caption('Waiting for the first review.')
 
@@ -757,14 +757,14 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             if trial4:
                 data4, issuers4 = trial4
                 result4 = data4['result']
-                st.caption('December 18â€“24, 2026 Â· Equal initial weights Â· Adjusted open to close Â· 10 bp per side Â· Research only, no fills.')
+                st.caption('December 18–24, 2026 · Equal initial weights · Adjusted open to close · 10 bp per side · Research only, no fills.')
                 st.progress(result4['completed']/result4['total'], text=f"{result4['completed']} of {result4['total']} sessions measured")
                 st.dataframe([{'Ticker':s, 'Filings':len(ids), 'Weight':f'{1/len(issuers4):.0%}',
                                'Return':f"{result4['returns'][s]:+.2%}" if result4['completed'] else 'Pending'}
                               for s,ids in issuers4.items()], hide_index=True)
                 if result4['completed']:
                     st.metric('Basket minus SPY through '+result4['through'], f"{result4['excess']*100:+.2f} percentage points")
-                    st.caption('Excess with higher stock trading costs Â· '+', '.join(
+                    st.caption('Excess with higher stock trading costs · '+', '.join(
                         f'{k} bp per side {100*v:+.2f} pp' for k,v in result4['stress'].items()))
                 st.caption('Last checked '+data4['checked'])
             else:
@@ -777,12 +777,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         except (OSError, ValueError, KeyError, TypeError):
             st.warning('Prior Form 4 liquidity evidence unavailable.')
         else:
-            st.caption('December 11â€“17 Â· Five sessions Â· Entry at 09:35 ET and exit five seconds before close. Median spreads use available quotes only. Passes require a spread of at most 15 bp and quotes within five seconds of SPY.')
+            st.caption('December 11–17 · Five sessions · Entry at 09:35 ET and exit five seconds before close. Median spreads use available quotes only. Passes require a spread of at most 15 bp and quotes within five seconds of SPY.')
             st.dataframe(prior4,hide_index=True)
-            st.caption('Separate $100 simulation for December 18â€“24. Each company gets $25. Unused funds remain cash. Ask to bid without fees or distributions. No orders.')
+            st.caption('Separate $100 simulation for December 18–24. Each company gets $25. Unused funds remain cash. Ask to bid without fees or distributions. No orders.')
             st.write(simulation4['status'])
             if 'cash' in simulation4:
-                st.write(f"Cash after entry ${simulation4['cash']:.2f} Â· {len(simulation4['positions'])} stocks")
+                st.write(f"Cash after entry ${simulation4['cash']:.2f} · {len(simulation4['positions'])} stocks")
             if 'gap' in simulation4:
                 st.metric('Simulated ending value', f"${simulation4['value']:.2f}")
                 st.caption(f"SPY ending value ${simulation4['benchmark']:.2f}")
@@ -835,7 +835,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             moves = rejected_moves(Path(project_root))
             if moves:
                 st.markdown("**How did stocks that failed the screen move?**")
-                st.caption("Adjusted open-to-close price moves versus SPY. These estimates omit spreads and fees. Each stock needs prices on the screen date and five prior sessions. Missing stocks are excluded. The change compares the dayâ€™s gap with the same stocksâ€™ five-day average gap.")
+                st.caption("Adjusted open-to-close price moves versus SPY. These estimates omit spreads and fees. Each stock needs prices on the screen date and five prior sessions. Missing stocks are excluded. The change compares the day’s gap with the same stocks’ five-day average gap.")
                 st.dataframe([{"Session":r["date"],"Covered":f"{r['covered']}/{r['total']}",
                                "Beat SPY":r["wins"],"Mean gap (pp)":r["gap"],
                                "Median gap (pp)":r["median"],"Change (pp)":r["change"],
@@ -867,7 +867,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 from .strategy_experiment import NY
                 if screened['session'] < utc_now().astimezone(NY).date().isoformat():
                     st.warning("Archived screen only. The next session has no updated shortlist yet.")
-                st.caption(f"Session {screened['session']} Â· Checked {screened['checked']}")
+                st.caption(f"Session {screened['session']} · Checked {screened['checked']}")
                 st.caption('Review requires fractional trading and valid paired stock and SPY quotes at both boundaries on at least three of the prior five sessions. This screen cannot submit orders.')
                 if screened['rows']:
                     st.dataframe(screened['rows'],hide_index=True)
@@ -888,10 +888,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         try:
             intake = coverage(Path(project_root))
             if intake:
-                st.caption(f"24-hour intake as of {intake['checked']} Â· {intake['eligible']} eligible Â· {intake['pending']} pending including {len(intake['retries'])} failed Â· {intake['invalid']} invalid notices")
+                st.caption(f"24-hour intake as of {intake['checked']} · {intake['eligible']} eligible · {intake['pending']} pending including {len(intake['retries'])} failed · {intake['invalid']} invalid notices")
             delays, purchases, candidates, excluded = form4_report(Path(project_root), include_exclusions=True)
             if delays:
-                st.caption(f'{len(delays)} filings checked Â· {purchases} with purchase rows Â· {len(candidates)} matches Â· median feed delay {median(delays):.0f} seconds')
+                st.caption(f'{len(delays)} filings checked · {purchases} with purchase rows · {len(candidates)} matches · median feed delay {median(delays):.0f} seconds')
             if candidates:
                 st.dataframe(candidates[:30], hide_index=True, column_config={
                     'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
@@ -986,7 +986,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            "Pending": timing["pending"], "Conflicting records": timing["conflict"]}])
                 if timing["median_lead_seconds"] is not None:
                     st.metric("Median lead when both timely",f"{timing['median_lead_seconds']:+.1f} seconds")
-                st.caption("December 29â€“30 from 07:30 UTC. Timely means first receipt within 15 minutes "
+                st.caption("December 29–30 from 07:30 UTC. Timely means first receipt within 15 minutes "
                            "of creation. Only articles observed by at least one collector with a full "
                            "window in the study qualify. Different first versions are excluded. "
                            "Positive lead means the independent collector was faster. Research only.")
@@ -1071,7 +1071,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             study = []
             st.warning('The headline study could not be read.')
         if study:
-            st.caption('One-session headline study Â· Excess versus SPY after modeled stock costs. Results are preliminary and share trading dates.')
+            st.caption('One-session headline study · Excess versus SPY after modeled stock costs. Results are preliminary and share trading dates.')
             st.caption('Rating changes use the first qualifying rating per issuer and session. The same story can also enter the issuer study. Downgrades show long stock returns.')
             st.caption('Price targets use the first change per issuer and session. Delayed means over 15 minutes through six hours. Cuts also show long stock returns.')
             st.caption('Annual guidance is inferred from headlines. Repeated same-direction reports within seven days are suppressed. A report can describe an older event.')
@@ -1140,18 +1140,18 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
-    with st.expander("DBC vs SPY Â· Compare four risk forecasts"):
+    with st.expander("DBC vs SPY · Compare four risk forecasts"):
         from analysis.relative_risk_forward import review as compare_risk
         st.caption("December 29 through January 28. Probability of a return gap of at least one percentage point in either direction, from 9:35 a.m. to ten minutes before close Eastern. Lower mean squared error is better.")
         try:
             comparison = compare_risk(Path(project_root))
-            st.caption(f"{comparison['scored']} scored Â· {comparison['pending']} awaiting results Â· {comparison['missed']} missed forecasts")
+            st.caption(f"{comparison['scored']} scored · {comparison['pending']} awaiting results · {comparison['missed']} missed forecasts")
             if comparison["rows"]:
                 st.write("Latest forecast for "+comparison["latest"])
                 st.dataframe(comparison["rows"],hide_index=True,width="stretch")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("Verified model comparison unavailable.")
-    with st.expander("December 29 Â· DBC vs SPY risk forecast"):
+    with st.expander("December 29 · DBC vs SPY risk forecast"):
         from analysis.spy_early_risk import report as early_risk
         st.caption("Chance that returns differ by at least one percentage point in either direction from 9:35 a.m. to 3:50 p.m. Eastern. Adjusted minute prices exclude execution costs.")
         try:
@@ -1166,15 +1166,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption("Scoring starts after 4:07 p.m. Eastern on December 29, 2026. Status is "+risk["status"]+".")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("Verified forecast or measurement unavailable.")
-    with st.expander("First 21 sessions Â· DBC vs SPY"):
+    with st.expander("First 21 sessions · DBC vs SPY"):
         from analysis.trial_first_close import reference
-        st.caption("December 29 to January 28 Â· Momentum selected DBC. Requiring stronger overnight and regular-session returns selected SPY. This reuses the two paper allocations.")
+        st.caption("December 29 to January 28 · Momentum selected DBC. Requiring stronger overnight and regular-session returns selected SPY. This reuses the two paper allocations.")
         try:
             rotation = reference(Path(project_root),snapshot,utc_now(),rotation=True)
             if rotation["status"]=="measured":
                 extra = rotation["distributions"]
                 left,right = st.columns(2)
-                left.metric("DBC minus SPY Â· Price",f"{rotation['gap_pp']:+.3f} pp")
+                left.metric("DBC minus SPY · Price",f"{rotation['gap_pp']:+.3f} pp")
                 right.metric("With estimated distributions",f"{extra['gap_pp']:+.3f} pp")
                 if extra["gap_pp"]*rotation["gap_pp"]<0:
                     st.warning("Estimated distributions change the leader.")
@@ -1187,7 +1187,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(rotation["status"])
         except (OSError,ValueError,KeyError,TypeError):
             st.warning("Unable to verify the 21-session paper comparison.")
-    with st.expander("First session near close Â· Strategy vs SPY"):
+    with st.expander("First session near close · Strategy vs SPY"):
         from analysis.trial_first_close import reference, attribution
         st.caption("Separate estimate using paired opening fills, remaining cash and modeled entry costs. Delayed consolidated midpoints five seconds before the scheduled close. No exit assumed.")
         try:
@@ -1198,7 +1198,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 b.metric("SPY",f"${estimate['equity']['control']:.2f}")
                 c.metric("Difference",f"{estimate['gap_pp']:+.3f} pp")
                 if estimate["partial_legs"]:
-                    st.caption("Partial fills with unspent cash included Â· "+", ".join(estimate["partial_legs"]))
+                    st.caption("Partial fills with unspent cash included · "+", ".join(estimate["partial_legs"]))
                 allocation = estimate["allocation"]
                 st.dataframe(allocation["rows"],hide_index=True,width="stretch")
                 st.caption(f"Unspent cash changed the gap by {allocation['change']:+.4f} pp. "
@@ -1240,7 +1240,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             except (OSError,ValueError,KeyError,TypeError,AttributeError):
                 st.warning("Could not verify the consolidated quote comparison.")
         with st.expander('Paper fills versus pre-order quotes'):
-            st.caption("DBC and SPY entry replay, December 14â€“22, 2026. IEX and consolidated SIP "
+            st.caption("DBC and SPY entry replay, December 14–22, 2026. IEX and consolidated SIP "
                        "quotes both passed in 4,097 of 4,200 sampled seconds. The absolute difference "
                        "between feeds in relative ask prices was 6.85 basis points at the "
                        "95th percentile. This measures historical quote variation only.")
@@ -1273,7 +1273,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.write(f"Initial virtual capital: ${plan['initial_cash_each_leg']} per allocation. Strategy loss stop: ${plan['strategy_loss_stop_dollars']}. Evaluation horizon: {plan['evaluation_sessions']} completed sessions.")
         st.caption('The worker processes stop requests. If the worker is offline, positions remain open until it runs again.')
         with st.form('trial_stop_form'):
-            confirm=st.checkbox('Request cancellation of pending buys and closure of this trialâ€™s paper positions',key='trial_stop_confirmation',disabled=report['status']!='armed')
+            confirm=st.checkbox('Request cancellation of pending buys and closure of this trial’s paper positions',key='trial_stop_confirmation',disabled=report['status']!='armed')
             # Form widgets submit together; validate the checkbox on the server.
             submitted=st.form_submit_button('Request trial stop',icon=':material/stop_circle:',disabled=report['status']!='armed')
             if submitted:
@@ -1376,7 +1376,7 @@ def credit_panel(project_root):
 
 def render(database_path: Path, project_root: Path):
     st.title('Paper trial')
-    st.caption('Fixed momentum strategy compared with a SPY control Â· $100 virtual capital per allocation Â· Paper only')
+    st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
     Database(database_path).initialize()
     trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')
     from .dbc_range_report import render_range
