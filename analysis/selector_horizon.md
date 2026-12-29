@@ -52,3 +52,18 @@ Keep the original selector. At each rebalance we tested replacing a QQQ holding 
 Win rates use all overlapping 63-session trials. Moving into SPY can create a tie. The final column counts starting offsets where the switch improved mean return relative to the original across disjoint trials. The offsets share data. Both variants reduced average returns across every recent schedule, even at the lower cost.
 
 QQQ led by 3.85 percentage points over the 21 sessions ending December 28, 2026. Only the exploratory reverse rule would change the QQQ forecast. Neither rule affects paper orders. Reproduce with python -m analysis.selector_switch.
+
+## Can multiple markets predict a change in leadership?
+
+The combined forecast fell short of the trailing average in both archives. Keep it out of paper orders.
+
+At each open, fit ridge regression to the preceding 36 disjoint 21-session QQQ minus SPY returns, each measured from open to final close. Inputs use only earlier closes. They include the fraction of SPY, QQQ, EFA and EEM with positive monthly returns (a coarse equity breadth proxy), the difference between 21- and 63-session SPY daily log-return volatility, and the monthly return gaps for TLT versus IEF and QQQ versus SPY. Standardize using training data and penalize squared coefficients by the sample size. The intercept is unpenalized.
+
+| History | Forecast error | Trailing mean error | Trials | Original beat SPY | Modified beat SPY | Mean change when modified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Apr 2010 to Dec 2016 | 1.88 pp | 1.81 pp | 1,636 | 48.3% | 44.9% | -1.98 pp |
+| Oct 2020 to Dec 2026 | 2.70 pp | 2.65 pp | 1,501 | 51.7% | 48.9% | -0.82 pp |
+
+Error is root mean squared error across all complete 21-session forecasts. The trading test replaces QQQ with SPY only when predicted QQQ underperformance exceeds twice the per-fill cost. At 0.10% per fill, this changed 158 earlier and 258 recent trials. At 0.30%, only 27 recent trials changed and their average return fell by 1.19 percentage points.
+
+These 63-session trials overlap and start later than the full selector study because the model needs training history. Compare only the matched rows above. Run python -m analysis.selector_macro with the local archives.
