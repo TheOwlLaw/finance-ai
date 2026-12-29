@@ -41,7 +41,7 @@ def render(database: Path, project_root=None):
     from .trial_ui import local_sleep_history, local_transition_history
     root = database.parent
     st.title("Public official trade monitor")
-    st.caption("Public disclosures • Documented connections • Evidence-led review")
+    st.caption("Public disclosures â€¢ Documented connections â€¢ Evidence-led review")
     st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
     if project_root is not None:
         with st.expander("Which search finds purchase reports sooner?", expanded=True):
@@ -62,6 +62,17 @@ def render(database: Path, project_root=None):
                         "Source": st.column_config.LinkColumn(display_text="Review")})
             except (ImportError, OSError, KeyError, ValueError, TypeError, sqlite3.Error):
                 st.warning("Late purchase study unavailable.")
+            st.write("**Quote comparison**")
+            st.caption("Buy at the ask seven minutes after open and sell at the bid five seconds before close. Rejected allocations remain in cash. Compare with SPY midpoints. These estimates exclude fill uncertainty.")
+            try:
+                from analysis.late_purchase_quotes import review as quote_review
+                quotes = quote_review(project_root, database)
+                if quotes:
+                    st.dataframe(quotes, hide_index=True)
+                else:
+                    st.caption("Waiting for the first registered basket.")
+            except (ImportError, OSError, ValueError, KeyError):
+                st.caption("Quote comparison unavailable.")
     with st.expander("News search activity"):
         try:
             history = search_history(database)
@@ -257,7 +268,7 @@ def render(database: Path, project_root=None):
     demo = st.toggle("Explore a fictional example", value=False)
     records = EXAMPLE if demo else monitor.rows()
     if demo:
-        st.warning("Fictional demonstration — these people, trades, and events are invented and are not saved.")
+        st.warning("Fictional demonstration â€” these people, trades, and events are invented and are not saved.")
     reviews = [] if demo else monitor.reviews()
     latest = {}
     for review in reviews:
@@ -269,7 +280,7 @@ def render(database: Path, project_root=None):
         st.metric("Trades flagged", sum(a["score"] > 0 for _, a in assessed), border=True)
         st.metric("Awaiting review", sum(a["score"] > 0 and latest.get(r["id"], {}).get("status", "Unreviewed") == "Unreviewed" for r, a in assessed), border=True)
     if records and not demo:
-        st.caption(f"Latest import: {max(r['imported_at'] for r in records)} · This is import time, not source freshness.")
+        st.caption(f"Latest import: {max(r['imported_at'] for r in records)} Â· This is import time, not source freshness.")
     queue, people, imports, method = st.tabs(["Review queue", "People and connections", "Import disclosures", "Method and sources"])
     with queue:
         with st.container(horizontal=True):
@@ -288,19 +299,19 @@ def render(database: Path, project_root=None):
         else:
             st.dataframe([{"ID": r["id"], "Official": r["official"], "Owner": r["owner"], "Security": r["symbol"],
                            "Action": r["action"], "Trade date": r["trade_date"], "Disclosed": r["disclosed_date"],
-                           "Amount (USD)": f"${r['amount_low']:,}–${r['amount_high']:,}",
+                           "Amount (USD)": f"${r['amount_low']:,}â€“${r['amount_high']:,}",
                            "Priority": a["priority"], "Review score": a["score"],
                            "Status": latest.get(r["id"], {}).get("status", "Unreviewed")}
                           for r, a in filtered], hide_index=True)
             chosen = st.selectbox("Inspect disclosure", [r["id"] for r, _ in filtered])
             row, result = next((r, a) for r, a in filtered if r["id"] == chosen)
             with st.container(border=True):
-                st.subheader(f"{row['symbol']} · {result['priority']}")
-                st.write(f"{row['owner']} · {row['relationship']} · {row['office']}")
-                st.write(f"Trade {row['trade_date']} → disclosed {row['disclosed_date']} ({result['disclosure_lag_days']} days)")
+                st.subheader(f"{row['symbol']} Â· {result['priority']}")
+                st.write(f"{row['owner']} Â· {row['relationship']} Â· {row['office']}")
+                st.write(f"Trade {row['trade_date']} â†’ disclosed {row['disclosed_date']} ({result['disclosure_lag_days']} days)")
                 from .disclosure_returns import cutoff, compare
                 if not demo and cutoff(row):
-                    st.caption(f"Research only · First opening after {cutoff(row)} through the 21st close. "
+                    st.caption(f"Research only Â· First opening after {cutoff(row)} through the 21st close. "
                                "Uses the later of disclosure and local import dates in New York. "
                                "Stock costs 0.10% each way. SPY has no modeled costs.")
                     if st.button("Compare purchase with SPY"):
@@ -318,7 +329,7 @@ def render(database: Path, project_root=None):
                             else:
                                 st.info("Waiting for the 21st close and price reporting delay.")
                 for flag in result["flags"]:
-                    st.write("• " + flag)
+                    st.write("â€¢ " + flag)
                 if not result["flags"]:
                     st.write("No configured rule triggered. This is not a clearance or an assessment of legality.")
                 st.caption(result["missing_context"])
@@ -326,9 +337,9 @@ def render(database: Path, project_root=None):
                 if row.get("relationship_source_url"):
                     st.link_button("Open relationship evidence", row["relationship_source_url"])
                 if row.get("event"):
-                    st.write(f"Linked event: {row['event']['title']} · {row['event']['date']}")
+                    st.write(f"Linked event: {row['event']['title']} Â· {row['event']['date']}")
                     st.link_button("Open event evidence", row["event"]["source_url"])
-                st.caption(f"Rules: {result['rule_version']} · Links are importer-supplied and have not been independently verified.")
+                st.caption(f"Rules: {result['rule_version']} Â· Links are importer-supplied and have not been independently verified.")
                 if not demo:
                     with st.form("review_" + chosen):
                         options = ["Unreviewed", "Investigating", "Explained", "Escalated"]
@@ -373,17 +384,17 @@ def render(database: Path, project_root=None):
             st.success(st.session_state.pop("official_import_result"))
     with method:
         st.subheader("Transparent review rules")
-        st.dataframe([{"Signal": "Trade 0–14 days before linked event", "Points": 35},
+        st.dataframe([{"Signal": "Trade 0â€“14 days before linked event", "Points": 35},
                       {"Signal": "At least 3 owner/security trades in trailing 30 days", "Points": 20},
-                      {"Signal": "Disclosed lower amount bound ≥ $100,000", "Points": 15},
+                      {"Signal": "Disclosed lower amount bound â‰¥ $100,000", "Points": 15},
                       {"Signal": "Disclosure delay > 45 days", "Points": 15}], hide_index=True)
-        st.write("Elevated: 50+ points. Review: 1–49. Zero: no rule triggered. Scores are uncalibrated review priorities, "
+        st.write("Elevated: 50+ points. Review: 1â€“49. Zero: no rule triggered. Scores are uncalibrated review priorities, "
                  "not probabilities of wrongdoing. Timing is retrospective and uses supplied event links; same-day ordering is unknown. "
                  "Repetition uses only imported trades and can be inflated by amendments. The optional SPY comparison for imported purchases is independent of review scores.")
         st.write("Coverage starts with manually normalized public disclosures; it is not a complete watchlist or real-time feed. "
                  "No automated source polling, email alerts, identity resolution, or amendment reconciliation is connected yet. "
                  "Review notes are local and append-only; they do not have authenticated reviewer identities.")
-        st.markdown("Official source starting points: [House disclosures](https://disclosures-clerk.house.gov/FinancialDisclosure) · "
-                    "[House guidance](https://ethics.house.gov/financial-disclosure/) · "
+        st.markdown("Official source starting points: [House disclosures](https://disclosures-clerk.house.gov/FinancialDisclosure) Â· "
+                    "[House guidance](https://ethics.house.gov/financial-disclosure/) Â· "
                     "[Senate disclosure guidance](https://www.ethics.senate.gov/public/index.cfm/financialdisclosure)")
         st.caption("Check source access and reuse terms before building a collection adapter. Disclosure delay is not itself evidence of insider trading.")

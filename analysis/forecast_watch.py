@@ -79,6 +79,8 @@ def refresh_all():
         try:
             from analysis.late_purchases import report as late_report
             late_report(Path.cwd(), True)
+            from analysis.late_purchase_quotes import review as quote_review, Settings
+            quote_review(Path.cwd(), Settings.from_env().database_path, True)
         except Exception as exc:
             print(now.isoformat(), "late purchases", type(exc).__name__, flush=True)
     # Allow a week to retrieve missing prices. Session registration still

@@ -21,3 +21,13 @@ days. Empty registrations do not prove complete news coverage.
 The entry minute was chosen after historical exploration. This test uses
 new observations. Related reports may describe the same trade, and news
 headlines do not verify ownership or the transaction date.
+
+## Secondary quote comparison
+
+For the same registered baskets, independently retrieve the most recent
+SIP quotes strictly before minute seven and five seconds before close.
+Apply the [historical quote checks](purchase_quotes.md) and keep rejected
+weights in cash. A failed exit or benchmark check leaves the day unmeasured.
+Missing minute bars in the primary study do not suppress this comparison.
+Recheck the receipt list and replay archived quotes on each read.
+Quotes are indicative and this study submits no orders.
