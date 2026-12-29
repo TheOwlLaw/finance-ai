@@ -25,3 +25,28 @@ if ((Get-FinanceForecastStatus ($start.AddMinutes(4))).status -ne 'between_check
 if ((Get-FinanceForecastStatus ($start.AddMinutes(5))).status -ne 'check_started') {throw 'No retry'}
 if ((Get-FinanceForecastStatus ($start.AddDays(98))).status -ne 'ended' -or $script:launches -ne 2) {throw 'Study did not end'}
 Write-Output 'Forecast recovery tests passed'
+
+# Simulate an interrupted collector without changing the running forecast worker.
+$minuteStart = [datetime]::new(2026,12,29,7,30,0,[DateTimeKind]::Utc)
+$script:minuteCommand = 'python -m analysis.tagged_minute --watch'
+$script:minuteLaunches = 0
+function Get-CimInstance {
+    [pscustomobject]@{CommandLine='python -m analysis.forecast_watch --watch'; ProcessId=42}
+    [pscustomobject]@{CommandLine=$script:minuteCommand; ProcessId=43}
+}
+function Start-Process {
+    param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
+    if ($WindowStyle -ne 'Hidden' -or ($ArgumentList -join ' ') -ne '-u -m analysis.tagged_minute --watch' -or
+        $WorkingDirectory -ne $financeRoot) { throw 'Unexpected collector launch' }
+    $script:minuteLaunches++
+    [pscustomobject]@{Id=44}
+}
+if ((Get-FinanceForecastStatus ($minuteStart.AddSeconds(-1))).minute_news -ne 'outside_study') {throw 'Early start'}
+$r = Get-FinanceForecastStatus $minuteStart
+if ($r.minute_news -ne 'already_running' -or $r.process_id -ne 42) {throw 'Duplicate or missing worker'}
+$script:minuteCommand = 'python -m analysis.tagged_minute'
+if ((Get-FinanceForecastStatus $minuteStart).minute_news -ne 'started') {throw 'Missing recovery'}
+if ((Get-FinanceForecastStatus ($minuteStart.AddMinutes(1))).minute_news -ne 'between_checks') {throw 'Too frequent'}
+if ((Get-FinanceForecastStatus ($minuteStart.AddMinutes(3))).minute_news -ne 'started') {throw 'No retry'}
+if ((Get-FinanceForecastStatus ($minuteStart.AddDays(1))).minute_news -ne 'outside_study' -or $script:minuteLaunches -ne 2) {throw 'Incorrect expiry'}
+Write-Output 'Minute news recovery tests passed'

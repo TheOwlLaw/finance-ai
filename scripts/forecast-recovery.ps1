@@ -1,4 +1,4 @@
-function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
+function Get-FinanceForecastWorker([datetime]$now = [datetime]::UtcNow) {
     if ($now -ge [datetime]::new(2027,4,2,0,0,0,[DateTimeKind]::Utc)) {
         return @{mode='forecast';status='ended'}
     }
@@ -17,4 +17,29 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     $log = Join-Path $financeLogs 'forecast-recovery'
     $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m','analysis.forecast_watch') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
     return @{mode='forecast';status='check_started';process_id=$job.Id}
+}
+
+function Get-FinanceMinuteNewsStatus([datetime]$now) {
+    $start = [datetime]::new(2026,12,29,7,30,0,[DateTimeKind]::Utc)
+    if ($now -lt $start -or $now -ge $start.AddDays(1)) { return 'outside_study' }
+    if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/tagged_minute.py'))) {
+        return 'unavailable'
+    }
+    $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+        Where-Object { $_.CommandLine -match '\s-m\s+analysis[.]tagged_minute\s+--watch\s*$' })
+    if ($workers.Count) { return 'already_running' }
+    if ($script:nextMinuteNewsAttempt -and $now -lt $script:nextMinuteNewsAttempt) {
+        return 'between_checks'
+    }
+    $script:nextMinuteNewsAttempt = $now.AddMinutes(3)
+    $log = Join-Path $financeLogs 'tagged-minute-recovery'
+    $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m','analysis.tagged_minute','--watch') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
+    return 'started'
+}
+
+function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
+    $forecast = Get-FinanceForecastWorker $now
+    try { $forecast.minute_news = Get-FinanceMinuteNewsStatus $now }
+    catch { $forecast.minute_news = 'error' }
+    return $forecast
 }

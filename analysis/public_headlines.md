@@ -342,3 +342,7 @@ repeatable advantage. These hypothetical moves exclude transaction costs.
 Run python -m analysis.tagged_outcome to wait for 21:16 UTC and record
 the first verified SIP result locally. The dashboard reads saved data.
 No headline from this test can trigger a paper order.
+During the 24-hour study the local watchdog checks for the independent
+minute collector and restarts it if missing. It waits at least three
+minutes between launch attempts while running. Missed observations
+remain gaps because later downloads cannot establish arrival times.
