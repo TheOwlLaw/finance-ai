@@ -565,6 +565,38 @@ def gap_panel(snapshot, root=None):
                 st.caption("Opening quote comparison unavailable.")
 
 
+def stop_panel(root, snap):
+    from .afternoon_breadth import load
+    from .stop_monitor import monitoring
+    if not snap["report"].get("first_session"):
+        return
+    try:
+        sessions = load(root/"research_runs/initial-coverage-calendar.json")["sessions"]
+        state = monitoring(snap,sessions,utc_now())
+    except (OSError, ValueError, KeyError, TypeError):
+        st.warning("Unable to verify loss monitoring coverage.")
+        return
+    if state is None:
+        return
+    if state["overdue"]:
+        st.warning("No shared valuation in the last five minutes of this session. The last recorded return may be stale.")
+    with st.expander("Strategy loss monitoring"):
+        st.write(f"Stop threshold · USD {state['floor']:.2f}")
+        if state["distance"] is not None:
+            st.write(f"At last shared valuation · USD {state['distance']:+.2f} relative to threshold")
+        if state["latest"]:
+            st.caption(f"{state['count']} shared valuations today · Last recorded {int(state['age'])} seconds ago.")
+        else:
+            st.caption("Awaiting today's first shared valuation.")
+        if state["longest"] is not None:
+            st.caption(f"Longest interval between recorded valuations today · {state['longest']/60:.1f} minutes.")
+        if state["blocks"]:
+            st.dataframe([{"Blocked check":b["reason"],"Cycles":b["cycles"],
+                           "Last seen":local_time(b["last_seen"])} for b in state["blocks"]],
+                         hide_index=True, width="stretch")
+        st.caption("The local worker checks the stop using sampled prices. Missing quotes, pauses and downtime can delay detection or exits. The threshold does not guarantee an exit price.")
+
+
 def provider_panel(db):
     from .provider_recovery import interruptions
 
@@ -632,6 +664,7 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    stop_panel(root, snap)
     provider_panel(db)
     main, side = st.columns([2, 1], gap="medium")
     with side, st.container(border=True):
