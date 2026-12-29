@@ -181,3 +181,27 @@ trial assumption of 10 basis points per fill it also trailed holding
 DBC by 3.214 points. Reject daily switching for this trial. Minute
 prints cannot establish executable quotes or fill quality. This sample
 was used to develop the idea and provides no independent validation.
+
+## One possible switch after day one
+
+Run `python -m analysis.dbc_day_two`. Start in DBC. If its first
+intraday return trails SPY, switch once to SPY on day two and hold
+through session 21. Otherwise keep DBC. Include DBC's first overnight
+move even on switches. Charge 10 basis points per fill including final
+liquidation. Daily prices use adjusted opens and closes. The minute
+version uses the delayed marks above for signals and transactions.
+
+| Sample | Switches | Mean vs holding DBC (pp) | Mean vs holding SPY (pp) | Wins vs SPY |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier daily | 3/5 | -1.974 | -0.012 | 3/5 |
+| Recent daily | 6/11 | +0.829 | +0.800 | 7/11 |
+| Recent delayed minutes | 5/11 | +0.706 | +0.768 | 5/11 |
+
+The July 20, 2021 decision changed with timing. On delayed marks,
+DBC trailed SPY by 1.690 points on average over the remaining 20
+sessions after a weak first day and led by 0.890 after other starts.
+The switch improved only three of five affected periods versus holding
+DBC. Removing its best improvement left an average change of -0.088
+points across the remaining ten periods. The earlier sample also
+contradicts the proposed switch. Keep this exploratory result outside
+paper execution. The two recent rows use identical historical starts.
