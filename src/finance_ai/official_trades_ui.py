@@ -72,6 +72,24 @@ def render(database: Path, project_root=None):
     st.caption("Public disclosures • Documented connections • Evidence-led review")
     st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
     if project_root is not None:
+        with st.expander("Purchase headlines without tickers"):
+            from analysis.named_purchases import receipts, report, ROOT
+            from .timeutils import utc_now
+            try:
+                found = receipts(database,utc_now())
+                st.caption("Benzinga headlines matched by company name. Delay measures minutes from publication to collection. Dollar ceilings are upper bounds. Alphabet uses GOOGL as a proxy because the share class is unknown. These are unverified reports.")
+                if found:
+                    st.dataframe([{k:r[k] for k in ("issuer","proxy","speaker","ceiling","published","delay_min")}
+                                  for r in reversed(found)],hide_index=True,width="stretch")
+                else:
+                    st.caption("No matching headlines yet.")
+                if (project_root/ROOT/"call.json").exists():
+                    result = report(project_root)
+                    st.write("Dec 29, 1:15 to 2:50 PM Central | Apple and Alphabet vs SPY | "+result["status"])
+                    if result["status"]=="measured":
+                        st.metric("Difference after modeled costs",f"{result['gap_pp']:+.3f} pp")
+            except (OSError,ValueError,KeyError,TypeError,sqlite3.Error):
+                st.caption("Unable to verify headline data.")
         with st.expander("Which search finds purchase reports sooner?", expanded=True):
             render_search_comparison(project_root)
         with st.expander("Late purchase reports vs SPY"):
