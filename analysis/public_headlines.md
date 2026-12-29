@@ -483,3 +483,20 @@ Across three scored days, the rule averaged −0.14984 percentage points
 against SPY and the matched baseline averaged −0.17440. Only two
 windows differentiated selection. The 20-session study reports its
 own results separately and retains the original primary score.
+
+## Paired holding time comparison
+
+The December 29 COST and LMT exit comparison was registered at
+16:38:46 UTC, ahead of the shared 16:54 entry. Compare 17:24 with
+20:50 UTC, requiring both stocks at entry and both exits for the mean
+difference. Use stock asks to bids and 10 basis points per fill versus
+SPY midpoints. This does not change either original prediction.
+
+Run python -m analysis.news_exits for the retrospective check. Use
+the existing same-clock early leads and exit ten minutes before that
+session's close, including the shortened December 24 session. Of seven
+scored 30-minute examples, five also had eligible late quotes. These
+five averaged −0.231 percentage points relative to SPY at 30 minutes
+and −0.555 at the later exit. Two improved and none finished ahead.
+The sample is small, reuses the earlier controls and excludes two
+unpaired LMT outcomes. Run with --watch for the separate forward score.

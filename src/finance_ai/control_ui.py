@@ -747,6 +747,23 @@ def panel(path, root):
                 st.caption("Average stock return minus SPY midpoints from 10:54 to 11:24 a.m. Central. The stock buys at the ask and sells at the bid with 0.10% modeled cost per fill. Small samples limit conclusions.")
             except (OSError, ValueError, KeyError, TypeError):
                 st.caption("Prior signal comparison unavailable.")
+    if (root/"research_runs/delayed-news-v1/exit-plan.json").exists():
+        with st.expander("Holding time · COST and LMT"):
+            st.caption("Separate December 29 test recorded before entry. Does holding both stocks from 10:54 a.m. until 2:50 p.m. Central improve their average net gap vs SPY compared with exiting at 11:24 a.m.? Both stocks must qualify at all three times.")
+            try:
+                from analysis.news_exits import report as exit_report
+                exits = exit_report(root)
+                if exits["status"]=="pending":
+                    st.caption("Next delayed quote check · "+local_time(exits["due"]))
+                elif exits["status"]=="unpaired":
+                    st.caption("Incomplete quotes. No combined result.")
+                else:
+                    st.metric("Effect of holding longer",f"{exits['change']:+.4f} pp")
+                if "rows" in exits:
+                    st.dataframe([{"Stock":s,"30 minutes (pp)":r["short"],"Until late afternoon (pp)":r["long"]} for s,r in exits["rows"].items() if r],hide_index=True)
+                st.caption("Both exits use stock bids after entry at the ask, with 0.10% per stock fill versus SPY midpoints. A better exit can still trail SPY.")
+            except (OSError, ValueError, KeyError, TypeError):
+                st.caption("Holding time comparison unavailable.")
     if (root/"research_runs/delayed-news-v1/calendar.json").exists():
         with st.expander("News forecasts · 20 sessions from December 30"):
             try:
