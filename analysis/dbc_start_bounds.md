@@ -157,3 +157,27 @@ own extrema. The daytime comparison removes SPY overnight moves too.
 It cannot establish that trading DBC daily beats holding SPY. Actual
 paper orders occur after the open and face spreads. Keep the paper
 rule unchanged pending a separate test of executable prices and costs.
+
+## Daily trading versus holding SPY
+
+Run `python -m analysis.dbc_daytime` with access to the historical SIP
+feed. This retrospective follow-up used the same 11 recent earliest
+nonoverlapping periods. Each day, enter DBC five minutes after open
+and exit ten minutes before the scheduled close. Use the first adjusted
+minute open within five minutes of each target. Seven of 462 DBC marks
+needed a later minute. Reinvest daily with zero overnight cash yield.
+Passive SPY and DBC use their own first entry and last exit prices.
+
+| Cost per fill (bp) | Daily DBC return | SPY hold return | Mean gap vs SPY (pp) | Median gap (pp) | Wins vs SPY |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 2.220% | 1.370% | +0.849 | -0.036 | 5/11 |
+| 2 | 1.365% | 1.330% | +0.035 | -0.855 | 4/11 |
+| 5 | 0.095% | 1.269% | -1.174 | -2.069 | 3/11 |
+| 10 | -1.985% | 1.168% | -3.152 | -3.982 | 3/11 |
+
+Returns are equal-period means. Gaps use unrounded values. The daily
+rule pays 42 modeled fills versus two for each passive hold. At the
+trial assumption of 10 basis points per fill it also trailed holding
+DBC by 3.214 points. Reject daily switching for this trial. Minute
+prints cannot establish executable quotes or fill quality. This sample
+was used to develop the idea and provides no independent validation.
