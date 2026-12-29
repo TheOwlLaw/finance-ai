@@ -448,6 +448,18 @@ def render(database: Path, project_root=None):
                 st.caption(f"{len(mentions)} distinct headlines saved within 15 minutes of publication. Different publishers may repeat the same news.")
                 if mentions:
                     st.dataframe(mentions,hide_index=True)
+                    from analysis.statement_replay import outcomes
+                    st.write("First hour after entry vs SPY")
+                    st.caption("Historical simulation only. First mention per company per session. Entry at least 15 minutes after receipt and no earlier than 9:35 a.m. Eastern. Both sides buy at the ask and sell at the bid with 0.10% modeled cost per fill.")
+                    refresh = st.button("Refresh historical quotes",key="statement_replay_refresh")
+                    try:
+                        scores = outcomes(Path(project_root),mentions,checked_time(),refresh)
+                        if scores:
+                            st.dataframe(scores,hide_index=True)
+                        else:
+                            st.info("Refresh historical quotes to load the session calendar.")
+                    except Exception:
+                        st.warning("Could not verify the historical quote comparison.")
             except (OSError,ValueError,KeyError,TypeError,AttributeError):
                 st.warning("Could not verify additional company mentions.")
         with st.expander("Stock endorsements vs SPY and sector funds"):
