@@ -34,6 +34,12 @@ def render_search_comparison(root):
                "of publication. It cannot measure undiscovered reports.")
     st.caption(f'Latest check started {report["latest"]:%b %d, %Y at %H:%M UTC}. '
                "Coverage starts with the first saved pair and excludes the unfinished hour from gaps.")
+    if report["mature_seconds"]:
+        blind = report["blind_seconds"]
+        mature = report["mature_seconds"]
+        st.caption(f"Of {mature/3600:.1f} hours with six hours of follow-up, {blind/3600:.1f} hours "
+                   f"({blind/mature:.1%}) had no paired search starting in the next six hours. "
+                   "This measures exposure to missed headlines, not the number of missed filings.")
     if report["missing"]:
         from .trial_ui import local_sleep_history, local_transition_history
         from .power_evidence import missing_hour_evidence

@@ -60,7 +60,7 @@ def hourly(root, now):
     return "captured"
 
 
-def compare_first(samples, *, opportunities=False):
+def compare_first(samples, *, opportunities=False, as_of=None):
     """Same poll is a tie. Never count publisher time as receipt."""
     first = {}
     anchors = []
@@ -74,7 +74,7 @@ def compare_first(samples, *, opportunities=False):
             for title, hit in search["hits"].items():
                 published = parse_timestamp(hit["published"])
                 received = parse_timestamp(hit["received"])
-                if not published <= anchor <= received:
+                if not published <= anchor <= received or (as_of is not None and received>as_of):
                     raise ValueError("Invalid search timing")
                 seen = first.setdefault((title,published), {})
                 if label not in seen or received < seen[label][1]:
@@ -129,9 +129,15 @@ def coverage(root, now):
     # current hour if it was already captured. Never erase an older gap.
     last = max(slots)
     restored = sum(t > missing[-1] for t in slots) if missing else len(slots)
-    counts, timing = compare_first(slots.values(), opportunities=True)
+    counts, timing = compare_first(slots.values(), opportunities=True, as_of=now)
+    # Count publication times whose entire six-hour opportunity has elapsed.
+    anchors = sorted(parse_timestamp(sample["anchor"]) for sample in slots.values())
+    stop = min(now,end)
+    horizon = timedelta(hours=6)
+    mature = max(0,(stop-anchors[0]-horizon).total_seconds())
+    blind = sum(max(0,(b-a-horizon).total_seconds()) for a,b in zip(anchors,anchors[1:]+[stop]))
     return dict(polls=len(slots), restored=restored, latest=parse_timestamp(slots[last]["anchor"]),
-                missing=missing, counts=counts, timing=timing)
+                missing=missing, counts=counts, timing=timing, blind_seconds=blind, mature_seconds=mature)
 
 
 if __name__ == "__main__":

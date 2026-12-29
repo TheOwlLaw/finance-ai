@@ -89,3 +89,27 @@ class SearchTest(TestCase):
         counts, timing = compare_first(rows, opportunities=True)
         self.assertEqual(counts["total"],4)
         self.assertEqual(timing,dict(backlog=1,no_poll=1,late_with_poll=1,timely=1))
+
+    def test_blind_time_counts_only_elapsed_windows(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from analysis.forecast_watch import publish
+        from analysis.purchase_search import coverage, QUERIES
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            for offset in (0,10):
+                anchor = self.now+timedelta(hours=offset)
+                path = root/"research_runs/purchase-search"/anchor.strftime("hour-%Y%m%dT%HZ.json")
+                publish(path,dict(anchor=anchor.isoformat(), searches={
+                    k:dict(query=q+" when:7d",hits={}) for k,q in QUERIES.items()}))
+            result = coverage(root,self.now+timedelta(hours=18))
+            self.assertEqual(result["blind_seconds"],6*3600)
+            self.assertEqual(result["mature_seconds"],12*3600)
+
+    def test_future_receipt_rejected(self):
+        from analysis.purchase_search import compare_first,QUERIES
+        hit = dict(published=self.now.isoformat(),received=(self.now+timedelta(seconds=1)).isoformat())
+        sample = dict(anchor=self.now.isoformat(),searches={
+            k:dict(query=q+" when:7d",hits={"row":hit}) for k,q in QUERIES.items()})
+        with self.assertRaises(ValueError):
+            compare_first([sample],as_of=self.now)
