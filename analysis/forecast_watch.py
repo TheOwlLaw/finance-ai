@@ -134,6 +134,13 @@ def refresh_all():
             broad_news(Path.cwd(),True)
         except Exception as exc:
             print(now.isoformat(), "company mentions", type(exc).__name__, flush=True)
+        try:
+            from datetime import timedelta
+            from analysis.praise_forward import report as praise_report, Settings as PraiseSettings, STOP
+            if now < STOP + timedelta(days=7):
+                praise_report(Path.cwd(),PraiseSettings.from_env().database_path,True)
+        except Exception as exc:
+            print(now.isoformat(), "executive praise", type(exc).__name__, flush=True)
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot

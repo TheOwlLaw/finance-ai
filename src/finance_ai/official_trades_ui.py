@@ -236,6 +236,8 @@ def render(database: Path, project_root=None):
                              column_config={"Source": st.column_config.LinkColumn("Source", display_text="Read")})
             else:
                 st.caption("No qualifying headlines with verified timestamps.")
+        if project_root:
+            render_praise_forward(Path(project_root),database)
     with st.expander("Reported purchases without a ticker"):
         from .purchase_context import untickered
         st.caption("Secondary reports for manual verification. The ceiling is the reported upper bound. These headlines supply no ticker and never generate forecasts or orders.")
@@ -566,3 +568,20 @@ def render_disclosed_trend(root):
                    f"beat the other group {paired['wins']} times. Their average difference was "
                    f"{paired['gap']:+.3f} pp. The stock list was chosen later, so this comparison "
                    "cannot establish a disclosure effect.")
+
+
+def render_praise_forward(root,database):
+    from analysis.praise_forward import report
+    st.markdown("**Executive praise versus SPY and sector peers**")
+    st.caption("December 29 to January 28. First timely praise per company and session. "
+               "Both publication and receipt must fall within the study, at most 15 minutes apart. "
+               "Simulated entry 15 minutes after receipt or at 9:35 Eastern, whichever is later. "
+               "Exit five seconds before close. Quotes include spreads and we deduct 0.10% per fill.")
+    try:
+        rows = report(root,database)
+        if rows:
+            st.dataframe(rows,hide_index=True)
+        else:
+            st.caption("No eligible reports recorded yet.")
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+        st.warning("Could not verify the executive praise comparison.")
