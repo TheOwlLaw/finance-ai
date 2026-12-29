@@ -179,6 +179,22 @@ def render(database: Path, project_root=None):
                                'Delay (min)':receipt_timing(r,completed)['delay_minutes'],
                                'Observed (UTC)':r['observed'],'Source':r['url']} for r in extra[:50]],
                              hide_index=True,column_config={'Source':st.column_config.LinkColumn(display_text='Review')})
+        from .company_reports import review
+        try:
+            unresolved = review(database)
+        except (OSError, sqlite3.Error, ValueError, TypeError):
+            st.caption("Company-only reports unavailable.")
+        else:
+            if unresolved:
+                st.write("**Purchase headlines without tickers**")
+                st.caption("Review only. Related headlines name the same buyer and company within seven days of receipt. They may describe different trades. No ticker is assigned or prediction scored.")
+                st.dataframe([{"Reported buyer": r["speaker"], "Company": r["company"],
+                               "Reported ceiling": f"${r['ceiling']:,}", "Received UTC": r["observed"],
+                               "Source": r["url"], "Related headlines": len(matches),
+                               "Related source": matches[0]["url"] if len(matches)==1 else None}
+                              for r, matches in unresolved[:50]], hide_index=True,
+                             column_config={key: st.column_config.LinkColumn(display_text="Review")
+                                            for key in ("Source", "Related source")})
     with st.expander("Reported support for companies and executives"):
         st.caption("Headline matches only. Verify the speaker, context and original source. Backing an executive does not imply buying shares. Coverage is limited to selected names and phrases. No orders are generated.")
         try:
