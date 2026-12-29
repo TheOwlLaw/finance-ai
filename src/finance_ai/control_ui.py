@@ -124,6 +124,16 @@ def forecast_table(root):
             st.caption("Both models selected QQQ on all 2,359 overlapping entry dates tested from July 2017 to November 2026. Holding QQQ matched every selection. The models showed no advantage from switching funds.")
         except (OSError, ValueError, KeyError, TypeError, IndexError):
             st.warning("Unable to verify the adaptive forecast.")
+    with st.expander("December 29 premarket | QQQ and DBC relative to SPY"):
+        from analysis.dec29_premarket import report as premarket_report
+        st.caption("Changes from Dec 28 just before close. The range uses both sides of each spread. Quotes must be within 15 seconds of the target and five seconds of SPY. Unadjusted prices only. No orders.")
+        try:
+            observations = premarket_report(root,now)
+            if observations:
+                st.dataframe(observations,hide_index=True)
+            st.caption(f"{len(observations)//2} of 3 snapshots saved. Targets at 07:35, 08:30 and 09:09 Eastern, delayed at least 16 minutes.")
+        except (OSError,KeyError,ValueError,TypeError,ArithmeticError):
+            st.warning("Unable to verify premarket quotes.")
     with st.expander("Three forward tests | 21 daily votes"):
         try:
             from analysis.selector_forward import progress as check_selector
