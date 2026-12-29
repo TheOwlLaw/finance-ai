@@ -6,8 +6,11 @@ from statistics import mean
 from analysis.disclosed_baseline import BASE, prior, q, stamp
 
 
-def components(raw,entry,end):
-    result = q.replay(q.NAMES,entry,end,raw)
+def components(raw,entry,end,*,names=None):
+    names = q.NAMES if names is None else names
+    if not names or len(set(names))!=len(names) or 'SPY' in names:
+        raise ValueError('Expected distinct non-benchmark stocks')
+    result = q.replay(names,entry,end,raw)
     if result["gap_pp"] is None or not result["entered"]:
         return None
     first,last = raw["first"],raw["last"]
@@ -16,8 +19,8 @@ def components(raw,entry,end):
     def growth(s):
         return mid(last[s])/mid(first[s])
     spy = growth("SPY")
-    active = [s for s in q.NAMES if s not in result["rejected"]]
-    scale = 100/len(q.NAMES)
+    active = [s for s in names if s not in result["rejected"]]
+    scale = 100/len(names)
     cash = scale*len(result["rejected"])*(1-spy)
     gross = sum(growth(s) for s in active)
     crossed = sum(last[s]["bp"]/first[s]["ap"] for s in active)

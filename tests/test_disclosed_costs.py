@@ -21,3 +21,26 @@ class BasketCosts(TestCase):
         self.assertIsNone(components(raw,q.ENTRY,q.END))
         del raw["first"][name]
         self.assertIsNone(components(raw,q.ENTRY,q.END))
+
+    def test_pair_difference_reconciles_with_unequal_cash(self):
+        from analysis.official_sales_costs import difference
+        from analysis.official_sales_pair import score
+        def quotes(t,prices):
+            return {s:dict(t=(t-timedelta(seconds=1)).isoformat(),bp=p-.01,ap=p+.01,
+                           bs=1,**{"as":1}) for s,p in prices.items()}
+        raw = dict(first=quotes(q.ENTRY,dict(SPY=100,A=100,B=100)),
+                   last=quotes(q.END,dict(SPY=101,A=103,B=99)))
+        groups = dict(purchases=["A","C"],sales=["B"])
+        gap = score(groups,raw)["purchase_minus_sale_pp"]
+        diff = difference(groups,raw,q.ENTRY,q.END,gap)
+        self.assertAlmostEqual(diff["cash"],-.5)
+        self.assertAlmostEqual(diff["stocks"],3)
+        self.assertAlmostEqual(sum(diff.values()),gap)
+        with self.assertRaises(ValueError):
+            difference(groups,raw,q.ENTRY,q.END,gap+1)
+        self.assertIsNone(difference(groups,raw,q.ENTRY,q.END,None))
+
+    def test_invalid_basket(self):
+        for names in ([],["A","A"],["SPY"]):
+            with self.assertRaises(ValueError):
+                components({},q.ENTRY,q.END,names=names)

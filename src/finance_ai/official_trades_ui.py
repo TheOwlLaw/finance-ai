@@ -670,3 +670,20 @@ def render_sales_pair(root):
     if missing:
         st.caption("Incomplete pairs excluded · "+", ".join(missing))
     st.caption("These stocks were selected later. This retrospective sample measures pre-existing differences. Each group pays the spread and 10 basis points per fill. Rejected allocations stay in cash.")
+    from analysis.official_sales_costs import history as historical_costs, forward as forward_costs
+    try:
+        previous = historical_costs(root)
+        current = forward_costs(root)
+        if previous:
+            labels = {"stocks":"Stock moves vs SPY", "cash":"Cash vs SPY",
+                      "spread":"Bid-ask spread", "fees":"Modeled fees"}
+            table = []
+            for key,label in labels.items():
+                row = {"Purchases minus sales":label,"Prior daily mean (pp)":round(previous[key],4)}
+                if current is not None:
+                    row["December 29 (pp)"] = round(current[key],4)
+                table.append(row)
+            st.dataframe(table,hide_index=True,width="stretch")
+            st.caption("Positive values favor purchases. Stock moves use quote midpoints and the original allocation weights. Cash reflects the return missed or loss avoided on rejected entries.")
+    except (OSError, ValueError, KeyError, TypeError):
+        st.warning("Could not reconcile the return breakdown with the recorded results.")

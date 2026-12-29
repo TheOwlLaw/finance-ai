@@ -11,3 +11,7 @@ Run python -m analysis.official_sales_pair --watch with the original private rec
 Replayed the same baskets from November 23 through December 22, before the earliest December 23 publication in either snapshot. Use the same session-relative timing, including early closes. Of 21 sessions, November 27 and December 10 lacked valid sale basket outcomes. On the 19 paired dates, the purchase group won six times and averaged -0.315 percentage points versus SPY. The sale group averaged -0.136 points versus SPY. The mean paired gap was -0.179 points and the median was -0.184.
 
 These symbols were chosen after this historical period. The reference describes pre-existing differences and cannot establish a predictive edge. Run python -m analysis.official_sales_prior with the saved receipts and SIP access. The dashboard reads saved measurements only.
+
+## Cost breakdown
+
+On the same 19 dates, purchase minus sale contributions averaged -0.1632 percentage points from stock moves versus SPY and +0.0116 from uninvested cash versus SPY. Crossing spreads contributed -0.0018 points and modeled fees -0.0257 points. Even with midpoint execution and no fees the gap was -0.1516 points. The different share of allocations passing entry checks affects each contribution. Run python -m analysis.official_sales_costs to reconcile each measured date and the forward result when available.
