@@ -46,6 +46,7 @@ def render_sector(root):
                 raise ValueError("Changed registration")
             st.write(f"Forecast · Absolute SOXX versus SPY open-to-close difference above {call['median_pp']:.4f} percentage points.")
             st.caption("Threshold uses the previous 20 sessions. A single headline prompted this test. It predicts move size only and submits no orders.")
+            st.caption("Historical context · In 2016 through December 17, 2026, this gap exceeded its rolling median on 1,358 of 2,714 full sessions (50.0%). One success would provide little evidence that the headline improved the prediction.")
             path = root/ROOT/"outcome.json"
             if path.exists():
                 result = outcome(load(path),call,utc_now())
