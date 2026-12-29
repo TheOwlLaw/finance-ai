@@ -38,3 +38,38 @@ class PaperCrosscheck(unittest.TestCase):
         with self.assertRaises(ValueError):
             check(self.snap,self.broker)
         self.broker.order_by_client_id.assert_not_called()
+
+
+class Prices(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import MagicMock
+        from finance_ai.timeutils import utc_now
+        self.now = utc_now()
+        self.books = dict(strategy=dict(cash=1,positions={"DBC":2}),control=dict(cash=0,positions={"SPY":1}))
+        self.snap = dict(report=dict(trial_id="trial",latest_mark_at=self.now.isoformat(),books=self.books))
+        self.db = MagicMock()
+        self.query = self.db.connect.return_value.__enter__.return_value.execute.return_value
+        self.payload = dict(books=self.books,quotes={s:dict(mid=10,observed_at=self.now.isoformat())
+                                                   for s in ("DBC","SPY")})
+
+    def run_check(self,total=21):
+        import json
+        from finance_ai.paper_crosscheck import explain
+        self.query.fetchone.return_value = (json.dumps(self.payload),total,10)
+        return explain(self.snap,self.db,dict(DBC="9.95",SPY="10.01"),self.now)
+
+    def test_dollars(self):
+        rows = self.run_check()
+        self.assertEqual([r["Value change ($)"] for r in rows],[-.1,.01])
+
+    def test_inconsistent_equity(self):
+        self.assertEqual(self.run_check(22),[])
+
+    def test_changed_holding(self):
+        self.payload["books"] = {}
+        self.assertEqual(self.run_check(),[])
+
+    def test_future_quote(self):
+        from datetime import timedelta
+        self.payload["quotes"]["DBC"]["observed_at"] = (self.now+timedelta(seconds=1)).isoformat()
+        self.assertEqual(self.run_check(),[])

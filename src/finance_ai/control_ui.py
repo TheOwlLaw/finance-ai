@@ -669,7 +669,7 @@ def panel(path, root):
         if st.button("Check paper account",disabled=not ready):
             st.session_state.pop("paper_verification",None)
             try:
-                verified = verify_paper(snap,paper_clients()[0])
+                verified = verify_paper(snap,paper_clients()[0],db)
                 st.session_state["paper_verification"] = verified
             except Exception:
                 st.warning("Could not verify paper account records. Check the connection and retry.")
@@ -682,6 +682,11 @@ def panel(path, root):
                 st.warning("A fill, position or open order needs review. Check again after any trading activity settles.")
             st.dataframe(previous["positions"],hide_index=True,width="stretch")
             st.dataframe(previous["fills"],hide_index=True,width="stretch")
+            if previous.get("prices"):
+                st.caption("Value change shows the effect of replacing each trial midpoint with the account price, keeping shares and costs fixed. Account read time is when the app received positions. The broker price may be older. These differences do not measure execution slippage.")
+                st.dataframe(previous["prices"],hide_index=True,width="stretch")
+            elif previous["ok"]:
+                st.caption("No matching price breakdown available for this check.")
     attempt_age = runtime.get("trial_attempt_age_seconds")
     if attempt_age is not None and report["status"]=="armed":
         st.caption(f"Worker reached the paper trial {max(0,int(attempt_age))} seconds ago.")
