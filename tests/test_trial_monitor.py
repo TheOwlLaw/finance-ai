@@ -23,6 +23,21 @@ class TrialMonitorTests(unittest.TestCase):
         self.trial=ProspectivePaperTrial(self.db,executor,History(self.broker),plan())
     def tearDown(self): self.temp.cleanup()
 
+    def test_same_timestamp_fill_correction_requires_new_valuation(self):
+        self.trial.arm(NOW)
+        self.trial.run_once(NOW)
+        self.trial.run_once(NOW)
+        self.assertEqual(self.trial.report()['comparison_status'], 'measured')
+        with self.db.connect() as c:
+            c.execute("UPDATE paper_trial_orders SET filled_avg_price=filled_avg_price-0.25 WHERE leg='strategy'")
+        report = self.trial.report()
+        self.assertEqual(report['comparison_status'], 'awaiting_valuation')
+        self.assertIsNone(report['excess_return'])
+        self.trial._mark(NOW, NOW.date().isoformat())
+        updated = self.trial.report()
+        self.assertEqual(updated['comparison_status'], 'measured')
+        self.assertGreater(updated['excess_return'], 0)
+
     def test_snapshot_matches_execution_report_without_credentials_or_writes(self):
         self.trial.arm(NOW); self.trial.run_once(NOW); self.trial.run_once(NOW)
         original=self.db.connect; queries=[]

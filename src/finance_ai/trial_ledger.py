@@ -93,6 +93,14 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         ).fetchone()
         # A mark taken immediately before submission can share a rounded fill timestamp.
         # Verify the actual books before using any mark as the first common baseline.
+        current_books = calculate_books(plan, orders)
+        # A later partial fill or corrected average can share a mark timestamp.
+        latest_books = None
+        if marks and first_completed:
+            payload = c.execute("SELECT payload_json FROM paper_trial_marks WHERE id=? AND trial_id=?",
+                                (marks[-1]['id'], trial_id)).fetchone()
+            if payload:
+                latest_books = json.loads(payload['payload_json'])['books']
         baseline_id = None
         if first_completed:
             for mark in c.execute("""SELECT id,payload_json FROM paper_trial_marks
@@ -130,7 +138,7 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
                 and mark['execution_session'] >= first_completed['execution_session']
                 and parse_timestamp(mark['observed_at']) >= comparison_start
             ]
-            valued = latest is not None and all(
+            valued = latest is not None and latest_books == current_books and all(
                 stamp and parse_timestamp(latest['observed_at']) >= stamp for _, stamp in fills
             )
             comparison_status = 'measured' if comparison_marks and valued else 'awaiting_valuation'
@@ -157,7 +165,7 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
         mark.pop('id')
     report={'trial_id':trial_id,'status':state['status'],'armed_at':state['armed_at'],'first_session':state['first_session'],
             'last_rebalance_session':state['last_rebalance_session'],'stop_reason':state['stop_reason'],
-            'plan_hash':state['plan_hash'],'books':calculate_books(plan,orders),'orders':len(orders),
+            'plan_hash':state['plan_hash'],'books':current_books,'orders':len(orders),
             'latest_mark_at':latest['observed_at'] if latest else None,'returns_after_modeled_costs':returns,
             'excess_return':returns['strategy']-returns['control'] if measured else None,
             'comparison_status':comparison_status,
