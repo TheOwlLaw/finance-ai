@@ -56,7 +56,7 @@ if section == 'Source timing':
             st.info('No first captures were recorded in this window.')
     except (OSError, ValueError, sqlite3.Error) as exc:
         st.warning(f'Source timing is unavailable: {type(exc).__name__}')
-    from finance_ai.event_gates import audit as gate_audit
+    from finance_ai.event_rejection_counts import audit as gate_audit
     st.subheader("Why events did not produce signals")
     st.caption("Last seven days · Latest rule-based version per event. Reasons can overlap. Quotes only means no other rejection was recorded. Direction still requires separate evidence.")
     try:
