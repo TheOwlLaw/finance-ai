@@ -19,6 +19,24 @@ def render(database_path: Path):
     st.caption('SEC 8-K documents and declared item categories. Research flags are not buy/sell predictions.')
     if st.button('Refresh filings'):
         snapshot.clear()
+    guidance = Path(__file__).resolve().parents[2]/"research_runs/sec-guidance-forward-v1"
+    if (guidance/"calendar.json").exists():
+        with st.expander("Guidance changes vs SPY"):
+            from analysis.sec_guidance_forward import review, load, utc_now
+            st.caption("21-session study · Evidence cutoff 9:25 am Eastern. Entry at 9:37 am. Both groups simulate buying the stock through five seconds before close.")
+            try:
+                days = load(guidance/"calendar.json")["days"]
+                sessions, observations = review(guidance,days,utc_now())
+                a,b,c = st.columns(3)
+                a.metric("Registered sessions",sum(r["Signals"] is not None for r in sessions))
+                b.metric("Missed windows",sum(r["Status"]=="Missed" for r in sessions))
+                c.metric("Measured signals",sum(r["Gross vs SPY (pp)"] is not None for r in observations))
+                if observations:
+                    st.dataframe(observations,hide_index=True,width="stretch")
+                st.dataframe(sessions,hide_index=True,width="stretch")
+                st.caption("Gross uses quote midpoints. Long returns include the spread and 10 basis points per fill. A negative result on lowered guidance is not a short-sale profit.")
+            except (ValueError,TypeError,KeyError,OSError):
+                st.warning("Could not verify guidance study records.")
     extra = Path(__file__).resolve().parents[2]/"research_runs/sec-earnings-discovery-v1/filings.sqlite3"
     if extra.exists():
         with st.expander("Earnings filings beyond the watchlist"):

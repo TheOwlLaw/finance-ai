@@ -94,6 +94,51 @@ def cycle(root,calendar,market):
         publish(out,dict(pin=digest(call),raw=raw,results=score(call,raw),checked=utc_now().isoformat()))
 
 
+def review(folder, days, now):
+    """Replay saved quotes locally and keep missed windows distinct from abstentions."""
+    sessions, observations = [], []
+    for previous,day in zip(days,days[1:]):
+        date = day["date"]
+        start = stamp(day,"open")
+        due = stamp(day,"close")+17*MIN-timedelta(seconds=5)
+        path = folder/(date+".json")
+        out = folder/(date+"-score.json")
+        if not path.exists():
+            if out.exists():
+                raise ValueError("Score without registration")
+            status = "Missed" if now>=start+7*MIN else "Scheduled" if now<start-5*MIN else "Registering"
+            sessions.append(dict(Session=date,Status=status,Signals=None))
+            continue
+        call = load(path)
+        at = parse_timestamp(call["registered"])
+        if call["day"]!=day or at>now or not start-5*MIN<=at<start+7*MIN:
+            raise ValueError("Invalid registration time")
+        signals = call["signals"]
+        for item in signals.values():
+            if item["direction"] not in ("raised","lowered") or not item["evidence"]:
+                raise ValueError("Missing guidance evidence")
+            for seen,_,_ in item["evidence"]:
+                if not stamp(previous,"open")-5*MIN<parse_timestamp(seen)<=start-5*MIN:
+                    raise ValueError("Evidence outside cutoff")
+        results = {}
+        status = "Awaiting quotes" if now>=due else "Pending"
+        if out.exists():
+            saved = load(out)
+            if saved["pin"]!=digest(call) or not due<=parse_timestamp(saved["checked"])<=now:
+                raise ValueError("Score not linked to timely registration")
+            results = score(call,saved["raw"])
+            if results!=saved["results"]:
+                raise ValueError("Quote replay mismatch")
+            status = "Scored" if all(r["gross_pp"] is not None for r in results.values()) else "Incomplete quotes"
+        sessions.append(dict(Session=date,Status=status if signals else "No signal",Signals=len(signals)))
+        for symbol,item in signals.items():
+            row = results.get(symbol,{})
+            observations.append({"Session":date,"Ticker":symbol,"Outlook":item["direction"],
+                                 "Gross vs SPY (pp)":row.get("gross_pp"),
+                                 "Long after costs vs SPY (pp)":row.get("long_net_pp")})
+    return sessions,observations
+
+
 def run(root):
     folder = root/ROOT
     path = folder/"calendar.json"

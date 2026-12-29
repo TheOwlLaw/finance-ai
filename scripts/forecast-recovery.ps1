@@ -88,6 +88,24 @@ function Get-FinanceSecEarningsStatus([datetime]$now) {
     return 'started'
 }
 
+function Get-FinanceSecGuidanceStatus([datetime]$now) {
+    $start = [datetime]::new(2026,12,29,10,0,0,[DateTimeKind]::Utc)
+    if ($now -lt $start -or $now -ge [datetime]::new(2027,1,30,0,0,0,[DateTimeKind]::Utc)) { return 'outside_study' }
+    if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/sec_guidance_forward.py'))) {
+        return 'unavailable'
+    }
+    $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+        Where-Object { $_.CommandLine -match '\s-m\s+analysis[.]sec_guidance_forward\s+--watch\s*$' })
+    if ($workers.Count) { return 'already_running' }
+    if ($script:nextSecGuidanceAttempt -and $now -lt $script:nextSecGuidanceAttempt) {
+        return 'between_checks'
+    }
+    $script:nextSecGuidanceAttempt = $now.AddMinutes(5)
+    $log = Join-Path $financeLogs 'sec-guidance-recovery'
+    $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m','analysis.sec_guidance_forward','--watch') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
+    return 'started'
+}
+
 function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     $forecast = Get-FinanceForecastWorker $now
     try { $forecast.minute_news = Get-FinanceMinuteNewsStatus $now }
@@ -98,5 +116,7 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     catch { $forecast.impact_forward = 'error' }
     try { $forecast.sec_earnings = Get-FinanceSecEarningsStatus $now }
     catch { $forecast.sec_earnings = 'error' }
+    try { $forecast.sec_guidance = Get-FinanceSecGuidanceStatus $now }
+    catch { $forecast.sec_guidance = 'error' }
     return $forecast
 }

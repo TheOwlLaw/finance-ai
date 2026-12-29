@@ -41,3 +41,39 @@ class GuidanceTests(TestCase):
         self.assertLess(row["long_net_pp"],-1)
         del raw["last"]["SPY"]
         self.assertIsNone(score(call,raw)["ABC"]["gross_pp"])
+
+    def test_registration_states(self):
+        from analysis.sec_guidance_forward import review, publish, Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            start = stamp(DAY,"open")
+            def status(t):
+                return review(root,[PREV,DAY],t)[0][0]["Status"]
+            self.assertEqual(status(start-6*MIN),"Scheduled")
+            self.assertEqual(status(start),"Registering")
+            self.assertEqual(status(start+7*MIN),"Missed")
+            publish(root/(DAY["date"]+".json"),dict(day=DAY,registered=start.isoformat(),signals={}))
+            self.assertEqual(status(start+7*MIN),"No signal")
+
+    def test_unavailable_and_invalid_quote_review(self):
+        from analysis.sec_guidance_forward import review, publish, digest, Path
+        from tempfile import TemporaryDirectory
+        for changed in (True,False):
+            with TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                call = dict(day=DAY,registered=stamp(DAY,"open").isoformat(),
+                            signals=select([doc()],PREV,DAY))
+                now = stamp(DAY,"close")+20*MIN
+                raw = dict(first={},last={})
+                result = score(call,raw)
+                if changed:
+                    result["ABC"]["gross_pp"]=99
+                publish(root/(DAY["date"]+".json"),call)
+                publish(root/(DAY["date"]+"-score.json"),dict(pin=digest(call),raw=raw,
+                        results=result,checked=now.isoformat()))
+                if changed:
+                    with self.assertRaises(ValueError):
+                        review(root,[PREV,DAY],now)
+                else:
+                    self.assertEqual(review(root,[PREV,DAY],now)[0][0]["Status"],"Incomplete quotes")
