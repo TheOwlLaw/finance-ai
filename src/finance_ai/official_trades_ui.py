@@ -212,6 +212,9 @@ def render(database: Path, project_root=None):
                                'Result':r['status'],'Records seen':r['records_seen'],'Last success (UTC)':r['last_ok']}
                               for r in history],hide_index=True)
             st.caption("Counts include repeated and unrelated headlines. A missing search has no labeled attempt yet. Both broad news feeds can also supply candidates.")
+    if project_root:
+        with st.expander("Stock endorsements vs SPY and sector funds"):
+            render_endorsements(Path(project_root),database)
     with st.expander("Reported praise for company executives"):
         from .executive_praise import review
         from .official_statements import successful_searches
@@ -687,3 +690,31 @@ def render_sales_pair(root):
             st.caption("Positive values favor purchases. Stock moves use quote midpoints and the original allocation weights. Cash reflects the return missed or loss avoided on rejected entries.")
     except (OSError, ValueError, KeyError, TypeError):
         st.warning("Could not reconcile the return breakdown with the recorded results.")
+
+
+def render_endorsements(root,database):
+    from analysis.endorsement_quotes import report
+    st.caption("Dec 29, 2026 – Jan 28, 2027 · Reported stock support by public officials. "
+               "Headlines do not verify personal trades. This study submits no orders.")
+    try:
+        data = report(root,database,write=False)
+        rows = data["rows"]
+        scored = [r for r in rows if r["Status"]=="Measured"]
+        st.caption(f"{len(rows)} registered · {len(scored)} measured · {data['missed']} missed deadlines · "
+                   f"{data['conflicts']} conflicting reports")
+        if scored:
+            a,b,c = st.columns(3)
+            for column,key,label in ((a,"vs SPY (pp)","Mean vs SPY"),(b,"vs peer (pp)","Mean vs sector")):
+                column.metric(label,f"{sum(r[key] for r in scored)/len(scored):+.3f} pp")
+            wins = sum(r["vs SPY (pp)"]>0 and r["vs peer (pp)"]>0 for r in scored)
+            c.metric("Beat both",f"{wins} / {len(scored)}")
+            st.caption("Each measured prediction has equal weight. Differences are in percentage points. "
+                       "Overlapping predictions can share the same market move.")
+        elif not rows:
+            st.info("Waiting for the first qualifying headline registered before entry.")
+        if rows:
+            st.dataframe(rows,hide_index=True,width="stretch")
+        st.caption("Entry times are UTC. Simulated purchases use the ask and exits use the bid near the close. "
+                   "Each side includes 10 basis points of costs. Conflicts retain the original prediction.")
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+        st.warning("Could not verify the endorsement evidence. Results withheld.")
