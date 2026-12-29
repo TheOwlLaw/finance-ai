@@ -20,3 +20,43 @@ class RangeTests(TestCase):
     def test_empirical_quantile_and_score(self):
         self.assertEqual(fit([(2,i) for i in range(1,6)]),(4,2))
         self.assertEqual(metrics([(1,2),(1,3)],lambda x:2),(.5,4,9))
+
+class ForwardRange(TestCase):
+    def test_different_hits_and_missing_bar(self):
+        from finance_ai.dbc_range_report import DATES, score
+        raw = {s:[dict(t=d+"T05:00:00Z",o=100,c=100,l=99,h=110) for d in DATES]
+               for s in ("DBC","SPY")}
+        raw["DBC"][-1]["c"] = 106.8
+        result = score(raw)
+        self.assertAlmostEqual(result["scores"]["Fixed"],13.9262)
+        self.assertGreater(result["scores"]["Recent volatility"],13.9262)
+        raw["DBC"].pop(2)
+        with self.assertRaises(ValueError):
+            score(raw)
+
+    def test_capture_once_and_replay(self):
+        from finance_ai import dbc_range_report as report
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch, Mock
+        from datetime import timedelta
+        with TemporaryDirectory() as folder, patch.object(report,"utc_now") as clock, patch(
+                "finance_ai.form4_forward.clients") as clients:
+            root = Path(folder)
+            clock.return_value = report.DUE-timedelta(seconds=1)
+            self.assertEqual(report.refresh(root),"pending")
+            clients.assert_not_called()
+            broker,market = Mock(),Mock()
+            clients.return_value = broker,market
+            market.feed = "sip"
+            market.daily_bars_batch.return_value = {
+                s:[dict(t=d+"T05:00:00Z",o=100,c=100,l=99,h=110) for d in report.DATES]
+                for s in ("DBC","SPY")}
+            broker.calendar.return_value = [dict(date=d,close="16:00") for d in report.DATES]
+            broker.clock.return_value = dict(timestamp=report.DUE.isoformat())
+            clock.return_value = report.DUE
+            self.assertEqual(report.refresh(root),"scored")
+            self.assertEqual(report.refresh(root),"scored")
+            clients.assert_called_once()
+            with self.assertRaises(ValueError):
+                report.read(root,report.DUE-timedelta(seconds=1))

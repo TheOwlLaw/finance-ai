@@ -112,6 +112,11 @@ def refresh_all():
             print(now.isoformat(), "QQQ reference", type(exc).__name__, flush=True)
     # Allow a week to retrieve missing prices. Session registration still
     # closes before each open, even when the scorer resumes after downtime.
+    try:
+        from finance_ai.dbc_range_report import refresh as range_refresh
+        range_refresh(Path.cwd())
+    except Exception as exc:
+        print(now.isoformat(), "DBC range", type(exc).__name__, flush=True)
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot

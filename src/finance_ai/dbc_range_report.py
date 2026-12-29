@@ -1,0 +1,99 @@
+"""Read-only range comparison registered in analysis/dbc_range.md."""
+from pathlib import Path
+from datetime import timedelta
+from .afternoon_breadth import load
+from .strategy_experiment import normalize_bars
+from .timeutils import parse_timestamp, utc_now
+
+DATES = ["2026-12-29","2026-12-30","2026-12-31"] + [
+    f"2027-01-{d:02}" for d in (4,5,6,7,8,11,12,13,14,15,19,20,21,22,25,26,27,28)]
+DUE = parse_timestamp("2027-01-28T21:16:00Z")
+WIDTHS = {"Fixed": 6.9631, "Recent volatility": 6.6448}
+FILE = Path("research_runs/forecast-outcomes/dbc-range.json")
+
+
+def score(raw):
+    days, bars = normalize_bars(raw, ["DBC","SPY"], "SPY")
+    if days != DATES or sorted(bars["DBC"]) != DATES:
+        raise ValueError("Incomplete holding period")
+    def growth(s):
+        return bars[s][days[-1]]["c"]/bars[s][days[0]]["o"]
+    gap = 100*(growth("DBC")-growth("SPY"))*.999/1.001
+    return dict(gap=gap, scores={k:2*w+10*max(0,abs(gap)-w) for k,w in WIDTHS.items()})
+
+
+def read(root, now):
+    path = root/FILE
+    if not path.exists():
+        return None
+    saved = load(path)
+    if (not DUE <= parse_timestamp(saved["checked"]) <= now or saved["feed"] != "sip"
+            or saved["result"] != score(saved["raw"])):
+        raise ValueError("Cannot reproduce range score")
+    return saved["result"]
+
+
+def refresh(root):
+    now = utc_now()
+    if now < DUE:
+        return "pending"
+    if read(root, now):
+        return "scored"
+    from analysis.forecast_watch import publish
+    from .form4_forward import clients
+    from .leadership_forward import stamp
+    broker, market = clients()
+    calendar = broker.calendar(DATES[0], DATES[-1])
+    checked = parse_timestamp(broker.clock()["timestamp"])
+    if (market.feed != "sip" or checked < DUE or abs((utc_now()-checked).total_seconds()) > 30
+            or [d["date"] for d in calendar] != DATES
+            or stamp(calendar[-1],"close")+timedelta(minutes=16) != DUE):
+        raise ValueError("Calendar, clock or feed changed")
+    raw = market.daily_bars_batch(["DBC","SPY"], DATES[0], stamp(calendar[-1],"close").isoformat())
+    publish(root/FILE, dict(checked=checked.isoformat(),feed=market.feed,raw=raw,result=score(raw)))
+    if not read(root, utc_now()):
+        raise ValueError("Missing range score")
+    return "scored"
+
+
+def render_range(root):
+    import streamlit as st
+    with st.expander("DBC versus SPY | 21-session forecast ranges"):
+        st.caption("December 29 open through January 28 close. Both ranges target 80% coverage. "
+                   "They estimate the size of the return gap in percentage points, not its direction.")
+        now = utc_now()
+        try:
+            result = read(root, now)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            st.warning("Range result could not be verified.")
+            return
+        rows = []
+        for name, width in WIDTHS.items():
+            row = {"Method":name, "Lower":-width, "Upper":width}
+            if result:
+                row.update(Inside="Yes" if abs(result["gap"]) <= width else "No",
+                           Score=round(result["scores"][name],4))
+            rows.append(row)
+        st.table(rows)
+        if result:
+            st.metric("DBC minus SPY", f"{result['gap']:+.4f} pp")
+            st.caption("Lower scores are better. Score equals width plus ten times the distance outside.")
+        elif now < DUE:
+            st.caption("Scoring opens January 28, 2027 at 4:16 p.m. Eastern.")
+        else:
+            st.warning("Waiting for verified prices for all 21 sessions.")
+        st.caption("Research only. Uses adjusted daily prices with 0.10% per side for each fund, "
+                   "independent of paper order fills.")
+
+
+if __name__ == "__main__":
+    from time import sleep
+    while utc_now() < parse_timestamp("2027-02-04T00:00:00Z"):
+        try:
+            status = refresh(Path.cwd())
+            print(utc_now(),status,flush=True)
+            if status == "scored":
+                break
+        except Exception as exc:
+            print(utc_now(),type(exc).__name__,flush=True)
+        sleep(min(3600,max(300,(DUE-utc_now()).total_seconds())))

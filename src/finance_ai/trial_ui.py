@@ -1084,6 +1084,8 @@ def render(database_path: Path, project_root: Path):
     st.caption('Fixed momentum strategy compared with a SPY control · $100 virtual capital per allocation · Paper only')
     Database(database_path).initialize()
     trial_panel(str(database_path),str(project_root),'momentum-forward-paper-v1')
+    from .dbc_range_report import render_range
+    render_range(Path(project_root))
     commodity_panel(project_root)
     credit_panel(project_root)
     event_gate_panel(database_path)
