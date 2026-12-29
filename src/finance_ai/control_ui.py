@@ -676,6 +676,21 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    if (root/"research_runs/afternoon-breadth-v1/noon-entry.audit").exists():
+        with st.expander("Afternoon sector breadth · December 29"):
+            try:
+                from analysis.afternoon_context import report as breadth_context
+                call,comparisons = breadth_context(root,utc_now())
+                st.write(f"**{call['Pick']}** · {call['Sectors ahead']} of 11 sectors ahead of SPY · {call['Status']}")
+                st.caption("Recorded at 11:19 a.m. Central. The original rule picks RSP when at least six sectors lead. The nine-sector comparison is exploratory. Research only.")
+                if call["Status"]=="Measured":
+                    st.write(f"RSP vs SPY {call['RSP']-call['SPY']:+.4f} pp · RSP vs QQQ {call['RSP']-call['QQQ']:+.4f} pp")
+                elif call["Status"] in ("Pending","Awaiting collector"):
+                    st.caption("Noon entry quotes verified. The 2:50 p.m. exit can be checked after 3:06 p.m. Central.")
+                st.dataframe(comparisons,hide_index=True,width="stretch")
+                st.caption("Historical sample of 63 sessions. The groups overlap. Each fund buys at the ask and sells at the bid before fees. One basis point is 0.01 percentage points. The final column excludes the strongest relative day for each comparison.")
+            except (OSError,ValueError,TypeError,KeyError):
+                st.warning("Could not verify the afternoon forecast, its original entry prices or the historical comparison.")
     if (root/"research_runs/dbc-midday-v1/call.json").exists():
         with st.expander("DBC afternoon direction · December 29"):
             try:
