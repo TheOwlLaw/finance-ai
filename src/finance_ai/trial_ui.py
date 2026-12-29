@@ -847,6 +847,23 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         except (OSError, sqlite3.Error):
             stories = []
             st.warning('The local news archive could not be read.')
+        if st.checkbox("Compare one-minute news collection with the paper worker"):
+            from analysis.tagged_minute import audit as minute_audit
+            try:
+                timing = minute_audit(root,database_path,utc_now())
+                st.caption(f"{timing['ok']} of {timing['closed']} closed minutes had a complete "
+                           f"independent poll. {timing['missing']} had no attempt.")
+                st.table([{"Both timely": timing["both"], "Minute only": timing["minute_only"],
+                           "Trader only": timing["trader_only"], "Neither timely": timing["neither"],
+                           "Pending": timing["pending"], "Conflicting records": timing["conflict"]}])
+                if timing["median_lead_seconds"] is not None:
+                    st.metric("Median lead when both timely",f"{timing['median_lead_seconds']:+.1f} seconds")
+                st.caption("December 29–30 from 07:30 UTC. Timely means first receipt within 15 minutes "
+                           "of creation. Only articles observed by at least one collector with a full "
+                           "window in the study qualify. Different first versions are excluded. "
+                           "Positive lead means the independent collector was faster. Research only.")
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
+                st.caption("Independent ticker news comparison unavailable.")
         if st.button('Check ticker news delays',key='news_latency_check'):
             from .news_latency import audit
             try:

@@ -304,3 +304,20 @@ timely, 42 predated the logs and 146 had no recorded response in time.
 Missing logs, watchlist changes and paging can affect coverage. A response
 timestamp does not prove that a specific article was indexed. Keep the
 original 15-minute deadline for the continuation diagnostic.
+
+## Independent minute collection
+
+From December 29, 2026 at 07:30 UTC for 24 hours, compare the same
+45-symbol ticker query on the paper worker and an independent collector.
+Run python -m analysis.tagged_minute to inspect the local comparison.
+The --watch option starts collection during the fixed window. An interrupted
+collector cannot reconstruct missed receipts. Each minute allows one
+attempt with up to three pages. This requires the host to be awake.
+
+Compare the first version by vendor ID for articles created during the
+study with a full 15-minute deadline. Count on-time receipts from both,
+either alone or neither after the deadline. Exclude first-version conflicts
+and ignore receipts after the study end. Positive median lead is the
+paper worker receipt time minus the independent receipt time among articles
+both collected on time. Unseen articles and outages limit inference.
+The separate database cannot issue or backdate trading signals.
