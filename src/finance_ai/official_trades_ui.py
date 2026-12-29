@@ -88,10 +88,13 @@ def render(database: Path, project_root=None):
                     st.caption("Differences in percentage points from five minutes after open to ten minutes before close. ITA and XLI pay spreads and 0.10% per side. SPY uses midpoints without costs.")
                 from analysis.defense_baseline import controls, history, summarize
                 signals = [d for d in days if d["sample"]=="forward" and d["status"] in ("measured","unpaired")]
-                refresh = st.button("Update defense comparison prices",help="Fetch missing quotes for completed sessions without a qualifying report.")
+                refresh = st.button("Update defense comparison prices",help="Fetch missing no-report and later-entry quotes for completed sessions.")
+                from analysis.defense_timing import forward as later_quotes, historical, results
                 if refresh:
                     try:
-                        controls(project_root,days,n.clients()[1])
+                        market = n.clients()[1]
+                        controls(project_root,days,market)
+                        later_quotes(project_root,days,market)
                     except Exception:
                         st.warning("Could not finish refreshing comparison prices. Showing saved observations.")
                 groups = {"Forward signals":summarize(signals),
@@ -113,6 +116,18 @@ def render(database: Path, project_root=None):
                     st.caption("Historical quote checks that failed | "+" | ".join(reasons))
                 if prior.get("paired",0)>1:
                     st.caption(f"Excluding the single best session against SPY, the historical mean was {prior['spy']['omit_best']:+.3f} pp versus SPY.")
+                try:
+                    timing = results(historical(project_root))
+                except FileNotFoundError:
+                    timing = None
+                if timing and timing["cash"]:
+                    st.write(f"Waiting until minute 30 qualified on {timing['late']['paired']} of {timing['late']['total']} prior days. "
+                             f"Across {timing['fixed_n']} common-start days, mean differences from SPY were "
+                             f"{timing['cash'][0]:+.3f} pp at minute 5 and {timing['cash'][1]:+.3f} pp at minute 30.")
+                    st.caption("Timing comparison starts both portfolios in cash at minute 5. Rejected ITA entries stay in cash. The primary headline test still requires both benchmarks.")
+                later = later_quotes(project_root,days)
+                if later:
+                    st.dataframe(later,hide_index=True,width="stretch")
                 st.caption("Prior sessions use the same trading hours and costs, regardless of news. Forward comparisons exclude the first session, cooldowns and missed decisions. A missing report can reflect incomplete coverage. Unavailable or misaligned quotes are excluded from averages.")
             except (ValueError,KeyError,TypeError,OSError,sqlite3.Error):
                 st.caption("Unable to verify defense research records.")
