@@ -676,6 +676,16 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    if (root/"research_runs/entry-alternatives/20261229.json").exists():
+        with st.expander("Why DBC was selected on December 29"):
+            try:
+                from analysis.entry_alternatives import report as alternatives
+                funds = alternatives(root,path,snap["plan"])
+                st.write("DBC ranked first by price momentum over the 126 sessions ending December 28.")
+                st.dataframe(funds,hide_index=True,width="stretch")
+                st.caption("The two-hour column compares hypothetical trades from 8:36 to 10:36 a.m. Central on December 29. Each fund and SPY buys at the ask and sells at the bid with 0.10% per fill. This retrospective window starts after the paper fills and does not represent account returns.")
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+                st.warning("Could not verify the original entry comparison.")
     stop_panel(root, snap)
     provider_panel(db)
     main, side = st.columns([2, 1], gap="medium")
