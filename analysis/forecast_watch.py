@@ -129,6 +129,11 @@ def refresh_all():
             paired_news(Path.cwd(),NewsSettings.from_env().database_path,True)
         except Exception as exc:
             print(now.isoformat(), "paired ticker news", type(exc).__name__, flush=True)
+        try:
+            from analysis.headline_outcome import report as broad_news
+            broad_news(Path.cwd(),True)
+        except Exception as exc:
+            print(now.isoformat(), "company mentions", type(exc).__name__, flush=True)
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot

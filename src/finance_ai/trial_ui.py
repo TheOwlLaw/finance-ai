@@ -904,6 +904,25 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.caption(paired["status"].capitalize())
             except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
                 st.warning("Could not verify matched news results.")
+            try:
+                from analysis.headline_outcome import report as broad_news
+                broad = broad_news(root)
+                st.markdown("**December 29 | Company names beyond ticker tags**")
+                st.caption(f"{broad['minutes']} of 390 session minutes sampled. "
+                           f"{broad['no_overlap']} checks had no overlap with prior stories. "
+                           f"{broad['eligible']} qualifying company and tag combinations.")
+                st.caption("Outside means no watchlist tag. Direct means the company itself was tagged. "
+                           "Each group uses its first timely single-company mention per stock. "
+                           "Positive scores mean the first five-minute move versus SPY continued "
+                           "over 30 minutes after a one-minute delay. Before costs, research only.")
+                if broad["status"]=="scored":
+                    st.table(broad["summary"])
+                    st.dataframe(broad["rows"],hide_index=True)
+                else:
+                    st.caption("Scoring starts at 4:16 p.m. Eastern." if broad["status"]=="pending"
+                               else broad["status"].capitalize())
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+                st.caption("Company mention study unavailable.")
         if st.button('Check ticker news delays',key='news_latency_check'):
             from .news_latency import audit
             try:
