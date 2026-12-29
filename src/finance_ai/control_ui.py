@@ -21,6 +21,27 @@ from .trial_ui import LOCAL, local_time, window_text
 TRIAL = "momentum-forward-paper-v1"
 
 
+def matched_history(root):
+    import json
+    from .strategy_experiment import digest
+    try:
+        data = json.loads((Path(root)/"analysis/selector_matched.json").read_bytes())
+        plan = json.loads((Path(root)/"config/paper_trial_v1.json").read_bytes())
+        if digest(data)!="9dc4aefb10842a33c372da83f26c61d3cd0a9748c2455ba463dc68956a9314e9" or digest(plan)!=data["plan"]:
+            raise ValueError("Replay mismatch")
+    except (OSError, ValueError, TypeError):
+        st.caption("Matched historical comparison unavailable for this plan.")
+        return
+    st.caption("Momentum is the paper strategy. The selector is a research model that votes among momentum, SPY and QQQ. These simulations use identical dates and charge 0.10% per fill.")
+    for h in data["histories"]:
+        st.write(f'{h["start"]} to {h["end"]} · {h["pairs"]["Momentum vs SPY"]["windows"]:,} overlapping 63-session trials')
+        st.dataframe([{"Comparison":name, "Ahead %":r["win_rate"], "Tied %":r["ties"],
+                       "Median gap (pp)":r["median_pp"], "Worst gap (pp)":r["worst_pp"],
+                       "Win % by start":f'{r["low"]:.1f}–{r["high"]:.1f}'}
+                      for name,r in h["pairs"].items()], hide_index=True)
+    st.caption("The range shows how win rates vary across 63 starting dates using disjoint trials within each schedule. Schedules share dates. Historical results exclude intraday stops and rejected orders.")
+
+
 def curve(snapshot):
     if snapshot["report"]["comparison_status"] != "measured":
         return pd.DataFrame()
@@ -134,7 +155,10 @@ def forecast_table(root):
             st.caption(f"{len(observations)//2} of 3 snapshots saved. Targets at 07:35, 08:30 and 09:09 Eastern, delayed at least 16 minutes.")
         except (OSError,KeyError,ValueError,TypeError,ArithmeticError):
             st.warning("Unable to verify premarket quotes.")
+    with st.expander("Historical comparison | Momentum and selector vs SPY"):
+        matched_history(root)
     with st.expander("Three forward tests | 21 daily votes"):
+        st.caption("Research simulation only. The selector does not place paper orders.")
         try:
             from analysis.selector_forward import progress as check_selector
             selections,books = check_selector(root,now)
