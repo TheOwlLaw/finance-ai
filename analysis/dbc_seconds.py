@@ -12,10 +12,12 @@ from finance_ai.timeutils import parse_timestamp
 ROOT = Path("research_runs/dbc-window-seconds")
 
 
-def collect(market, start, seconds, age, symbol):
+def collect(market, start, seconds, age, symbol, *, separate_window=False):
     if market.feed not in ("sip", "iex"):
         raise ValueError("Unsupported feed")
     folder = ROOT if market.feed == "sip" else ROOT / market.feed
+    if separate_window:
+        folder = folder / "later" / start.strftime("%H%M%S")
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / (("" if symbol == "DBC" else symbol+"-") + start.date().isoformat() + ".json")
     query = dict(feed=market.feed, sort="asc", limit=10000,

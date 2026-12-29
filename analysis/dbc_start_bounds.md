@@ -106,7 +106,27 @@ remaining hold. The historical signal still selected DBC, so this is
 a missing valuation, not evidence of a failed sale. On May 6 the first
 passing pair in the same window appeared at 9:40:34 a.m. Eastern.
 The target remained DBC and its gap from April 5 was +14.564 points.
-That 22-session observation stays separate. We did not test later hours
-on May 5, simulate the actual polling schedule or establish a broker fill.
+That 22-session observation stays separate. The separate same-day check below
+examines the next ten minutes on May 5.
 
 Run `python -m analysis.dbc_opening_marks` to reproduce this comparison.
+
+### Same-day follow-up
+
+On May 5, 2022 the first qualifying pair after the opening window
+appeared at 9:52:25 a.m. Eastern. DBC led SPY by 12.935 percentage
+points using the same April 5 entry and midpoint convention. Across
+55 qualifying seconds from 9:45 through 9:54:59, the gap ranged from
+12.873 to 13.099 points. These are repeated observations of one hold.
+This later mark remains outside the scheduled opening comparison.
+
+For a fixed 60-second polling interval, 45 of 60 possible whole-second
+starting offsets caught a valid pair within those ten minutes. The
+corresponding counts were 44 of 87 and 55 of 159 at the slower cadences.
+These counts assume instantaneous checks with no scheduling jitter.
+They describe valuation availability only. They do not imply a fill
+or authorize a trade outside the trial window.
+
+Run `python -m analysis.dbc_later_mark` with the historical data access
+described above. The search stops after the first ten-minute block
+with qualifying quotes. The paper service and its limits are unchanged.
