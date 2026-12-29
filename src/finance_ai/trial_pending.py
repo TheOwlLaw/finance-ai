@@ -67,3 +67,19 @@ def shared_exposure(snapshot):
     equal = 100*min(a,b)*(x-y)/budget
     return dict(strategy=a,control=b,partial=p or q,actual=actual,equal=equal,
                 size_effect=actual-equal,reversal=actual*equal<0 and min(abs(actual),abs(equal))>1e-9)
+
+
+def partial_buy_warnings(snapshot):
+    """Flag the latest positive buy for each held position, even before valuation."""
+    for leg, book in snapshot["report"].get("books", {}).items():
+        for symbol, quantity in book["positions"].items():
+            if quantity <= 0:
+                continue
+            buy = next((o for o in reversed(snapshot["orders"])
+                        if o["leg"] == leg and o["symbol"] == symbol
+                        and o["side"] == "buy" and o["filled_qty"] > 0), None)
+            if buy and buy["status"] in ("canceled", "expired"):
+                yield (f"{leg.title()} buy {buy['status']} after a partial fill of "
+                       f"{buy['filled_qty']:.9g} {symbol} shares. "
+                       f"Cash remaining is USD {book['cash']:,.2f}. "
+                       "Unequal exposure can affect the return comparison.")

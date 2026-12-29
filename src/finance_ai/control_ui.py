@@ -540,6 +540,9 @@ def panel(path, root):
         st.subheader("Strategy vs S&P 500")
         budget = snap["plan"]["initial_cash_each_leg"]
         st.caption(f"SPY tracks the index · ${budget:,.0f} per side · {snap['plan']['evaluation_sessions']} sessions")
+        from .trial_pending import partial_buy_warnings
+        for warning in partial_buy_warnings(snap):
+            st.warning(warning)
         frame = curve(snap)
         cols = st.columns(3)
         for col, (key, label) in zip(cols, [("strategy","Strategy"), ("control","SPY")]):

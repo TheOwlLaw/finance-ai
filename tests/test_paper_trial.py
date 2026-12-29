@@ -392,6 +392,35 @@ class PaperTrialTests(unittest.TestCase):
         self.assertEqual(len(self.broker.rows),2)
         self.assertEqual(self.executor.reconcile()['status'],'ok')
 
+    def test_canceled_half_buy_warns_before_next_valuation(self):
+        from finance_ai.trial_pending import partial_buy_warnings
+        from finance_ai.trial_ledger import read_trial_snapshot
+        submit = self.broker.submit
+
+        def asymmetric(symbol, *args):
+            self.broker.partial = symbol == "DBC"
+            return submit(symbol, *args)
+
+        self.broker.submit = asymmetric
+        self.arm()
+        self.cycle()
+        self.assertEqual(self.cycle()["status"], "waiting_order_fills")
+        snap = read_trial_snapshot(self.db, self.trial.trial_id)
+        self.assertIsNone(snap["report"]["excess_return"])
+        self.assertEqual(list(partial_buy_warnings(snap)), [])
+        for row in self.broker.rows.values():
+            if row["symbol"] == "DBC":
+                self.broker.cancel_order(row["id"])
+        self.executor.reconcile()
+        snap = read_trial_snapshot(self.db, self.trial.trial_id)
+        warning, = partial_buy_warnings(snap)
+        self.assertIn("0.4995 DBC", warning)
+        self.assertIn("USD 50.00", warning)
+        self.assertIsNone(snap["report"]["excess_return"])
+        self.cycle()
+        self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+
     def test_shared_reconciliation_accounts_for_canceled_partial_fill(self):
         self.arm(); self.broker.partial=True
         self.cycle()
