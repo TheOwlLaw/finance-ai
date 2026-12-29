@@ -5,31 +5,31 @@ from analysis.relative_learning import Learner, early, recent, read, replay
 STEP = 21
 
 
-def forecasts(models, days, bars):
+def forecasts(models, days, bars, symbol='QQQ'):
     if len(models) != STEP or sorted(set(days)) != days:
         raise ValueError("Expected one model per offset and ordered dates")
     def trend(i):
         return bars["SPY"][days[i-1]]["c"] > bars["SPY"][days[i-127]]["c"]
     def growth(i):
-        return {s:bars[s][days[i+STEP-1]]["c"]/bars[s][days[i]]["o"] for s in ("QQQ","SPY")}
+        return {s:bars[s][days[i+STEP-1]]["c"]/bars[s][days[i]]["o"] for s in (symbol,"SPY")}
     for i in range(127,len(days)-STEP+1):
         prior = i-STEP
         if prior >= 127:
             models[(prior-127)%STEP].observe(trend(prior), growth(prior))
-        values = [m.predict(trend(i))["QQQ"] for m in models]
+        values = [m.predict(trend(i))[symbol] for m in models]
         probabilities = tuple(map(mean,zip(*values)))
         realized = growth(i)
-        yield probabilities, realized["QQQ"] > realized["SPY"]
+        yield probabilities, realized[symbol] > realized["SPY"]
 
 
-def initialize():
+def initialize(symbol="QQQ", panels=None):
     strategy = read("config/paper_trial_v1.json")["strategy"]
-    train, test = early(strategy["symbols"]), recent(strategy)
+    train, test = panels or (early(strategy["symbols"]), recent(strategy))
     if train[0][-1] >= test[0][0]:
         raise ValueError("Overlapping panels")
     models = []
     for offset in range(STEP):
-        model = Learner(["QQQ","SPY"])
+        model = Learner([symbol,"SPY"])
         grid = [d for d in train[0][127:] if d >= "2007"][offset:]
         list(replay(model,*train,grid[:len(grid)//STEP*STEP],STEP))
         models.append(model)

@@ -347,3 +347,33 @@ always selected SPY under this rule. The small differences in forecast
 error gave no useful timing advantage. These are arithmetic averages
 of standalone trades on previously examined data, not compounded
 portfolio returns or independent observations.
+
+### When both probability models disagree with momentum
+
+Run `python -m analysis.relative_disagreement`. On the later panel,
+replace a momentum selection with SPY only if both averaged forecasts
+put its chance of beating SPY strictly below half. Preserve cash calls.
+For a fixed control, make the same substitution whenever the fund's
+pooled estimate frozen after 2007–2016 training was below half.
+
+| Rule | Median cumulative return | Median worst drawdown |
+| --- | ---: | ---: |
+| Momentum | 111.79% | −36.91% |
+| Adaptive substitution | 202.79% | −30.73% |
+| Fixed substitution | 214.75% | −30.73% |
+| SPY | 235.61% | −33.80% |
+
+With 10 bp per fill, adaptive substitution beat momentum on all 21
+overlapping schedules, SPY on four, and fixed substitution on none.
+At 30 bp those counts were 21, one and zero. The portfolio carries
+overnight to the next rebalance open and sells at the final close.
+
+For a separate forecast check, measure each disagreement from entry
+open to session 21 close, charging both sides 10 bp per fill. Across
+all funds, the original pick's mean gap against SPY was negative for
+every schedule. For DBC alone there were 21–26 cases per schedule.
+The median schedule win rate was 50%. Mean gaps ranged from −0.401 to
++1.225 percentage points. Removing each schedule's best DBC result
+changed the median of those means from +0.424 to −0.459 points.
+These overlapping historical comparisons provide weak evidence for
+overriding the December 29 DBC selection. No trial rule changed.
