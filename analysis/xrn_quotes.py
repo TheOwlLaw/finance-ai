@@ -1,36 +1,13 @@
 """Forward quote study for XRN. Run this commit before the first observation."""
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import timedelta
 from time import sleep
 import sys
 
 from analysis.form4_midmorning import latest, normalize
 from finance_ai.afternoon_breadth import load, store
 from finance_ai.form4_forward import clients
-from finance_ai.form4_liquidity import inspect
-from finance_ai.strategy_experiment import NY
+from finance_ai.xrn_report import ENTRY, EXIT, ROOT, SYMBOLS, measure, validate
 from finance_ai.timeutils import utc_now
-
-ROOT = Path("research_runs/xrn-20261228")
-SYMBOLS = ("XRN", "XLRE", "SPY")
-ENTRY = datetime(2026, 12, 29, 9, 35, tzinfo=NY)
-EXIT = datetime(2027, 1, 5, 15, 55, tzinfo=NY)
-
-
-def measure(first, last):
-    failed = [(side, s) for side, point in (("entry", first), ("exit", last))
-              for s in SYMBOLS if not inspect(point[s], point["SPY"])[1]]
-    if any("error" in p[s] for p in (first, last) for s in SYMBOLS):
-        return dict(status="missing", failed=failed)
-    net = {s: last[s]["bid"]/first[s]["ask"]-1 for s in SYMBOLS}
-    def mid(q):
-        return (q["bid"]+q["ask"])/2
-    midpoint = {s: mid(last[s])/mid(first[s])-1 for s in SYMBOLS}
-    excess = {s: net["XRN"]-net[s] for s in SYMBOLS[1:]}
-    return dict(status="complete", failed=failed, returns=net, midpoint=midpoint,
-                excess=excess, beat_both=min(excess.values()) > 0,
-                passed=not failed and min(excess.values()) > 0)
-
 
 def point(market, when):
     path = ROOT / when.strftime("%Y%m%d-%H%M.json")
@@ -39,9 +16,7 @@ def point(market, when):
         store(path, dict(when=when.isoformat(), observed=utc_now().isoformat(),
                          feed="sip", quotes={s: normalize(raw.get(s)) for s in SYMBOLS}))
     data = load(path)
-    if data["when"] != when.isoformat() or data["feed"] != "sip":
-        raise ValueError("Wrong quote archive")
-    return data["quotes"]
+    return validate(data, when, utc_now())
 
 
 def refresh():

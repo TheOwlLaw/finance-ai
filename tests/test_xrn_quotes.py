@@ -24,3 +24,16 @@ class XrnTests(TestCase):
         self.assertFalse(measure(a,b)["passed"])
         b["XLRE"] = dict(error="unavailable")
         self.assertEqual(measure(a,b)["status"], "missing")
+
+    def test_archive_boundary_and_observation(self):
+        from datetime import timedelta
+        from finance_ai.xrn_report import validate
+        now = ENTRY + timedelta(minutes=16)
+        data = dict(when=ENTRY.isoformat(), observed=now.isoformat(), feed="sip",
+                    quotes=quotes(ENTRY - timedelta(seconds=15)))
+        self.assertEqual(validate(data, ENTRY, now), data["quotes"])
+        for bad in (dict(quotes=quotes(ENTRY)), dict(feed="iex"),
+                    dict(quotes=quotes(ENTRY - timedelta(seconds=16))),
+                    dict(observed=ENTRY.isoformat())):
+            with self.assertRaises(ValueError):
+                validate(dict(data, **bad), ENTRY, now)
