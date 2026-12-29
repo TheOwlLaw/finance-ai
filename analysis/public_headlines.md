@@ -312,6 +312,22 @@ Missing logs, watchlist changes and paging can affect coverage. A response
 timestamp does not prove that a specific article was indexed. Keep the
 original 15-minute deadline for the continuation diagnostic.
 
+### Regular-session coverage
+
+Run `python -m analysis.news_sessions` with the local archive and broker
+calendar. From December 16 through 28 only 389 of 2,940 regular-session
+minute starts (13.2%) had a successful nonempty news response logged
+within the following 15 minutes and before the close. This measures
+opportunities to receive news, independent of article counts.
+
+On December 21, 24 and 28 there were zero such responses during trading.
+The archive later showed 15, 3 and 6 distinct vendor articles respectively
+published during those sessions, all first recorded after the close.
+Do not backdate them into the trading simulation. These counts can miss
+articles that were never collected. The logs cannot distinguish sleep,
+network issues and missing records. The earlier continuation results
+represent a small subset of market hours.
+
 ## Independent minute collection
 
 From December 29, 2026 at 07:30 UTC for 24 hours, compare the same
