@@ -147,6 +147,19 @@ def render(database: Path, project_root=None):
                     else:
                         st.caption(score["status"].capitalize())
                     try:
+                        from analysis.disclosed_baseline import prior, summarize
+                        history = prior(project_root)
+                        base = summarize(history)
+                        st.caption(f"November 23 to December 22 replay using the same quote rules. "
+                                   f"The basket beat SPY on {base['wins']} of {base['measured']} days "
+                                   f"and averaged {base['mean_pp']:+.3f} pp versus SPY. "
+                                   "Stocks were selected afterward. This measures historical variation only.")
+                        if score["status"]=="measured":
+                            lower = sum(r["gap"]<score["gap_pp"] for r in history)
+                            st.caption(f"The December 29 gap exceeded {lower} of 21 earlier daily gaps.")
+                    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+                        st.caption("Historical quote comparison unavailable.")
+                    try:
                         from analysis.disclosed_sectors import report as sector_report
                         sector = sector_report(project_root)
                         st.caption("Sector funds matched by 21 daily moves relative to SPY before entry. "

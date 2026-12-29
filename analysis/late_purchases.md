@@ -121,3 +121,20 @@ sessions before their 22-price selection window gave 0.524 points for
 SPY and 0.562 for funds. Those matches use later information. Both
 checks use today's basket membership and neither estimates trading
 profits. Retain SPY as primary. Sector differences are descriptive.
+
+### Before the headlines
+
+Run `python -m analysis.disclosed_baseline` for the 21 sessions ending
+December 22, before the earliest publication in the snapshot. Apply
+the December 29 quote rules to the same tickers, accounting for early
+closes. Of 252 possible entries, 128 passed. The full basket beat SPY
+on 5 of 21 days. The mean daily gap was -0.281 percentage points and
+the median was -0.341. Cash contributed -0.079 points on average and
+the invested allocations contributed the remaining -0.202 points.
+Rescaling the invested positions to full weight each day gave a mean
+gap of -0.422 points. This last number is a separate diagnostic.
+
+The dashboard counts earlier gaps strictly below the December 29 gap.
+The names were selected later and unrelated news may have affected
+those days. This is neither a tradable historical forecast nor a test
+of causality. The December 29 hypothesis remains outperformance of SPY.
