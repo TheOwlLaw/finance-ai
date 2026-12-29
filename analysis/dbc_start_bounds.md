@@ -130,3 +130,30 @@ or authorize a trade outside the trial window.
 Run `python -m analysis.dbc_later_mark` with the historical data access
 described above. The search stops after the first ten-minute block
 with qualifying quotes. The paper service and its limits are unchanged.
+
+## When did relative returns accrue?
+
+Run `python -m analysis.dbc_attribution` for the first 21 sessions only.
+Each fund starts with one dollar at its first adjusted open. Divide
+each price change by that fund's entry price and subtract SPY's
+contribution from DBC's. The 21 open-to-close moves and 20 intervening
+overnight moves sum to the gross holding gap. The prior close to first
+open is shown separately and never credited to the position.
+
+| History | Component | Earliest starts mean (pp) | Range of means across maximum disjoint sets (pp) |
+| --- | --- | ---: | ---: |
+| 2007-2016, 5 holds | Before entry | -0.092 | -0.780 to +1.156 |
+| | Overnight | +1.818 | -0.876 to +2.347 |
+| | Daytime | +0.147 | -1.167 to +3.641 |
+| | Held | +1.965 | -0.236 to +4.366 |
+| 2017-2026, 11 holds | Before entry | +0.527 | -0.460 to +1.235 |
+| | Overnight | -1.626 | -2.744 to -0.562 |
+| | Daytime | +1.597 | +0.682 to +3.844 |
+| | Held | -0.029 | -0.996 to +2.502 |
+
+Recent daytime contributions stayed positive on average across start
+choices, but the earlier sample allowed either sign. Each row has its
+own extrema. The daytime comparison removes SPY overnight moves too.
+It cannot establish that trading DBC daily beats holding SPY. Actual
+paper orders occur after the open and face spreads. Keep the paper
+rule unchanged pending a separate test of executable prices and costs.
