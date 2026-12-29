@@ -33,13 +33,30 @@ def mentions(text):
                     yield ISSUERS[name], int(amount), match.group()
 
 
-def group(rows):
+REGULATED = {**ISSUERS, "Google":"GOOGL", "Alphabet":"GOOGL", "Meta Platforms":"META"}
+SETTLEMENT = re.compile(
+    rf"\b(?:[Ff]orced|[Oo]rdered) ({'|'.join(map(re.escape,REGULATED))}) to pay "
+    rf"(?:a record )?{VALUE} (?:in (?:a |an )?)?(FTC|SEC|DOJ) settlement\b")
+
+
+def settlements(text):
+    for sentence in re.split(r'(?<=[.!?])\s+', ' '.join(text.split())):
+        if UNCERTAIN.search(sentence) or re.search(r"\b(?:never|disputed|false|appealed|overturned|reversed|allegedly)\b",sentence,re.I):
+            continue
+        for match in SETTLEMENT.finditer(sentence):
+            name,value,unit,agency = match.groups()
+            amount = Decimal(value) * (10**9 if unit=='billion' else 10**6)
+            if amount > 0 and amount == int(amount):
+                yield REGULATED[name],int(amount),match.group(),agency
+
+
+def group(rows, extract=mentions):
     buckets = {}
     result = []
     seen = set()
     for row in sorted(rows, key=lambda r: (r['observed'], r['url'])):
-        for symbol, amount, evidence in mentions(row['summary']):
-            key = (symbol, amount)
+        for symbol, amount, evidence, *agency in extract(row['summary']):
+            key = (symbol, amount, *agency)
             identity = (key, row['url'])
             if identity in seen:
                 continue
@@ -50,12 +67,14 @@ def group(rows):
                 continue
             item = dict(symbol=symbol, dollars=amount, evidence=evidence,
                         observed=row['observed'], published=row['published'], sources=[row['url']])
+            if agency:
+                item['agency'] = agency[0]
             buckets[key] = item
             result.append(item)
     return result[::-1]
 
 
-def read_deals(database):
+def read_deals(database, extract=mentions):
     rows = []
     with closing(sqlite3.connect(Path(database).resolve().as_uri()+'?mode=ro',uri=True)) as db:
         for url,body,stamp,raw in db.execute("""SELECT e.canonical_url,v.summary,v.published_at,v.source_metadata_json
@@ -71,4 +90,4 @@ def read_deals(database):
             published = parse_timestamp(stamp)
             if published and observed and published <= observed:
                 rows.append(dict(url=url, summary=body, observed=observed, published=published))
-    return group(rows)
+    return group(rows,extract)

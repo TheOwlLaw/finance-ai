@@ -205,6 +205,24 @@ def commodity_panel(project_root):
             st.write("Final result exceeded both benchmarks." if data["passed"] else "Final result did not meet all criteria.")
 
 
+def settlement_panel(database_path):
+    from .official_deals import settlements
+    with st.expander("White House settlement reports"):
+        st.caption("Reports with the same company, agency and amount within 30 days are grouped. The earliest local receipt can be later than the original enforcement action. Review only.")
+        try:
+            records = read_deals(database_path, settlements)
+        except (ValueError, OSError, sqlite3.Error):
+            st.warning("Settlement archive unavailable.")
+            return
+        if not records:
+            st.caption("No qualifying reports in the archive.")
+        for item in records[:10]:
+            st.write(f"{item['symbol']} · {item['agency']} · ${item['dollars']:,}")
+            st.caption(f"First seen {local_time(item['observed'].isoformat())} · {len(item['sources'])} source articles")
+            for i,url in enumerate(item["sources"],1):
+                st.markdown(f"[Read White House article {i}]({url})")
+
+
 @st.fragment(run_every=15)
 def trial_panel(database_path: str, project_root: str, trial_id: str):
     try:
@@ -676,6 +694,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             elif evaluation['status'] == 'measured':
                 st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
 
+    settlement_panel(database_path)
     with st.expander('White House deal announcements'):
         st.caption('Review only. Reports naming the same issuer and dollar amount within 30 days may describe one deal. Distinct deals can share a value. No orders are generated.')
         try:
