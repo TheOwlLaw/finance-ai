@@ -676,6 +676,27 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    if (root/"research_runs/dbc-midday-v1/call.json").exists():
+        with st.expander("DBC afternoon direction · December 29"):
+            try:
+                from analysis.dbc_midday import report as midday
+                m = midday(root)
+                st.write(f"**{m['pick']}** · Recorded {local_time(m['recorded'])} · Morning DBC minus SPY {m['signal']:+.3f} pp")
+                st.caption("After mornings when DBC lagged SPY, the two historical samples disagreed. The rule requires the same direction in both samples after dropping each year in turn.")
+                st.dataframe([{"Sample":name,"Sessions":v["count"],"DBC ahead":v["wins"],
+                               "Mean gap (pp)":round(v["avg"],3),
+                               "Lowest mean excluding one year":round(v["omit"][0],3),
+                               "Highest mean excluding one year":round(v["omit"][1],3)}
+                              for name,v in zip(("DBC selected","Quarterly"),m["samples"])],hide_index=True,width="stretch")
+                if m["status"]=="observed":
+                    st.write(f"Afternoon DBC minus SPY {m['gap']:+.3f} pp")
+                elif m["status"]=="pending":
+                    st.caption("Afternoon comparison due after 3:11 p.m. Central.")
+                else:
+                    st.caption("Insufficient matched afternoon prices.")
+                st.caption("Average paired minute returns starting at 8:35 and 11:55 a.m. for the signal, then 12:30 and 2:50 p.m. Central for the outcome. At least three of five matching offsets required. Before costs. This abstention carries no accuracy credit and does not change paper positions.")
+            except (OSError,ValueError,TypeError,KeyError):
+                st.caption("Midday comparison unavailable.")
     if (root/"research_runs/entry-alternatives/20261229.json").exists():
         with st.expander("Why DBC was selected on December 29"):
             try:
