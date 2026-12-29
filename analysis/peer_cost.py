@@ -39,7 +39,7 @@ def compare(days, picks, flags, bars, step, bps):
         yield len(events),*(100*(prod(row[k] for row in ratios)-1) for k in (0,1))
 
 
-def main():
+def inputs():
     strategy = read("config/paper_trial_v1.json")["strategy"]
     names = strategy["symbols"]
     folder = Path("research_runs/commodity-breadth")
@@ -56,6 +56,11 @@ def main():
     picks = {days[i]:choose_target({s:[bars[s][t]["c"] for t in days[i-n-1:i]]
                                     for s in names},strategy) for i in range(n+1,len(days))}
     step = strategy["rebalance_sessions"]
+    return picks,flags,bars,step
+
+
+def main():
+    picks,flags,bars,step = inputs()
     for start,end in [("2016","2022"),("2022","2027")]:
         grid = [t for t in picks if start<=t<end]
         unique = {day for j in range(step) for day,_,_ in warnings(grid[j:],picks,flags,bars,step)}
