@@ -26,3 +26,26 @@ class DelayedNewsTests(TestCase):
         self.assertEqual(result(raw,"XYZ",self.t,-1)["rule_pp"],0)
         del raw["last"]["XYZ"]
         self.assertEqual(result(raw,"XYZ",self.t,-1)["status"],"unpaired")
+
+    def test_spread_can_reverse_midpoint_direction(self):
+        def pair(i,p):
+            def q(v):
+                return {"bp":v-.04, "ap":v+.04, "bs":1, "as":1,
+                        "t":(self.t+i*MIN-timedelta(seconds=1)).isoformat()}
+            return dict(SPY=q(100),XYZ=q(p))
+        raw = dict(first=pair(50,100),last=pair(80,99.99))
+        row = result(raw,"XYZ",self.t,-1)
+        self.assertTrue(row["direction_correct"])
+        self.assertLess(row["low"],row["price_gap_pp"])
+        self.assertGreater(row["high"],0)
+        self.assertEqual(row["rule_pp"],0)
+
+    def test_reader_does_not_fetch_or_write(self):
+        from analysis.delayed_news import capture
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp, patch("analysis.delayed_news.utc_now",return_value=self.t+96*MIN):
+            root = Path(tmp)
+            self.assertEqual(capture(None,"XYZ",self.t,-1,root)["status"],"awaiting quotes")
+            self.assertEqual(list(root.iterdir()),[])

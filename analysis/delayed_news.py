@@ -35,16 +35,24 @@ def result(raw, symbol, t, x):
             return (quote["ap"]+quote["bp"])/2
         return mid("last")/mid("first")
     gross = 100*(growth(symbol)-growth("SPY"))
+    def crossed(name):
+        return raw["last"][name]["bp"]/raw["first"][name]["ap"]
+    def favorable(name):
+        return raw["last"][name]["ap"]/raw["first"][name]["bp"]
     return dict(status="measured",stock_net_pp=net,rule_pp=net if x>0 else 0.,
+                low=100*(crossed(symbol)-favorable("SPY")),
+                high=100*(favorable(symbol)-crossed("SPY")),
                 price_gap_pp=gross, direction_correct=x*gross>0 if x and gross else None)
 
 
-def capture(market, symbol, t, x):
+def capture(market, symbol, t, x, root=Path(".")):
     entry, end = t+50*MIN, t+80*MIN
     now = utc_now()
     if now < end+16*MIN:
         return dict(status="pending", due=(end+16*MIN).isoformat())
-    path = ROOT/(symbol+t.strftime("-%Y%m%d-%H%M.json"))
+    path = root/ROOT/(symbol+t.strftime("-%Y%m%d-%H%M.json"))
+    if not path.exists() and market is None:
+        return dict(status="awaiting quotes")
     if not path.exists():
         raw = dict(first=latest(market,entry,[symbol]), last=latest(market,end,[symbol]))
         publish(path,dict(symbol=symbol,start=t.isoformat(),checked=now.isoformat(),raw=raw))
@@ -55,19 +63,25 @@ def capture(market, symbol, t, x):
     return result(saved["raw"],symbol,t,x)
 
 
-def prospective(market):
-    call = load(ROOT/"call.json")
+def assessment(root, market=None):
+    call = load(root/ROOT/"call.json")
     if digest(call)!=PIN:
         raise ValueError("Changed prediction")
     s = call["symbol"]
-    pair = selection(Path.cwd(),Settings.from_env().database_path)[s]
+    pair = call["pair"]
+    if market is not None and selection(root,Settings.from_env().database_path)[s]!=pair:
+        raise ValueError("Changed receipt")
     t = parse_timestamp(pair["trader"])
     x = signal(call["raw"],s,t)
-    if (pair!=call["pair"] or not t+22*MIN<=parse_timestamp(call["checked"])<t+50*MIN
+    if (parse_timestamp(call["checked"])>utc_now() or not t+22*MIN<=parse_timestamp(call["checked"])<t+50*MIN
             or call["pick"]!=("NVDA" if x>0 else "SPY") or call["initial_pp"]!=x):
         raise ValueError("Invalid call")
-    row = capture(market,s,t,x)
-    print(s,x,call["pick"],row,flush=True)
+    return call, capture(market,s,t,x,root)
+
+
+def prospective(market):
+    call, row = assessment(Path.cwd(),market)
+    print(call["symbol"],call["initial_pp"],call["pick"],row,flush=True)
     return row
 
 

@@ -120,6 +120,34 @@ def coverage_rows(root, now_day):
             for cutoff,item in sorted(polls.items(), reverse=True)]
 
 
+def delayed_news_panel(root):
+    from analysis.delayed_news import assessment, ROOT, MIN
+
+    if not (root/ROOT/"call.json").exists():
+        return
+    with st.expander("News forecast · NVDA vs SPY · 30 minutes"):
+        try:
+            call, row = assessment(root)
+            due = parse_timestamp(call["end"]) + 16*MIN
+            st.write(f"**Prediction · {call['pick']} ahead** · Recorded {local_time(call['checked'])}")
+            st.caption(f"NVDA minus SPY over the first five full minutes after receipt was {call['initial_pp']:+.3f} pp. "
+                       f"Research only. Window from {local_time(call['entry'])} to {local_time(call['end'])}.")
+            if row["status"] == "pending":
+                st.caption("Score after " + local_time(due.isoformat()))
+            elif row["status"] == "measured":
+                verdict = {True:"Correct", False:"Missed", None:"Tie"}[row["direction_correct"]]
+                st.write(f"{verdict} at midpoints · NVDA minus SPY {row['price_gap_pp']:+.3f} pp")
+                st.caption(f"Bid-ask range {row['low']:+.3f} to {row['high']:+.3f} pp. "
+                           f"NVDA after crossing the spread and paying 0.10% per fill vs SPY midpoints {row['stock_net_pp']:+.3f} pp. "
+                           "Choosing SPY matches the benchmark by definition.")
+                if row["low"] <= 0 <= row["high"]:
+                    st.caption("The quote range includes zero, so the direction is uncertain.")
+            else:
+                st.caption("No qualifying quote pair." if row["status"]=="unpaired" else "Awaiting archived quotes.")
+        except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
+            st.warning("Unable to verify the news forecast.")
+
+
 def forecast_table(root):
     st.subheader("Upcoming and scored forecasts")
     st.caption("Research only · The table uses the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
@@ -151,6 +179,7 @@ def forecast_table(root):
                          hide_index=True)
             st.caption("Each stock has equal initial weight. These are components of one forecast.")
 
+    delayed_news_panel(root)
     with st.expander("Adaptive forecast · QQQ vs SPY · 21 sessions"):
         try:
             from analysis.relative_call import snapshot as adaptive_snapshot
