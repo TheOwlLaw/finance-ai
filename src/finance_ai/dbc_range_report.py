@@ -75,6 +75,11 @@ def render_range(root):
                            Score=round(result["scores"][name],4))
             rows.append(row)
         st.table(rows)
+        st.caption("Historical context for December 29. When DBC led over 126 sessions but fell "
+                   "over the last 21 while SPY rose, the volatility range covered 77 of 79 "
+                   "overlapping starts in the 2017–2026 replay. Only 11 nonoverlapping holds fit. "
+                   "The median range was ±9.94 pp, wider than the current ±6.64 pp. "
+                   "The historical hit rate is not a probability for this forecast.")
         if result:
             st.metric("DBC minus SPY", f"{result['gap']:+.4f} pp")
             st.caption("Lower scores are better. Score equals width plus ten times the distance outside.")

@@ -31,3 +31,27 @@ conditions, not just DBC leadership. Historical coverage does not establish
 a probability for this specific entry. The panels were used in prior research.
 
 Run python -m analysis.dbc_range with the archived panels to reproduce.
+
+## Does coverage hold when the strategy selects DBC?
+
+The same early estimates were applied without refitting. Each row uses
+21 sessions from the next open. Below and above refer to the signed DBC
+minus SPY gap. The final column counts hits across all maximum-size sets
+of nonoverlapping holds, allowing the start dates to vary.
+
+| Prior-close condition | Range | Below | Inside | Above | Disjoint hits |
+| --- | --- | ---: | ---: | ---: | ---: |
+| DBC selected | Fixed | 81 | 321 | 96 | 11–22 of 29 |
+| DBC selected | Volatility | 33 | 426 | 39 | 18–27 of 29 |
+| December 29 setup | Fixed | 12 | 56 | 11 | 7–9 of 11 |
+| December 29 setup | Volatility | 0 | 77 | 2 | 10–11 of 11 |
+
+The narrower sample requires DBC to lead the 126-session ranking while
+falling over 21 sessions as SPY rises. Just 15 of those 79 volatility
+half-widths were at or below the registered 6.6448 points. The median was
+9.94 points. Across disjoint sets, average fixed minus volatility interval
+loss ranged from −4.77 to +8.93. Either method could win depending on
+the dates. Do not infer a 77/79 chance of coverage at the current width.
+
+Run python -m analysis.dbc_range_selection to reproduce the conditional
+results. This diagnostic leaves both registered forecasts unchanged.

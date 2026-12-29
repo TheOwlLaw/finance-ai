@@ -60,3 +60,12 @@ class ForwardRange(TestCase):
             clients.assert_called_once()
             with self.assertRaises(ValueError):
                 report.read(root,report.DUE-timedelta(seconds=1))
+
+
+class ConditionalRange(TestCase):
+    def test_overlap_and_inclusive_boundaries(self):
+        from analysis.dbc_range_selection import coverage
+        rows = [dict(entry=i,end=i+20,vol=1,gap=g)
+                for i,g in [(0,-2),(1,1),(22,-1),(43,2)]]
+        self.assertEqual(coverage(rows,lambda x:x),
+                         dict(total=4,below=1,above=1,inside=2,disjoint=3,inside_range=(1,2)))
