@@ -131,7 +131,7 @@ def render(database: Path, project_root=None):
         with st.expander("Reported purchases vs sales"):
             render_sales_pair(project_root)
         with st.expander("Additional purchase headlines • Disclosed by"):
-            from analysis.disclosed_purchases import coverage as disclosed_coverage
+            from analysis.disclosed_purchases import coverage as disclosed_coverage, overlaps
             from .timeutils import utc_now as checked_now
             st.caption("Secondary reports only. A headline cannot verify ownership or the trade date. "
                        "These reports cannot trigger orders.")
@@ -205,6 +205,12 @@ def render(database: Path, project_root=None):
                         st.caption("No new reports yet to measure delivery speed.")
                 if extra:
                     st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names.")
+                    try:
+                        archive = reports(database,purchase) + reports(database,suffix_purchase)
+                        extra = overlaps(extra,archive)
+                        st.caption("Prior coverage compares the same ticker in the main collector during the seven days before receipt. Matching names and times suggest repeated coverage. Headlines alone cannot identify a transaction.")
+                    except (sqlite3.Error,OSError,ValueError,TypeError,KeyError):
+                        st.caption("Prior ticker coverage unavailable.")
                     st.dataframe(extra,hide_index=True,column_config={"source":st.column_config.LinkColumn("Source",display_text="Read")})
                 else:
                     st.caption("No matching reports recorded.")

@@ -46,3 +46,22 @@ class Disclosed(TestCase):
             self.assertEqual(stats["timely"],1)
             self.assertEqual(stats["missing"],1)
             self.assertEqual(d.coverage(root,d.END+d.timedelta(days=1))[1]["missing"],8)
+
+    def test_prior_coverage_requires_earlier_receipt_and_exact_timestamp(self):
+        seen = d.END-d.timedelta(days=1)
+        pub = seen-d.timedelta(days=2)
+        row = dict(symbol="ABC",reported_name="Rep. Jane Doe",published=pub,received=seen)
+        def prior(age,name="Rep. Jane Doe",seconds=0):
+            return dict(symbol="ABC",speaker=name,observed=(seen-d.timedelta(days=age)).isoformat(),
+                        published=(pub+d.timedelta(seconds=seconds)).isoformat())
+        archive = [prior(0),prior(-1),prior(8)]
+        def label():
+            return d.overlaps([row],archive)[0]["prior_coverage"]
+        self.assertEqual(label(),"No earlier ticker match")
+        archive.append(prior(1,"Rep. John Doe"))
+        self.assertEqual(label(),"Different name")
+        archive.append(prior(1,seconds=1))
+        self.assertEqual(label(),"Same name only")
+        archive.append(prior(1))
+        self.assertEqual(label(),"Same name and publication time")
+        self.assertNotIn("prior_coverage",row)

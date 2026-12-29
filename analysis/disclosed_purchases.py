@@ -23,6 +23,28 @@ def match(title):
     return purchase(changed) or suffix_purchase(changed)
 
 
+def overlaps(rows, archive):
+    """Classify prior collector coverage at receipt, without inferring transaction IDs."""
+    result = []
+    for row in rows:
+        matches = []
+        for prior in archive:
+            if prior["symbol"] != row["symbol"]:
+                continue
+            seen = parse_timestamp(prior["observed"])
+            if not row["received"]-timedelta(days=7) <= seen < row["received"]:
+                continue
+            same = prior["speaker"].casefold() == row["reported_name"].casefold()
+            published = parse_timestamp(prior["published"])
+            rank = 2 if same and published == row["published"] else int(same)
+            matches.append(rank)
+        best = max(matches,default=-1)
+        label = {2:"Same name and publication time",1:"Same name only",
+                 0:"Different name",-1:"No earlier ticker match"}[best]
+        result.append(dict(row,prior_coverage=label))
+    return result
+
+
 def hourly(root,now):
     if now>=END:
         return
