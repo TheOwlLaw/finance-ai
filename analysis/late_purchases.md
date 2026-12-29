@@ -105,3 +105,19 @@ gap versus SPY and subtract it from the original stock gap. The residual
 includes stock trading costs. Missing required fund quotes suppress
 the secondary estimate only. A positive residual cannot establish a
 causal effect from one group of headlines.
+
+### Historical tracking check
+
+Run `python -m analysis.disclosed_tracking` with the frozen local snapshot.
+Use all 12 names at equal weights and compare open-to-close adjusted
+returns before costs. Recompute matches using only the prior 21 returns
+each day. From June 30 through December 28, 2026 the mean absolute
+basket error was 0.500 percentage points for SPY and 0.528 for the funds.
+The funds were closer on 57 of 126 sessions and had lower mean error in
+three of six consecutive 21-session blocks.
+
+Applying the fixed December 29 matches retrospectively to the 126
+sessions before their 22-price selection window gave 0.524 points for
+SPY and 0.562 for funds. Those matches use later information. Both
+checks use today's basket membership and neither estimates trading
+profits. Retain SPY as primary. Sector differences are descriptive.

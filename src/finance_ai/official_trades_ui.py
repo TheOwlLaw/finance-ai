@@ -152,6 +152,9 @@ def render(database: Path, project_root=None):
                         st.caption("Sector funds matched by 21 daily moves relative to SPY before entry. "
                                    "These are statistical matches, not industry classifications.")
                         st.caption(" · ".join(f"{s} / {f}" for s,f in sector["picks"].items()))
+                        st.caption("SPY remains the primary benchmark. From June 30 through December 28, "
+                                   "daily sector matches tracked this basket more closely on 57 of 126 days. "
+                                   "Average absolute intraday error was 0.528 pp for sector funds and 0.500 pp for SPY.")
                         if sector["status"]=="measured":
                             st.caption(f"Matched funds vs SPY {sector['peer_pp']:+.3f} pp. "
                                        f"Stocks after costs vs fund midpoints {sector['residual_pp']:+.3f} pp. "
