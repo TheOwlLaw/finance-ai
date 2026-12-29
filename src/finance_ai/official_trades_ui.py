@@ -88,6 +88,25 @@ def render(database: Path, project_root=None):
                     st.write("Dec 29, 1:15 to 2:50 PM Central | Apple and Alphabet vs SPY | "+result["status"])
                     if result["status"]=="measured":
                         st.metric("Difference after modeled costs",f"{result['gap_pp']:+.3f} pp")
+                    from analysis.named_controls import report as control_history
+                    try:
+                        stats = control_history(project_root,result.get("gap_pp"))
+                    except (OSError,ValueError,TypeError,KeyError):
+                        st.caption("Historical quote comparison unavailable.")
+                    else:
+                        st.write(f"Same afternoon window on {stats['paired']} of {stats['total']} previous full sessions. "
+                                 f"The pair beat SPY {stats['wins']} times and averaged {stats['avg']:+.3f} pp versus SPY.")
+                        st.caption(f"Before spreads and costs, the pair beat SPY {stats['gross_wins']} times "
+                                   f"and averaged {stats['gross_avg']:+.3f} pp versus SPY.")
+                        if "lower" in stats:
+                            st.write(f"Today's result exceeded {stats['lower']} of {stats['paired']} prior results. "
+                                     f"Difference from the historical mean {stats['above_mean_pp']:+.3f} pp.")
+                        for label,k in [("Apple and GOOG","alternate"),("QQQ","tech")]:
+                            comp = stats[k]
+                            if comp["count"]:
+                                st.caption(f"Apple and GOOGL minus {label} averaged {comp['difference']:+.3f} pp "
+                                           f"across {comp['count']} matched sessions.")
+                        st.caption("Stock and QQQ returns use the ask to buy, the bid to sell and 0.10% costs each way. SPY uses midpoints without costs. Prior days can include other news. One observation cannot establish a news effect.")
             except (OSError,ValueError,KeyError,TypeError,sqlite3.Error):
                 st.caption("Unable to verify headline data.")
         with st.expander("Which search finds purchase reports sooner?", expanded=True):
