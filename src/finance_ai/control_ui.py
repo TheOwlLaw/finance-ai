@@ -768,6 +768,20 @@ def panel(path, root):
                     st.caption("No additional matches.")
             except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
                 st.caption("News receipt archive unavailable.")
+    if (root/"research_runs/disclosed-outcome-v1/interim-1700.json").exists():
+        with st.expander("Reported purchases by a public official · December 29 interim replay"):
+            try:
+                from analysis.disclosed_interim import report as interim
+                data = interim(root)
+                st.caption("Retrospective simulation from 8:37 to 11 a.m. Central using purchase headlines about one official. The original closing study is separate. No paper orders.")
+                st.write(f"**{data['original']:+.4f} pp vs SPY midpoints** · "
+                         f"{data['matched']:+.4f} pp vs buying and selling SPY with the same fee rate.")
+                parts = data["parts"]
+                st.caption(f"Contributions in percentage points · Stocks {parts['stocks']:+.4f}, cash {parts['cash']:+.4f}, spread {parts['spread']:+.4f}, modeled fees {parts['fees']:+.4f}.")
+                st.dataframe(pd.DataFrame(data["rows"]).round(4),hide_index=True,width="stretch")
+                st.caption("Each slot carries 1/12 weight. Failed entry checks leave cash. Sector ETFs were matched by prior co-movement before the open. References use midpoints. Simulated trades cross the spread and pay 0.10% per fill.")
+            except (OSError,ValueError,KeyError,TypeError):
+                st.caption("Interim disclosure comparison unavailable.")
     if (root/"research_runs/headline-tags-v1/nvda-peer-audit.json").exists():
         with st.expander("NVIDIA news vs chip peers · December 29"):
             st.caption("Direct means NVIDIA was tagged. Outside means the headline mentioned NVIDIA without a watchlist ticker tag.")
