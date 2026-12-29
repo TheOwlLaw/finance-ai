@@ -94,7 +94,9 @@ def report(root,online=False):
         veto = any(p["rotation"]!=p["filtered"] for p in calls)
         win = all(x["filtered"]>max(x["rotation"],x["benchmark"]) for x in scores.values())
         status = "passed" if veto and win else "failed" if veto else "no veto"
-    return dict(status=status,completed=len(rows),calls=calls,scores=scores)
+    from analysis.breadth_turnover import held
+    turnover = {str(f):held(rows,f) for f in (10,30)} if rows else {}
+    return dict(status=status,completed=len(rows),calls=calls,scores=scores,turnover=turnover)
 
 
 if __name__=="__main__":

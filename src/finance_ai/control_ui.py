@@ -688,6 +688,10 @@ def panel(path, root):
                 st.caption("Compounded returns (%). The registered benchmark buys and sells SPY every 21 sessions. SPY held charges one entry and one exit across the full period and is shown separately.")
                 st.dataframe([{"Cost (bps)":fee,**{k:round(v,3) for k,v in vals.items()}}
                               for fee,vals in study["scores"].items()],hide_index=True,width="stretch")
+                st.caption("Additional comparison using the paper trader's holding rule. Keep unchanged positions and charge a final sale. This comparison does not affect the registered result.")
+                st.dataframe([{"Cost (bps)":fee,"Strategy":name,"Return (%)":round(ret,3),"Fills":fills}
+                              for fee,results in study["turnover"].items()
+                              for name,(ret,fills) in results.items()],hide_index=True,width="stretch")
         except (OSError,KeyError,ValueError,TypeError):
             st.caption("Unable to verify commodity research records.")
     watch = root/"research_runs/dbc-bid-watch"
