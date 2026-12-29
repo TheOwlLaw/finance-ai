@@ -104,6 +104,12 @@ def refresh_all():
             sector_purchases(Path.cwd(), SectorSettings.from_env().database_path, True)
         except Exception as exc:
             print(now.isoformat(), "purchase sectors", type(exc).__name__, flush=True)
+    if os.name == "nt":
+        try:
+            from finance_ai.trial_qqq import refresh as refresh_qqq
+            refresh_qqq(Path.cwd())
+        except Exception as exc:
+            print(now.isoformat(), "QQQ reference", type(exc).__name__, flush=True)
     # Allow a week to retrieve missing prices. Session registration still
     # closes before each open, even when the scorer resumes after downtime.
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()

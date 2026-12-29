@@ -326,6 +326,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             st.line_chart(frame,x='Time',y=['Momentum','SPY control'],y_label='Virtual equity ($)',height=280)
         else:
             st.info('The comparison chart starts with the first valued paper positions. Each allocation begins with $100.')
+        with st.expander("Shared-period returns vs SPY and QQQ"):
+            render_qqq(root, snapshot)
         if measured and report.get('entry_comparison'):
             entry = report['entry_comparison']
             gap = report['first_fill_skew_seconds']
@@ -1062,3 +1064,30 @@ def render(database_path: Path, project_root: Path):
     event_gate_panel(database_path)
     from .world_news_report import render_pairs
     render_pairs(Path(project_root), database_path)
+
+
+def render_qqq(root, snapshot):
+    from .trial_qqq import series
+    from .timeutils import utc_now
+    st.caption("Starts at the first shared paper valuation. Each day uses the last recorded "
+               "valuation after the session is over. QQQ uses historical SIP midpoints without "
+               "fees, dividends or split adjustments. It is a price reference only. "
+               "The SPY paper account remains the primary comparison.")
+    try:
+        points, missing = series(root, snapshot, utc_now())
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        st.warning("Unable to verify the QQQ comparison.")
+        return
+    if missing:
+        st.caption(f"{missing} reference points unavailable. Missing prices are never substituted.")
+    if len(points) < 2:
+        st.info("Waiting for the first shared valuation and a later session mark. Updates after 4:16 p.m. Eastern.")
+        return
+    latest = points[-1]
+    st.caption("From "+local_time(points[0]["time"])+" through "+local_time(latest["time"]))
+    left, right = st.columns(2)
+    for column, symbol in ((left,"SPY"),(right,"QQQ")):
+        column.metric("Momentum vs "+symbol, f"{latest['Momentum']-latest[symbol]:+.2f} pp")
+    frame = pd.DataFrame(points)
+    frame["Time"] = pd.to_datetime(frame["time"],utc=True).dt.tz_convert(LOCAL)
+    st.line_chart(frame,x="Time",y=["Momentum","SPY","QQQ"],y_label="Return (%)",height=260)

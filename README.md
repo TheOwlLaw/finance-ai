@@ -139,3 +139,24 @@ The report checks all recorded event versions for matching title text in the 24 
 On the Paper trial page, expand World news and select **Compare with the trader's recorded headlines**. The full-polling count includes only unmatched titles whose 15-minute follow-up had a successful, nonempty Breaking World News search finish in each five-minute interval. Searches must start and finish inside the follow-up. This checks collection activity without assuming that any particular article was available.
 
 Run `python -m analysis.world_news_screen` for a separate live comparison of the standard and one-hour RSS searches. It samples the standard search first, deduplicates fresh titles, and applies the local mapping, impact and direction rules at receipt. Rejection counts can overlap. This diagnostic skips liquidity checks, writes nothing to the paired study, and cannot submit orders. A single snapshot cannot establish which search is better.
+
+### QQQ as a secondary price reference
+
+On the Paper trial page, expand **Shared-period returns vs SPY and QQQ**.
+All three series start at zero at the first shared paper valuation. The
+strategy and SPY use their recorded equity at each observation. QQQ uses
+a consolidated historical midpoint at the same timestamp with the trial's
+age and spread limits. No QQQ order is sent for this comparison.
+
+The local monitor checks for completed sessions after 4:16 p.m. Eastern
+and uses the last recorded valuation for each day. The last observation
+may precede the close. An unavailable initial quote prevents the series
+from starting. Missing later points are counted and omitted. The reference
+excludes fees, dividends and split adjustments. It cannot measure total
+return across a split. The primary SPY trial still measures performance
+from initial capital including modeled costs.
+
+The forecast worker checks this reference when running on Windows.
+For an existing worker started before this feature, run
+`python -m finance_ai.trial_qqq --watch` from the project root. The
+separate collector checks every 15 minutes until April 2, 2027 UTC.
