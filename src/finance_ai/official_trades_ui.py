@@ -159,6 +159,7 @@ def render(database: Path, project_root=None):
                             st.caption(f"The December 29 gap exceeded {lower} of 21 earlier daily gaps.")
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Historical quote comparison unavailable.")
+                    render_disclosed_trend(project_root)
                     try:
                         from analysis.disclosed_costs import history as prior_costs, forward as current_costs
                         def breakdown(period,parts):
@@ -546,3 +547,22 @@ def render(database: Path, project_root=None):
                     "[House guidance](https://ethics.house.gov/financial-disclosure/) · "
                     "[Senate disclosure guidance](https://www.ethics.senate.gov/public/index.cfm/financialdisclosure)")
         st.caption("Check source access and reuse terms before building a collection adapter. Disclosure delay is not itself evidence of insider trading.")
+
+
+def render_disclosed_trend(root):
+    try:
+        from analysis.disclosed_trend import report
+        rows, paired = report(root)
+    except (OSError,KeyError,TypeError,ValueError,AttributeError):
+        st.caption("Prior trend comparison unavailable.")
+        return
+    st.markdown("**Were the disclosed stocks already beating SPY?**")
+    st.caption("December 29 groups use the 21-session return through December 22. "
+               "Earlier groups reset at each prior close. Gaps compare intraday returns "
+               "with SPY using the same quote and cash rules as the full basket.")
+    st.dataframe(rows,hide_index=True)
+    if paired["days"]:
+        st.caption(f"On {paired['days']} earlier days with both groups measured, prior leaders "
+                   f"beat the other group {paired['wins']} times. Their average difference was "
+                   f"{paired['gap']:+.3f} pp. The stock list was chosen later, so this comparison "
+                   "cannot establish a disclosure effect.")
