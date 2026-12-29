@@ -55,3 +55,18 @@ class RecapTests(TestCase):
         result, = ConservativeEventClassifier().classify(event, 99, now, ResearchPolicy())
         self.assertEqual(result.label, DecisionLabel.NO_ACTION)
         self.assertTrue(any("confirmed action" in r for r in result.gate_reasons))
+
+    def test_conditions_and_denials_are_not_confirmed_actions(self):
+        now = utc_now()
+        for title in ("Unexpected halt to talks unless sanctions lifted",
+                      "Emergency tariffs effective only if talks fail",
+                      "Unexpected tariff decision not yet approved",
+                      "No final decision on emergency tariffs",
+                      "Emergency tariffs effective immediately if approved"):
+            event = Event("test", "news", "one", "https://example.org/news",
+                          title, "", now, now, now, now, now, "hash",
+                          SourceAuthority.SECONDARY_NEWS,
+                          (Exposure("trade_tariffs", "XLI", "trade"),))
+            result, = ConservativeEventClassifier().classify(event, 99, now, ResearchPolicy())
+            self.assertEqual(result.label, DecisionLabel.NO_ACTION, title)
+            self.assertTrue(any("confirmed action" in r for r in result.gate_reasons), title)

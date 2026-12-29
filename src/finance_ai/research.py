@@ -126,7 +126,7 @@ def surprise_evidence(text: str) -> bool:
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v9"
+    version = "conservative-rules-v10"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -169,6 +169,15 @@ class ConservativeEventClassifier:
             # Urgency cannot also be the sole evidence that an action occurred.
             action_hits = [word for word in action_hits if word not in {"emergency", "immediately", "unexpected"}
                            and re.search(r"\b" + re.escape(word) + r"\b", text, re.I)]
+            # Urgent reporting can describe a condition or a denied action.
+            # Keep this veto separate from evidence of surprise.
+            conditional = re.search(
+                r"\b(?:unless|only if|if approved|if enacted|if imposed|if implemented|"
+                r"if (?:new )?(?:sanctions|tariffs?)|no (?:final )?decision|"
+                r"not (?:yet )?(?:approved|effective|implemented|imposed))\b",
+                text, re.I)
+            if conditional:
+                tentative_hits.append(conditional.group())
         confirmed = (bool(action_hits) or official_publication) and not tentative_hits
         novelty_supported = surprise_hits or (
             event.timing is EventTiming.UNSCHEDULED
