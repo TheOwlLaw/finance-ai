@@ -1043,6 +1043,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
+    with st.expander("December 29 · DBC vs SPY risk forecast"):
+        from analysis.spy_early_risk import report as early_risk
+        st.caption("Chance that returns differ by at least one percentage point in either direction from 9:35 a.m. to 3:50 p.m. Eastern. Adjusted minute prices exclude execution costs.")
+        try:
+            risk = early_risk(Path(project_root),utc_now())
+            left,right = st.columns(2)
+            left.metric("With early SPY move",f"{risk['p']:.1%}")
+            right.metric("Historical baseline",f"{risk['baseline']:.1%}")
+            if risk["status"]=="measured":
+                st.write(f"DBC minus SPY was {risk['gap']:+.3f} pp. Threshold {'reached' if risk['event'] else 'not reached'}.")
+                st.caption(f"Squared probability error was {risk['model_error']:.4f} for the model and {risk['baseline_error']:.4f} for the baseline. Lower is better. One session cannot establish accuracy.")
+            else:
+                st.caption("Scoring starts after 4:07 p.m. Eastern on December 29, 2026. Status is "+risk["status"]+".")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.caption("Verified forecast or measurement unavailable.")
     with st.expander("First 21 sessions · DBC vs SPY"):
         from analysis.trial_first_close import reference
         st.caption("December 29 to January 28 · Momentum selected DBC. Requiring stronger overnight and regular-session returns selected SPY. This reuses the two paper allocations.")

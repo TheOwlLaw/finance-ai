@@ -60,3 +60,12 @@ $end = [datetime]::new(2027,1,5,21,16,0,[DateTimeKind]::Utc)
 Assert-StatementStatus disclosed_outcome $end outside_study
 Assert-StatementStatus disclosed_hold $end.AddDays(7) outside_study
 if ($script:launches -ne 7) { throw 'Unexpected disclosed worker count' }
+$riskStart = [datetime]::new(2026,12,29,11,35,0,[DateTimeKind]::Utc)
+Assert-StatementStatus spy_early_risk $now outside_study
+$script:command = 'python -m analysis.spy_early_risk --watch'
+Assert-StatementStatus spy_early_risk $riskStart already_running
+$script:command = ''
+Assert-StatementStatus spy_early_risk $riskStart started
+$script:savedName = 'bars.json'
+Assert-StatementStatus spy_early_risk $riskStart.AddMinutes(6) archived
+Assert-StatementStatus spy_early_risk $riskStart.AddDays(2) outside_study

@@ -106,10 +106,17 @@ function Get-FinanceSecGuidanceStatus([datetime]$now) {
     return 'started'
 }
 
-function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold')]$module) {
+function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk')]$module) {
     $start = [datetime]::new(2026,12,29,10,15,0,[DateTimeKind]::Utc)
     $stop = $start.AddDays(1)
     $archive = $null
+    $folder = 'disclosed-outcome-v1'
+    if ($module -eq 'spy_early_risk') {
+        $start = [datetime]::new(2026,12,29,11,35,0,[DateTimeKind]::Utc)
+        $stop = [datetime]::new(2026,12,30,21,7,0,[DateTimeKind]::Utc)
+        $folder = 'spy-early-risk-v1'
+        $archive = 'bars.json'
+    }
     if ($module -eq 'disclosed_outcome') {
         $stop = [datetime]::new(2027,1,5,21,16,0,[DateTimeKind]::Utc)
         $archive = 'quotes.json'
@@ -127,7 +134,7 @@ function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pair
     }
     if ($now -lt $start -or $now -ge $stop) { return 'outside_study' }
     if (!(Test-Path -LiteralPath (Join-Path $financeRoot "analysis/$module.py"))) { return 'unavailable' }
-    if ($archive -and (Test-Path -LiteralPath (Join-Path $financeRoot "research_runs/disclosed-outcome-v1/$archive") -PathType Leaf)) {
+    if ($archive -and (Test-Path -LiteralPath (Join-Path $financeRoot "research_runs/$folder/$archive") -PathType Leaf)) {
         return 'archived'
     }
     $suffix = '\s+--watch\s*$'
@@ -156,7 +163,7 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     catch { $forecast.sec_earnings = 'error' }
     try { $forecast.sec_guidance = Get-FinanceSecGuidanceStatus $now }
     catch { $forecast.sec_guidance = 'error' }
-    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold')) {
+    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk')) {
         try { $forecast[$module] = Get-FinanceStudyStatus $now $module }
         catch { $forecast[$module] = 'error' }
     }

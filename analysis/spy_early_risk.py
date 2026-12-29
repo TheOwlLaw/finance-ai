@@ -83,6 +83,22 @@ def register_or_score(root):
             raise ValueError("Registration unavailable")
         baseline,p = forecast(rows,flag)
         publish(path,dict(days=days,raw=raw,flag=flag,history=list(map(list,rows)),baseline=baseline,p=p,at=now.isoformat()))
+    print(report(root,utc_now(),market))
+
+
+def measure(call,raw,start,end):
+    gap = relative(index(raw),start,end,"o")
+    event = abs(gap)>=1-1e-12
+    return dict(gap=gap,event=event,baseline_error=(call["baseline"]-event)**2,
+                model_error=(call["p"]-event)**2)
+
+
+def report(root,now,market=None):
+    from finance_ai.timeutils import parse_timestamp
+    from analysis.forecast_watch import publish
+    path = root/"research_runs/spy-early-risk-v1/call.json"
+    start = parse_timestamp("2026-12-29T14:35Z")
+    end = parse_timestamp("2026-12-29T20:50Z")
     from hashlib import sha256
     if sha256(path.read_bytes()).hexdigest()!="35088474ab484057058fa53757b51ff8d37eaddacea7543352250be78108374a":
         raise ValueError("Unexpected December 29 registration")
@@ -90,16 +106,25 @@ def register_or_score(root):
     if (not start-189*MIN<=parse_timestamp(call["at"])<start or
             forecast(call["history"],call["flag"])!=(call["baseline"],call["p"])):
         raise ValueError("Invalid forecast")
-    print(call["at"],call["baseline"],call["p"])
-    if utc_now()<end+17*MIN:
-        return
+    result = dict(p=call["p"],baseline=call["baseline"],at=call["at"])
+    due = end+17*MIN
+    if now<parse_timestamp(call["at"]):
+        raise ValueError("Future forecast")
+    if now<due:
+        return dict(result,status="pending")
     out = path.with_name("bars.json")
     if not out.exists():
-        publish(out,market.adjusted_minutes_batch(list(FUNDS),start.isoformat(),(end+MIN).isoformat()))
-    gap = relative(index(load(out)),start,end,"o")
-    event = abs(gap)>=1-1e-12
-    print(gap,event,{k:(call[k]-event)**2 for k in ("baseline","p")})
-
+        if market is None:
+            return dict(result,status="awaiting quotes")
+        if market.feed!="sip":
+            raise ValueError("Expected SIP")
+        raw = market.adjusted_minutes_batch(list(FUNDS),start.isoformat(),(end+MIN).isoformat())
+        measure(call,raw,start,end)
+        publish(out,dict(raw=raw,checked=now.isoformat(),registration=call["at"]))
+    saved = load(out)
+    if saved["registration"]!=call["at"] or not due<=parse_timestamp(saved["checked"])<=now:
+        raise ValueError("Unexpected measurement")
+    return dict(result,status="measured",**measure(call,saved["raw"],start,end))
 
 
 def watch():
