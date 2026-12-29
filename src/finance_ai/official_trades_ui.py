@@ -581,16 +581,20 @@ def render_praise_forward(root,database):
         from analysis.praise_coverage import audit
         from .trial_ui import local_sleep_history
         from .timeutils import utc_now
-        checks = audit(database,local_sleep_history(),utc_now())
-        st.dataframe([{"Period":period,"Successful":r["success"],"Other results":r["other"],
+        checks = audit(database,local_sleep_history(),utc_now(),root)
+        st.dataframe([{"Period":period,"Search":source,"Successful":r["success"],"Other results":r["other"],
                        "Covered (%)":round(r["percent"],1),"Uncovered hours":round(r["missed_minutes"]/60,1),
                        "Longest gap (h)":round(r["longest_minutes"]/60,1),
                        "Sleep overlap (h)":None if r["sleep_overlap"] is None else round(r["sleep_overlap"]/60,1)}
-                      for period,r in checks.items() if r],hide_index=True)
+                      for (period,source),r in checks.items() if r],hide_index=True)
         st.caption("Coverage counts publication times followed by a successful targeted search within "
                    "15 minutes, including overnight. Only completed windows count. Other feeds can "
                    "supply stories, and indexing delays can hide them. Sleep records may be incomplete.")
-        if checks["Study"] is None:
+        if ("Past seven days","Independent") in checks:
+            st.caption("The latest full hour ends 15 minutes ago. The independent archive began "
+                       "December 23. Either combines both search logs and counts overlapping time once. "
+                       "Independent receipts are for comparison only. Only trader reports enter this study.")
+        if checks[("Study","Trader")] is None:
             st.caption("The first study coverage window ends December 29 at 09:30 UTC.")
     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
         st.caption("Targeted search coverage unavailable.")
