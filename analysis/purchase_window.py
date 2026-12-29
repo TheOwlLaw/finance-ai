@@ -42,7 +42,7 @@ def summary(groups, omit=None):
                 low=min(fixed), high=max(fixed))
 
 
-def run():
+def sample():
     rows = [r for r in reports(Settings.from_env().database_path,purchase)
             if "2026-12-16" <= r["observed"][:10] < "2026-12-24"]
     key = digest([PURCHASE_POLICY,sorted((r["observed"],r["published"],r["symbol"],digest(r["url"])) for r in rows)])
@@ -51,6 +51,11 @@ def run():
     if source["key"] != key:
         raise ValueError("Receipt archive mismatch")
     groups = baskets(rows,source["calendar"])
+    return root, key, source, groups
+
+
+def run():
+    root, key, source, groups = sample()
     prices = {s:daily_prices(v) for s,v in source["raw"].items()}
     print(measure(groups,prices))
     scores = {}
