@@ -58,7 +58,14 @@ def report(records,sign):
         values = sorted(day[i] for day in daily)
         return (mean(values[:-1]),mean(values[1:])) if len(values)>1 else None
     constant = mean(weights)*mean(sector)
-    return dict(weight=mean(weights),constant=constant,timing=after-selection-constant,days=len(days),paired=sum(map(len,days.values())),picks=picks,missed=missed,
+    timing_omissions = []
+    if len(days)>1:
+        for i in range(len(days)):
+            w = weights[:i]+weights[i+1:]
+            v = sector[:i]+sector[i+1:]
+            timing_omissions.append(mean(a*b for a,b in zip(w,v))-mean(w)*mean(v))
+    return dict(omit_timing=(min(timing_omissions),max(timing_omissions)) if timing_omissions else None,
+                weight=mean(weights),constant=constant,timing=after-selection-constant,days=len(days),paired=sum(map(len,days.values())),picks=picks,missed=missed,
                 short=before,late=after,change=change,selection=selection if mixed else None,
                 improved=sum(d[2]>0 for d in daily),worse=sum(d[2]<0 for d in daily),
                 omit_late=omit(1),omit_change=omit(2))

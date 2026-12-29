@@ -17,6 +17,7 @@ class ChipExits(TestCase):
         self.assertEqual(r["weight"],.25)
         self.assertEqual(r["constant"],.125)
         self.assertEqual(r["timing"],.375)
+        self.assertEqual(r["omit_timing"],(0,0))
         self.assertEqual(r["constant"]+r["timing"]+r["selection"],r["late"])
         self.assertEqual(r["omit_change"],(0,2))
         self.assertEqual(report(rows,-1)["selection"],-.25)
