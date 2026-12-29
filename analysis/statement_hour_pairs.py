@@ -19,6 +19,10 @@ def attributed_stock(title,url):
     link = urlsplit(url)
     if link.scheme!="https" or not link.hostname or link.username or link.password:
         return None
+    return stock_wording(title)
+
+
+def stock_wording(title):
     text = " ".join(title.split())
     if text.count(" - ")>1:
         return None
