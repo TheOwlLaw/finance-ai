@@ -18,3 +18,20 @@ Starting with $100, the strategy closed at or below $75 at least once in 26 of 2
 These counts describe overlapping windows, so a single selloff can appear many times. The replay tracks closing values before hypothetical exit costs and continues after threshold crossings to measure unrestrained performance. Actual paper monitoring uses broker marks and can stop earlier. The model does not simulate intraday stops or spreads.
 
 Run python -m analysis.selector_horizon with the local price archives. Each window starts flat, selects from prior closes at the next open, rebalances every 21 sessions and liquidates at the 63rd close. Both passive funds pay the same per-fill costs. Results are exploratory and do not change orders.
+
+## How much does winning depend on QQQ?
+
+The selector beat SPY much less often in trials where SPY finished ahead of QQQ. The benchmark leader is only known after the trial ends. This measures sensitivity to market leadership and cannot guide entry.
+
+| History | Cost per fill | Leader | Median trials | Beat SPY, median (range) | Mean gap vs SPY | Mean gap vs QQQ |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 2018 to 2026 | 0.10% | SPY | 13 | 30.0% (14.3 to 45.5%) | +1.12 pp | +4.05 pp |
+| 2018 to 2026 | 0.10% | QQQ | 20 | 77.3% (66.7 to 94.1%) | +1.56 pp | -2.36 pp |
+| 2018 to 2026 | 0.30% | SPY | 13 | 27.3% (12.5 to 43.8%) | +1.01 pp | +3.93 pp |
+| 2018 to 2026 | 0.30% | QQQ | 20 | 76.2% (63.6 to 90.0%) | +1.34 pp | -2.54 pp |
+| 2008 to 2016 | 0.10% | SPY | 12 | 10.0% (0 to 23.1%) | -0.38 pp | +2.21 pp |
+| 2008 to 2016 | 0.10% | QQQ | 23 | 77.3% (65.2 to 82.6%) | +1.84 pp | -1.50 pp |
+
+Run python -m analysis.selector_leadership with the local price archives. Within each of 63 starting offsets, take disjoint 63-session trials and group by the higher passive return, excluding benchmark ties. Compute the fraction strictly beating SPY and average return differences per group, then take medians across offsets. Different offsets reuse dates. Ranges measure starting-date sensitivity, not statistical confidence.
+
+In recent SPY-led trials the typical schedule had a positive average gap despite winning less than half the time. The average gap ranged from -0.77 to +2.15 percentage points at 0.10% per fill. A few large wins can dominate the result. Keep QQQ alongside SPY in forward comparisons.
