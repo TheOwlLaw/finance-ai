@@ -34,6 +34,14 @@ class EndorsementQuotes(TestCase):
             self.assertFalse((root/eq.BASE).exists())
             clock.return_value = eq.parse_timestamp("2026-12-29T14:30Z")
             self.assertEqual(eq.report(root,None,True)["rows"][0]["Status"],"Pending")
+            earlier = row("2026-12-29T13:59Z")
+            receipts.return_value = [earlier,row()]
+            with patch.object(eq,"measure") as measure:
+                self.assertEqual(eq.report(root,None,True)["conflicts"],1)
+                self.assertEqual(measure.call_args.args[1][0]["identity"],eq.digest(row()))
+            receipts.return_value = [earlier]
+            with self.assertRaises(ValueError):
+                eq.report(root,None)
             receipts.return_value = []
             with self.assertRaises(ValueError):
                 eq.report(root,None)

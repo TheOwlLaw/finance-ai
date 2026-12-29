@@ -56,7 +56,7 @@ def report(root,database,write=False):
     folder = root/BASE
     rows = list(receipts(root,database,now))
     selected = []
-    misses = 0
+    misses = conflicts = 0
     for event,row in candidates(rows,now):
         path = folder/"calls"/(event["end"][:10]+"-"+event["symbol"]+".json")
         start = parse_timestamp(event["start"])
@@ -68,13 +68,19 @@ def report(root,database,write=False):
             misses += int(now>=start)
             continue
         saved = load(path)
-        if (saved["event"]!=event or saved["source"]!=row
-                or not parse_timestamp(event["receipt"])<=parse_timestamp(saved["registered"])<start):
+        frozen = saved["event"]
+        source = saved["source"]
+        registered = parse_timestamp(saved["registered"])
+        if (source not in rows or registered>utc_now()
+                or (frozen,source) not in candidates([source],registered)
+                or frozen["symbol"]!=event["symbol"] or frozen["end"]!=event["end"]
+                or registered>=parse_timestamp(frozen["start"])):
             raise ValueError("Invalid endorsement registration")
-        selected.append(event)
+        conflicts += int(frozen!=event)
+        selected.append(frozen)
     if len(list((folder/"calls").glob("*.json")))!=len(selected):
         raise ValueError("Missing source evidence")
-    return dict(missed=misses,rows=measure(folder/"scores",selected,now,write))
+    return dict(missed=misses,conflicts=conflicts,rows=measure(folder/"scores",selected,now,write))
 
 
 if __name__=="__main__":
@@ -83,7 +89,7 @@ if __name__=="__main__":
     while utc_now()<STOP+timedelta(days=7):
         try:
             data = report(root,database,True)
-            print(utc_now(),len(data["rows"]),"registered",data["missed"],"missed",flush=True)
+            print(utc_now(),len(data["rows"]),"registered",data["missed"],"missed",data["conflicts"],"conflicts",flush=True)
         except Exception as exc:
             if "--watch" not in sys.argv:
                 raise
