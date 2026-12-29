@@ -33,3 +33,29 @@ class SelectorForward(TestCase):
             self.assertEqual(row["vs_qqq"],0)
             with self.assertRaises(ValueError):
                 sf.check(root,now-sf.timedelta(seconds=1))
+
+class ContinuousTests(TestCase):
+    def setUp(self):
+        self.days = list(range(63))
+        self.bars = {s:{i:dict(o=100,c=100) for i in self.days} for s in ("SPY","QQQ","DBC")}
+        self.rows = [dict(start=i,end=i+20,status="scored",target="QQQ",momentum="DBC")
+                     for i in (0,21,42)]
+
+    def test_no_turnover_on_repeat(self):
+        books = sf.continuous(self.days,self.bars,self.rows)
+        self.assertEqual(books["Selector"]["trades"],2)
+        self.assertEqual(books["QQQ"],books["Selector"])
+        self.assertAlmostEqual(books["SPY"]["net"],.999/1.001-1)
+
+    def test_overnight_move_belongs_to_outgoing_position(self):
+        self.bars["QQQ"][21]["o"] = 110
+        self.rows[1]["target"] = "DBC"
+        self.rows[2]["target"] = None
+        result = sf.continuous(self.days,self.bars,self.rows)["Selector"]
+        self.assertEqual(result["trades"],4)
+        self.assertAlmostEqual(result["net"],1.1*(.999/1.001)**2-1)
+
+    def test_missed_window_blocks_combination(self):
+        self.rows[1]["status"] = "missed"
+        with self.assertRaises(ValueError):
+            sf.continuous(self.days,self.bars,self.rows)

@@ -126,13 +126,21 @@ def forecast_table(root):
             st.warning("Unable to verify the adaptive forecast.")
     with st.expander("Three forward tests | 21 daily votes"):
         try:
-            from analysis.selector_forward import check as check_selector
-            selections = check_selector(root,now)
+            from analysis.selector_forward import progress as check_selector
+            selections,books = check_selector(root,now)
             st.dataframe([{"First session":r["start"],"Last session":r["end"],"Status":r["status"],
                            "Pick":r.get("target") or ("Cash" if "target" in r else ""),
                            "vs SPY (pp)":r.get("vs_spy"),"vs QQQ (pp)":r.get("vs_qqq"),
                            "vs momentum (pp)":r.get("vs_momentum")} for r in selections],hide_index=True)
             st.caption("Separate 21-session simulations with 0.10% per fill. Each choice is recorded before the opening bell. The first QQQ period overlaps the rolling selection below. No orders.")
+            completed = next((i for i,r in enumerate(selections) if r["status"]!="scored"),3)
+            st.write(f"Continuous simulation · {21*completed} of 63 sessions scored")
+            if books:
+                st.dataframe([{"Portfolio":key,"End value on $100":round(100*(1+b["net"]),2),
+                               "Gap vs SPY (pp)":round(100*(b["net"]-books["SPY"]["net"]),3),
+                               "Drawdown (%)":round(100*b["drawdown"],2),"Fills":b["trades"]}
+                              for key,b in books.items()],hide_index=True)
+            st.caption("Carries positions overnight and trades only on changes. Each update uses one adjusted price history through the last consecutive scored period, including a modeled sale at its end. A missed selection breaks the series.")
         except (OSError,ValueError,KeyError,TypeError,ArithmeticError,IndexError):
             st.warning("Unable to verify the three forward tests.")
     with st.expander("Rolling strategy selection | QQQ vs SPY and DBC"):

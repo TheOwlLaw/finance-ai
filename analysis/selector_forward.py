@@ -75,8 +75,8 @@ def check(root,now,write=False):
             window = dates[i:i+21]
             if write and now>=due(end) and not result.exists():
                 broker,market = clients()
-                raw = market.daily_bars_batch(strategy["symbols"],start,due(end).isoformat())
-                read_bars(raw,window,strategy)
+                raw = market.daily_bars_batch(strategy["symbols"],dates[399],due(end).isoformat())
+                read_bars(raw,dates[399:i+21],strategy)
                 stamp = parse_timestamp(broker.clock()["timestamp"])
                 if market.feed!="sip" or stamp<due(end) or abs((utc_now()-stamp).total_seconds())>30:
                     raise ValueError("Unverified outcome")
@@ -86,7 +86,7 @@ def check(root,now,write=False):
                 saved = load(result)
                 if saved["source"]!=digest(record) or not due(end)<=parse_timestamp(saved["checked"])<=now:
                     raise ValueError("Invalid outcome date or source")
-                bars = read_bars(saved["raw"],window,strategy)
+                bars = read_bars(saved["raw"],dates[399:i+21],strategy)
                 def net(symbol):
                     return simulate(window,bars,{start:(symbol,False)},10)["base"]["net"]
                 value = net(row["target"])
@@ -96,6 +96,35 @@ def check(root,now,write=False):
                 row["status"] = "awaiting prices"
         rows.append(row)
     return rows[::-1]
+
+
+def continuous(days,bars,rows):
+    """Mark a single account on one adjusted price vintage through the latest scored close."""
+    if (not rows or len(days)!=21*len(rows) or days!=sorted(set(days)) or
+            any(r["status"]!="scored" or r["start"]!=days[21*j] or r["end"]!=days[21*j+20]
+                for j,r in enumerate(rows))):
+        raise ValueError("Missing or mismatched period")
+    books = {}
+    for name,key in (("Selector","target"),("SPY",None),("QQQ",None),("Momentum","momentum")):
+        schedule = {r["start"]:(r[key] if key else name,False) for r in rows}
+        books[name] = simulate(days,bars,schedule,10)["base"]
+    return books
+
+
+def progress(root,now):
+    rows = check(root,now)
+    count = 0
+    for row in rows:
+        if row["status"]!="scored":
+            break
+        count += 1
+    if not count:
+        return rows,None
+    dates,strategy = inputs(root)
+    days = dates[399:399+21*count]
+    path = root/ROOT/(rows[count-1]["start"]+".result.json")
+    bars = read_bars(load(path)["raw"],days,strategy)
+    return rows,continuous(days,bars,rows[:count])
 
 
 if __name__=="__main__":
