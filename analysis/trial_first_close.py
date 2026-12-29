@@ -1,0 +1,106 @@
+"""First-session closing reference from settled paper fills and delayed SIP quotes."""
+from datetime import timedelta
+from math import isfinite
+from pathlib import Path
+from time import sleep
+import sys
+
+from analysis.forecast_watch import publish
+from finance_ai.afternoon_breadth import load
+from finance_ai.config import Settings
+from finance_ai.inventory_quotes import boundary, MissingQuote
+from finance_ai.leadership_forward import stamp
+from finance_ai.paper_trial import TERMINAL
+from finance_ai.storage import Database
+from finance_ai.strategy_experiment import digest
+from finance_ai.timeutils import parse_timestamp, utc_now
+from finance_ai.trial_ledger import calculate_books, read_trial_snapshot
+from finance_ai.trial_qqq import midpoint, DELAY
+
+TRIAL = "momentum-forward-paper-v1"
+ROOT = Path("research_runs/trial-first-close-v1")
+
+
+def reference(root,snapshot,now,market=None):
+    report = snapshot["report"]
+    day = report.get("first_session")
+    if not day:
+        return {"status":"waiting for entry"}
+    calendar = load(root/"research_runs/initial-coverage-calendar.json")
+    if calendar["trial"]!=TRIAL or calendar["armed"]!=report["armed_at"]:
+        raise ValueError("Calendar mismatch")
+    session, = [r for r in calendar["sessions"] if r["date"]==day]
+    at = stamp(session,"close")-timedelta(seconds=5)
+    if now<at+DELAY:
+        return {"status":"waiting for delayed quotes"}
+    plan = snapshot["plan"]
+    fills = []
+    for order in snapshot["orders"]:
+        if order["execution_session"]>day:
+            continue
+        if order["status"] not in TERMINAL:
+            return {"status":"awaiting reconciliation"}
+        if not float(order["filled_qty"]):
+            continue
+        if (order["execution_session"]!=day or order["status"]!="filled" or order["side"]!="buy"
+                or not order["filled_at"] or not stamp(session,"open")<=parse_timestamp(order["filled_at"])<at
+                or not all(isfinite(float(order[k])) and float(order[k])>0 for k in ("filled_qty","filled_avg_price"))):
+            return {"status":"unsupported fill history"}
+        fills.append(order)
+    if len(fills)!=2 or {r["leg"] for r in fills}!={"strategy","control"}:
+        return {"status":"no paired fills"}
+    symbols = {r["leg"]:r["symbol"] for r in fills}
+    if symbols["control"]!="SPY" or symbols["strategy"] not in plan["strategy"]["symbols"]:
+        raise ValueError("Unexpected holdings")
+    books = calculate_books(plan,fills)
+    limits = dict(max_age_seconds=plan["max_quote_age_seconds"],max_spread_bps=plan["max_spread_bps"],
+                  max_skew_seconds=plan["max_mark_skew_seconds"])
+    fields = ("client_order_id","execution_session","leg","symbol","filled_at","filled_qty","filled_avg_price")
+    identity = [{k:r[k] for k in fields} for r in sorted(fills,key=lambda r:r["leg"])]
+    key = digest([TRIAL,report["armed_at"],at.isoformat(),plan,identity,"sip"])
+    path = root/ROOT/(key+".json")
+    if not path.exists() and market is not None:
+        if market.feed!="sip":
+            raise ValueError("Expected SIP")
+        try:
+            quotes = boundary(market,at,limits,sorted(set(symbols.values())))
+        except MissingQuote:
+            return {"status":"missing aligned quotes"}
+        publish(path,dict(key=key,checked=now.isoformat(),quotes=quotes))
+    if not path.exists():
+        return {"status":"awaiting archive"}
+    saved = load(path)
+    if saved["key"]!=key or not at+DELAY<=parse_timestamp(saved["checked"])<=now:
+        raise ValueError("Invalid closing archive")
+    q = saved["quotes"]
+    times = [parse_timestamp(q[s]["time"]) for s in symbols.values()]
+    if (max(times)-min(times)).total_seconds()>limits["max_skew_seconds"]:
+        raise ValueError("Misaligned quotes")
+    equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*midpoint(q[s],at,plan)
+              for leg,s in symbols.items()}
+    return dict(status="measured",session=day,at=at.isoformat(),equity=equity,
+                gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
+
+
+def check(root):
+    from finance_ai.providers.alpaca_data import AlpacaMarketData
+    cfg = Settings.from_env(root)
+    snap = read_trial_snapshot(Database(cfg.database_path),TRIAL)
+    market = AlpacaMarketData(cfg.alpaca_api_key,cfg.alpaca_secret_key,feed="sip")
+    return reference(root,snap,utc_now(),market)
+
+
+if __name__=="__main__":
+    while utc_now()<parse_timestamp("2027-03-20T00:00Z"):
+        try:
+            result = check(Path.cwd())
+            print(utc_now(),result,flush=True)
+            if result["status"]=="measured":
+                break
+        except Exception as exc:
+            if "--watch" not in sys.argv:
+                raise
+            print(utc_now(),type(exc).__name__,flush=True)
+        if "--watch" not in sys.argv:
+            break
+        sleep(600)

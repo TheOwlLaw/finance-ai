@@ -1026,6 +1026,21 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     'vs midpoint (bp)':round(q['mid_bps'],2),'vs bid/ask (bp)':round(q['touch_bps'],2)}
                    for r in reversed(snapshot['orders']) if (q:=r.get('fill_comparison'))]
     costs = execution_costs(snapshot['orders'],report['books'])
+    with st.expander("First session near close · Strategy vs SPY"):
+        from analysis.trial_first_close import reference
+        st.caption("Separate estimate using paired opening fills, remaining cash and modeled entry costs. Delayed consolidated midpoints five seconds before the scheduled close. No exit assumed.")
+        try:
+            estimate = reference(Path(project_root),snapshot,utc_now())
+            if estimate["status"]=="measured":
+                a,b,c = st.columns(3)
+                a.metric("Strategy",f"${estimate['equity']['strategy']:.2f}")
+                b.metric("SPY",f"${estimate['equity']['control']:.2f}")
+                c.metric("Difference",f"{estimate['gap_pp']:+.3f} pp")
+                st.caption("Reference time "+estimate["at"])
+            else:
+                st.caption(estimate["status"].capitalize())
+        except (OSError,ValueError,TypeError,KeyError):
+            st.warning("First-session estimate could not be verified.")
     if any(row['filled'] for row in costs.values()):
         with st.expander("Completed paper orders versus consolidated quotes"):
             from .trial_fill_sip import compare as compare_fills
