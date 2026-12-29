@@ -8,7 +8,7 @@ START = n.parse_timestamp("2026-12-29T16:00Z")
 ROOT = n.ROOT/"remaining"
 
 
-def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE):
+def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE, study_gaps=False):
     t = n.parse_timestamp(pair["trader"])
     ready, entry, end = (t+i*n.MIN for i in (22,50,80))
     if t<begin or end>=finish:
@@ -29,15 +29,31 @@ def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE):
                 reason = f"Missing {name} minute data at {', '.join(missing)} UTC"
                 if not evidence.exists():
                     n.publish(evidence,dict(pair=pair,reason=reason))
+                if not study_gaps:
+                    return dict(row,Status=reason)
+                break
+        else:
+            missing = []
+        if missing:
+            from analysis.news_endpoints import signal
+            try:
+                x = signal(bars,symbol,t)
+            except ValueError:
                 return dict(row,Status=reason)
-        x = n.signal(bars,symbol,t)
-        checked = n.parse_timestamp(broker.clock()["timestamp"])
-        now = n.utc_now()
-        if (abs((now-checked).total_seconds())>30 or not ready<=checked<entry
-                or not ready<=now<entry):
-            raise ValueError("Invalid decision time")
-        n.publish(path,dict(pair=pair,symbol=symbol,bars=bars,checked=checked.isoformat(),
-                            recorded=now.isoformat(),pick=symbol if x>0 else "SPY"))
+            path = path.with_suffix(".endpoints")
+        else:
+            x = n.signal(bars,symbol,t)
+        if not path.exists():
+            checked = n.parse_timestamp(broker.clock()["timestamp"])
+            now = n.utc_now()
+            if (abs((now-checked).total_seconds())>30 or not ready<=checked<entry
+                    or not ready<=now<entry):
+                raise ValueError("Invalid decision time")
+            n.publish(path,dict(pair=pair,symbol=symbol,bars=bars,checked=checked.isoformat(),
+                                recorded=now.isoformat(),pick=symbol if x>0 else "SPY"))
+    alternate = path.with_suffix(".endpoints")
+    if study_gaps and not path.exists() and alternate.exists():
+        path = alternate
     if not path.exists():
         if evidence.exists():
             saved = n.load(evidence)
@@ -48,7 +64,14 @@ def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE):
         return dict(row,Status="Missed" if now>=entry else "Awaiting signal")
     call = n.load(path)
     checked, recorded = (n.parse_timestamp(call[k]) for k in ("checked","recorded"))
-    x = n.signal(call["bars"],symbol,t)
+    if path == alternate:
+        from analysis.news_endpoints import signal
+        if (n.load(evidence)["pair"] != pair or
+                all(len(call["bars"][key]) == 6 for key in (symbol,"SPY"))):
+            raise ValueError("Invalid gap study")
+        x = signal(call["bars"],symbol,t)
+    else:
+        x = n.signal(call["bars"],symbol,t)
     if (call["pair"]!=pair or call["symbol"]!=symbol or call["pick"]!=(symbol if x>0 else "SPY")
             or not ready<=checked<entry or not ready<=recorded<entry or recorded>now
             or abs((checked-recorded).total_seconds())>30):
@@ -60,6 +83,11 @@ def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE):
         row.update({"Correct":score["direction_correct"],"Stock vs SPY (pp)":round(score["price_gap_pp"],4),
                     "Stock net vs SPY (pp)":round(score["stock_net_pp"],4),
                     "Pick net vs SPY (pp)":round(score["rule_pp"],4)})
+    if path == alternate:
+        return {"Ticker":symbol,"Start UTC":row["Start UTC"],"End UTC":row["End UTC"],
+                "Status":"Missed" if now>=entry else "Retrying full series",
+                "Missing data":n.load(evidence)["reason"],
+                **{"Endpoint "+k:v for k,v in row.items() if k not in ("Ticker","Start UTC","End UTC")}}
     return row
 
 

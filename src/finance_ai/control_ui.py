@@ -824,6 +824,8 @@ def panel(path, root):
                     for call in forecasts:
                         if "Signal (pp)" in call:
                             call["Strong lead pick"] = strong_pick(call)
+                    if any("Endpoint Pick" in r for r in forecasts):
+                        st.caption("Endpoint columns track a separate forecast when interior minutes are missing. Both observed endpoints are required. A complete series recovered before entry takes priority. Endpoint results never count in the main scores.")
                     news_selection_panel(forecasts)
                     st.dataframe(pd.DataFrame(forecasts),hide_index=True,width="stretch")
                 if coverage:

@@ -34,7 +34,7 @@ def session(root, database, day, now, sources=None):
     rows = []
     for s,pair in pairs.items():
         try:
-            row = decide(root/BASE/date,s,pair,now,sources,begin=opening,finish=close)
+            row = decide(root/BASE/date,s,pair,now,sources,begin=opening,finish=close,study_gaps=True)
         except (OSError,ValueError,TypeError,KeyError,ArithmeticError) as exc:
             row = {"Ticker":s,"Status":"Unverified "+type(exc).__name__}
         if row:

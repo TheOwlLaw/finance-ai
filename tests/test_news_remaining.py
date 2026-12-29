@@ -51,3 +51,35 @@ class RemainingNewsTests(TestCase):
         row = decide(self.root,"COST",self.pair,self.t+51*n.MIN)
         self.assertIn("Missed",row["Status"])
         self.assertIn("16:06",row["Status"])
+
+    def gap_run(self,minute):
+        now = self.t+minute*n.MIN
+        self.broker.clock.return_value = dict(timestamp=now.isoformat())
+        with patch.object(n,"utc_now",return_value=now):
+            return decide(self.root,"COST",self.pair,now,(self.broker,self.market),study_gaps=True)
+
+    def test_endpoint_score_excluded_from_main(self):
+        from analysis.news_forward import summary
+        del self.market.adjusted_minutes_batch.return_value["COST"][2]
+        self.assertEqual(self.gap_run(22)["Endpoint Pick"],"COST")
+        self.assertEqual(self.gap_run(23)["Endpoint Pick"],"COST")
+        score = dict(status="measured",direction_correct=True,price_gap_pp=.5,stock_net_pp=.2,rule_pp=.2)
+        with patch.object(n,"capture",return_value=score):
+            row = self.gap_run(100)
+        self.assertEqual(row["Status"],"Missed")
+        self.assertEqual(row["Endpoint Pick net vs SPY (pp)"],.2)
+        self.assertIsNone(summary([row]))
+        self.assertNotIn("Pick",row)
+
+    def test_recovered_primary_preempts_endpoint(self):
+        prices = self.market.adjusted_minutes_batch.return_value["COST"]
+        item = prices.pop(2)
+        self.assertIn("Endpoint Pick",self.gap_run(22))
+        prices.insert(2,item)
+        self.assertEqual(self.gap_run(25)["Pick"],"COST")
+        self.assertNotIn("Endpoint Pick",self.gap_run(51))
+
+    def test_no_endpoints_no_alternate(self):
+        del self.market.adjusted_minutes_batch.return_value["SPY"][0]
+        self.assertNotIn("Endpoint Pick",self.gap_run(22))
+        self.assertNotIn("Endpoint Pick",self.gap_run(51))
