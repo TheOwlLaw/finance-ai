@@ -25,7 +25,7 @@ def collect(market, start, seconds, age, symbol):
         quotes, seen = [], set()
         while True:
             page = market._get(f"/v2/stocks/{symbol}/quotes?" + urlencode(query))
-            quotes.extend(page["quotes"])
+            quotes.extend(page["quotes"] if page["quotes"] is not None else [])
             token = page.get("next_page_token")
             if not token:
                 break

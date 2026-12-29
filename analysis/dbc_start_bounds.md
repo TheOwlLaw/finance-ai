@@ -57,3 +57,32 @@ other eight minutes. No paper rule changes follow from these results.
 
 Run `python -m analysis.dbc_opening_hold --minutes` with the local panels
 and SIP market data access. Omit the flag for daily results only.
+
+## Could both funds pass the quote checks?
+
+Run `python -m analysis.dbc_opening_quotes` for the same 11 recent holds.
+Four holds lacked DBC quotes on the requested IEX feed. A fifth hold
+started April 5, 2022 and failed the DBC spread check at every sampled
+second of the May 5 exit window. Excluding it also removes the largest
+daily-open winner. The six measurable holds are a selected subset.
+
+| Check interval in seconds | Covered | DBC wins | Mean excess at same dates' opens (pp) | Mean excess using quotes (pp) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 6/11 | 3 | -1.542 | -1.593 |
+| 60 | 6/11 | 3 | -1.542 | -1.527 |
+| 87 | 6/11 | 3 | -1.542 | -1.530 |
+| 159 | 5/11 | 2 | -3.317 | -3.276 |
+
+Starting at 9:35 Eastern, check until just before 9:45. Use the first
+passing pair on each date, using only quotes strictly before the check.
+Require positive sizes, valid prices, age at most 15 seconds, spread at
+most 15 basis points and timestamps within 10 seconds of each other.
+Buy at ask, sell at bid and model 10 basis points per fill on both legs.
+Use consolidated raw daily opens to apply the adjustment factors implicit
+in the historical return panel.
+
+These are fixed polling scenarios with zero submission latency. They
+cannot establish fills, actual service timing or the outcome of a delayed
+exit. A missing exit remains unpriced. The comparison with all 11 daily
+holds mostly reflects sample selection, so it cannot estimate a general
+trading cost or justify changing the paper rule.
