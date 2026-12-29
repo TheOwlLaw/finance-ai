@@ -32,7 +32,26 @@ _ECONOMIC = re.compile(
 )
 
 
+_UTILITY_RATE = re.compile(
+    r"\b(?:(?:electricity|utility|telecom|water|edam|large[- ]load|feed[- ]in)\s+tariffs?"
+    r"|utility commission\b[^.!?;\n]{0,40}\btariffs? on data centers?)\b", re.I
+)
+_CROSS_BORDER = re.compile(
+    r"\b(?:imports?|exports?|customs|cross[- ]border|trade agreement|trade restriction|"
+    r"import dut(?:y|ies)|imported|exported)\b", re.I
+)
+
+
+def trade_context(text):
+    """Remove utility rate phrases while preserving explicit trade context."""
+    if "tariff" not in text.lower() or _CROSS_BORDER.search(text):
+        return text
+    return _UTILITY_RATE.sub(" ", text)
+
+
 def matches(rule, text):
+    if rule.category == 'trade_tariffs':
+        text = trade_context(text)
     if not any(keyword in text for keyword in rule.keywords):
         return False
     if rule.category == "sanctions" and _COURT_PENALTY.search(text):

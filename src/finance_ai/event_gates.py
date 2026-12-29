@@ -30,7 +30,7 @@ def summarize(rows, categories, threshold):
         reasons = json.loads(row['gate_reasons_json'])
         text = (row['title']+'\n'+row['summary']).lower()
         surprise = any(term in text for term in ('emergency','immediately','unexpected','surprise'))
-        # Mirror the shared v5 and v6 score before vetoes. This is not a probability.
+        # Mirror the shared v5 through v7 score before vetoes. This is not a probability.
         potential = min(.82,.38+row['score']/400+(.08 if surprise else .03))
         top = max(top,potential)
         published = parse_timestamp(row['published_at'] or row['provider_time'])
@@ -156,7 +156,7 @@ def audit(path, categories, threshold):
                              JOIN event_versions v ON v.event_id=e.id AND v.version=e.latest_version
                              JOIN event_versions first ON first.event_id=e.id AND first.version=1
                              JOIN impact_estimates i ON i.event_id=e.id
-                             WHERE t.classifier_version IN ('conservative-rules-v5','conservative-rules-v6')""")
+                             WHERE t.classifier_version IN ('conservative-rules-v5','conservative-rules-v6','conservative-rules-v7')""")
         rows = rows.fetchall()
         result = summarize(rows,categories,threshold)
         polls = db.execute("""SELECT provider,started_at,completed_at FROM ingestion_runs

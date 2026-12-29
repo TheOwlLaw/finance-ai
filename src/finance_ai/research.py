@@ -8,6 +8,7 @@ from typing import Protocol
 import urllib.request
 import urllib.parse
 
+from .mapping import trade_context
 from .impact import ACTION_WORDS, TENTATIVE_WORDS
 from .analytics import signal_type_for
 from .models import DecisionLabel, Event, EventTiming, ResearchThesis, SourceAuthority
@@ -98,7 +99,7 @@ _RELIEF_CONTEXT = re.compile(
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v6"
+    version = "conservative-rules-v7"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -209,6 +210,7 @@ class ConservativeEventClassifier:
 
     @staticmethod
     def _directional_labels(text: str, symbols: list[str], category: str | None) -> dict[str, DecisionLabel]:
+        text = trade_context(text)
         if _RELIEF_CONTEXT.search(text):
             return {}
         easing = any(term in text for term in (

@@ -10,6 +10,7 @@ import re
 import urllib.parse
 from zoneinfo import ZoneInfo
 
+from ..mapping import trade_context
 from ..models import ScheduledRelease, SourceRecord
 from ..timeutils import parse_timestamp, utc_now
 from .feeds import fetch_bytes, parse_html_listing, parse_xml_feed, article_publication_time, article_body_text
@@ -28,13 +29,17 @@ def event_category(title: str, summary: str = "") -> str:
         ("gdp", ("gross domestic product", " gdp")),
         ("pce", ("personal income and outlays", "personal consumption expenditures", " pce")),
         ("monetary_policy", ("fomc", "federal funds", "monetary policy")),
-        ("trade_tariffs", ("tariff", "trade agreement", "export restriction")),
+        ("trade_tariffs", ("tariff", "trade agreement", "export restriction", "import duty")),
         ("sanctions", ("sanction", "ofac")), ("treasury_finance", ("debt management", "treasury financing")),
         ("executive_action", ("executive order", "presidential action", "memorandum")),
         ("securities_filing", ("filing", "8-k", "10-k", "10-q")),
         ("securities_enforcement", ("enforcement", "trading suspension", "securities fraud")),
     )
-    return next((category for category, keywords in rules if any(word in text for word in keywords)), "other_official")
+    for category, keywords in rules:
+        context = trade_context(text) if category == "trade_tariffs" else text
+        if any(word in context for word in keywords):
+            return category
+    return "other_official"
 
 
 class OfficialAdapter:
