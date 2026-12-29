@@ -915,7 +915,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            "Each group uses its first timely single-company mention per stock. "
                            "Positive scores mean the first five-minute move versus SPY continued "
                            "over 30 minutes after a one-minute delay. Before costs, research only.")
-                if broad["status"]=="scored":
+                if broad["status"] in ("scored","incomplete prices"):
+                    if any(r["Incomplete"] for r in broad["summary"]):
+                        st.warning("Missing prices after 4:46 p.m. Eastern. Averages exclude incomplete "
+                                   "observations. Missing minutes are listed by ticker below.")
                     st.table(broad["summary"])
                     st.dataframe(broad["rows"],hide_index=True)
                 else:

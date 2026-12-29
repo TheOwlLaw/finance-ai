@@ -32,10 +32,29 @@ def select(db):
     return list(selected.values())
 
 
-def evaluate(items, raw):
+FINAL = DUE+30*MIN
+
+
+def evaluate(items, raw, checked):
     rows = []
     for item in items:
-        first,after = score(raw[item["start"]],item["symbol"],parse_timestamp(item["start"]))
+        start = parse_timestamp(item["start"])
+        series = raw[item["start"]]
+        expected = {start+i*MIN for i in range(37)}
+        missing = {}
+        for name in (item["symbol"],"SPY"):
+            times = [parse_timestamp(b["t"]) for b in series[name]]
+            if not times or not set(times)<=expected or times!=sorted(set(times)):
+                raise ValueError("Invalid minute sequence")
+            if len(times)<37:
+                missing[name] = 37-len(times)
+        if missing:
+            if checked<FINAL:
+                raise ValueError("Retry incomplete prices")
+            rows.append(dict(symbol=item["symbol"],group=item["group"],start=item["start"],
+                             missing_minutes=missing,signed_pp=None))
+            continue
+        first,after = score(series,item["symbol"],start)
         rows.append(dict(symbol=item["symbol"],group=item["group"],start=item["start"],
                          initial_pp=first,relative_pp=after,
                          signed_pp=after if first>0 else -after if first<0 else 0.))
@@ -72,20 +91,21 @@ def report(root, write=False):
         raw = {key:market.adjusted_minutes_batch(sorted(names),key,
                (parse_timestamp(key)+36*MIN).isoformat()) for key,names in batches.items()}
         publish(path,dict(checked=checked.isoformat(),items=items,feed=market.feed,
-                          raw=raw,rows=evaluate(items,raw)))
+                          raw=raw,rows=evaluate(items,raw,checked)))
     saved = load(path)
     if (saved["items"]!=items or saved["feed"]!="sip" or
             not DUE<=parse_timestamp(saved["checked"])<=utc_now()):
         raise ValueError("Archive changed")
-    rows = evaluate(items,saved["raw"])
+    rows = evaluate(items,saved["raw"],parse_timestamp(saved["checked"]))
     if rows!=saved["rows"]:
         raise ValueError("Unreproducible scores")
     summary = []
     for group in GROUPS:
-        scores = [r["signed_pp"] for r in rows if r["group"]==group]
-        summary.append({"Tags":group,"Companies":len(scores),
+        subset = [r for r in rows if r["group"]==group]
+        scores = [r["signed_pp"] for r in subset if r["signed_pp"] is not None]
+        summary.append({"Tags":group,"Scored":len(scores),"Incomplete":len(subset)-len(scores),
                         "Mean signed gap (pp)":round(mean(scores),4) if scores else None})
-    return dict(status="scored",summary=summary,rows=rows,**info)
+    return dict(status="scored" if any(r["signed_pp"] is not None for r in rows) else "incomplete prices",summary=summary,rows=rows,**info)
 
 
 if __name__=="__main__":

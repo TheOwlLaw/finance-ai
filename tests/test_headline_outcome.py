@@ -52,3 +52,21 @@ class Outcomes(TestCase):
             self.assertEqual(result,report(root))
             self.assertEqual(result["summary"][0]["Mean signed gap (pp)"],2.)
             self.assertIsNone(result["summary"][1]["Mean signed gap (pp)"])
+    def test_partial_after_retry_window(self):
+        t = OPEN+MIN
+        items = [dict(start=t.isoformat(),symbol=s,group="direct") for s in ("DIS","NVDA")]
+        series = {s:[dict(t=(t+i*MIN).isoformat(),o=100) for i in range(37)]
+                  for s in ("SPY","DIS","NVDA")}
+        raw = {t.isoformat():series}
+        series["DIS"].pop(7)
+        with self.assertRaises(ValueError):
+            evaluate(items,raw,FINAL-MIN)
+        rows = evaluate(items,raw,FINAL)
+        self.assertEqual(rows[0]["missing_minutes"],{"DIS":1})
+        self.assertIsNone(rows[0]["signed_pp"])
+        self.assertEqual(rows[1]["signed_pp"],0.)
+        series["SPY"].pop(1)
+        self.assertTrue(all(r["signed_pp"] is None for r in evaluate(items,raw,FINAL)))
+        series["DIS"][1] = series["DIS"][0]
+        with self.assertRaises(ValueError):
+            evaluate(items,raw,FINAL)
