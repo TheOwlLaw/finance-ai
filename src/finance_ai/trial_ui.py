@@ -264,6 +264,10 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.info(prefix+window_text(step['next_open'],plan),icon=':material/schedule:')
         if report['status']=='armed' and not report.get('first_session'):
             if os.name == "nt" and not control.get("frozen"):
+                from .entry_power import observation
+                power = observation(step["next_open"],utc_now())
+                if power:
+                    (st.warning if power[0] else st.caption)(power[1])
                 from .entry_calendar import reminder
                 event = reminder(step["next_open"], plan, utc_now())
                 if event:
