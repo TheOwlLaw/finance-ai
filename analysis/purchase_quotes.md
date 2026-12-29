@@ -45,3 +45,22 @@ exit and cost checks as above.
 Eligibility rose from 6 to 10 of 15. All of the net improvement depended
 on December 23. The basket still trailed SPY, so the forward test retains
 its original entry time.
+
+## Concentration by reported official
+
+Run `python -m analysis.purchase_concentration` against the saved
+receipts and quotes. The source timestamps refer to secondary news.
+Entry uses local receipt time with a 15-minute buffer. A seven-day
+ticker exclusion removed two of 17 reports, including a second report
+for AXP naming a different official. This cannot verify unique trades.
+
+On December 23 seven of eight retained tickers named the same official.
+Equal weighting within each named official, then across officials and
+finally across sessions changed the quote gap from -0.441 to +0.237
+percentage points. This raised the weight of ANT from 12.5% to 50%
+that day. Omitting its official's allocation left -0.542 points.
+Across all five single-official omissions the mean ranged from -0.542
+to +1.016 points. One omission removed an entire session. Rejected
+allocations stayed in cash throughout and suppressed reports were
+never substituted. These three sessions do not support switching weights
+or ranking the officials. The forward paper rules remain unchanged.
