@@ -792,8 +792,14 @@ def panel(path, root):
                         st.caption("Additional purchase wording found for "+", ".join(other)+". Review only. These may duplicate other feeds.")
                 else:
                     st.caption("Detailed search counts will begin with the next successful collection.")
+                if info:
+                    from analysis.disclosed_alternates import report as alternate_reports
+                    saved = alternate_reports(root,path,now)
+                    if saved:
+                        st.dataframe(saved,hide_index=True,width="stretch")
+                        st.caption("Alternate wording across saved searches. Each ticker, reported name and publication time counts once. Prior coverage checks the main purchase feeds over the preceding seven days. A missing match does not establish a new trade.")
                 st.caption("Coverage describes this search only. An empty result cannot rule out new disclosures.")
-            except (OSError,ValueError,KeyError,TypeError):
+            except (OSError,ValueError,KeyError,TypeError,sqlite3.Error):
                 st.caption("Headline search coverage unavailable.")
     if (root/"research_runs/disclosed-outcome-v1/interim-1700.json").exists():
         with st.expander("Reported purchases by a public official · December 29 interim replay"):
