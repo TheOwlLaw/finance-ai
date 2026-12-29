@@ -973,7 +973,7 @@ def event_gate_snapshot(database_path):
 
 def event_gate_panel(database_path):
     with st.expander('Event pilot | Why signals stop'):
-        st.caption('Separate from the momentum trial. Latest event versions assessed by rules v5, using the dashboard configuration. Refreshes every five minutes.')
+        st.caption('Separate from the momentum trial. Latest event versions assessed by rules v5 and v6, using the dashboard configuration. Refreshes every five minutes.')
         try:
             report = event_gate_snapshot(str(database_path))
         except (ValueError, KeyError, OSError, sqlite3.Error):
@@ -988,6 +988,20 @@ def event_gate_panel(database_path):
         if counts['category']:
             st.caption(f"Highest potential score {report['highest_potential']:.4f}. This score is not a probability. "
                        f"Removing the estimated delay penalty would put {report['no_delay_estimate']} at or above the cutoff. Other checks still apply.")
+            sources = report.get('providers', {})
+            if sources:
+                st.write("Where each source loses candidates")
+                st.dataframe([{"Source":name, "Enabled":r["assessed"], "Late":r["late"],
+                               "Time unverified":r["missing_time"], "Timely":r["timely"],
+                               "Confirmed":r["confirmed"], "Novel":r["novel"],
+                               "Quality checks passed":r["initial_pass"],
+                               "Directional":r["directional"], "Met cutoff":r["eligible"]}
+                              for name,r in sorted(sources.items(),key=lambda item:-item[1]["assessed"])],
+                             hide_index=True)
+                st.caption("Late and unverified times are excluded from Timely. From Timely onward, "
+                           "each column counts assessments that passed all preceding checks. "
+                           "Quality checks include impact, security mapping and quote requirements. "
+                           "The cutoff applies last here to show whether changing it alone would help.")
             if report['timing']:
                 st.caption('Cases that cross the score threshold only after removing the delay penalty. First sighting may be a listing. Later versions may contain new facts. Earlier successful polls cannot establish when an article became available.')
                 st.dataframe([{'Source':r['provider'],'First seen (UTC)':r['first'],

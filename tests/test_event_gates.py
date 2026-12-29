@@ -40,3 +40,16 @@ class TestEventGates(unittest.TestCase):
         self.assertEqual((first['before_minutes'],first['later_minutes']),(1.,59.))
         self.assertTrue(first['meets_at_first'])
         self.assertFalse(second['meets_at_first'])
+
+    def test_source_counts_separate_freshness_from_direction_and_cutoff(self):
+        def item(*reasons, **changes):
+            return dict(record(90, reasons=reasons), provider="wire", **changes)
+        rows = [item("event is stale (3600s old)", "novelty is unsupported"),
+                item("publication timestamp is unavailable", published_at=None),
+                item("event is not confirmed action"), item("novelty is unsupported"),
+                item("A lacks a valid liquidity snapshot"), item("direction remains ambiguous"),
+                item(label="LONG_CANDIDATE", confidence=.64),
+                item(label="SHORT_CANDIDATE", confidence=.65)]
+        stats = summarize(rows, ["test"], .65)["providers"]["wire"]
+        self.assertEqual(stats, dict(assessed=8,late=1,missing_time=1,timely=6,
+                                     confirmed=5,novel=4,initial_pass=3,directional=2,eligible=1))

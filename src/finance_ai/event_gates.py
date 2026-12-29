@@ -12,6 +12,7 @@ from .timeutils import parse_timestamp
 def summarize(rows, categories, threshold):
     counts = Counter(dict.fromkeys(('assessments','category','potential_confidence',
                                     'passed_initial_gates','directional','eligible_score'),0))
+    providers = {}
     blockers = Counter()
     all_flags = Counter()
     instant = 0
@@ -49,7 +50,9 @@ def summarize(rows, categories, threshold):
                                        meets_at_first=min(.82,.38+early_score/400+(.08 if surprise else .03))>=threshold))
         flags = set()
         for reason in reasons:
-            if reason.startswith('event is stale'):
+            if reason.startswith("publication timestamp"):
+                flags.add("timestamp")
+            elif reason.startswith("event is stale"):
                 flags.add('stale')
             elif 'liquidity snapshot' in reason or 'quote is stale' in reason or 'spread exceeds' in reason:
                 flags.add('quotes')
@@ -61,6 +64,25 @@ def summarize(rows, categories, threshold):
                 flags.add('direction')
             else:
                 flags.add('other')
+        source = row["provider"] if "provider" in row.keys() else "Unknown"
+        stats = providers.setdefault(source, dict.fromkeys(
+            ("assessed", "late", "missing_time", "timely", "confirmed", "novel",
+             "initial_pass", "directional", "eligible"), 0))
+        stats["assessed"] += 1
+        missing_time = not published or not received or "timestamp" in flags
+        stats["missing_time"] += int(missing_time)
+        stats["late"] += int(not missing_time and "stale" in flags)
+        timely = not missing_time and "stale" not in flags
+        confirmed = timely and "confirmation" not in flags
+        novel = confirmed and "novelty" not in flags
+        initial = novel and not (flags - {"direction"})
+        directional = initial and row["label"] in ("LONG_CANDIDATE", "SHORT_CANDIDATE")
+        stats["timely"] += int(timely)
+        stats["confirmed"] += int(confirmed)
+        stats["novel"] += int(novel)
+        stats["initial_pass"] += int(initial)
+        stats["directional"] += int(directional)
+        stats["eligible"] += int(directional and row["confidence"] >= threshold)
         all_flags.update(flags)
         if restored_pass:
             instant_flags.update(flags)
@@ -74,7 +96,7 @@ def summarize(rows, categories, threshold):
         if row['label'] in ('LONG_CANDIDATE','SHORT_CANDIDATE'):
             counts['directional'] += 1
             counts['eligible_score'] += int(row['confidence']>=threshold)
-    return dict(timing=timing,counts=dict(counts), blockers=dict(blockers), highest_potential=top,
+    return dict(providers=providers,timing=timing,counts=dict(counts), blockers=dict(blockers), highest_potential=top,
                 threshold=threshold, no_delay_estimate=instant, original_flags_when_restored=dict(instant_flags), category_flags=dict(all_flags))
 
 
