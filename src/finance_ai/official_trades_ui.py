@@ -593,7 +593,7 @@ def render_praise_forward(root,database):
         if ("Past seven days","Independent") in checks:
             st.caption("The latest full hour ends 15 minutes ago. The independent archive began "
                        "December 23. Either combines both search logs and counts overlapping time once. "
-                       "Independent receipts are for comparison only. Only trader reports enter this study.")
+                       "Independent receipts are for comparison only. Only trader reports enter the primary study.")
         if checks[("Study","Trader")] is None:
             st.caption("The first study coverage window ends December 29 at 09:30 UTC.")
     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
@@ -606,3 +606,16 @@ def render_praise_forward(root,database):
             st.caption("No eligible reports recorded yet.")
     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
         st.warning("Could not verify the executive praise comparison.")
+    try:
+        from analysis.praise_independent import report as independent_praise
+        extra = independent_praise(root,database)
+        st.markdown("**Independent search comparison**")
+        st.caption("Separate results use RSS publication dates and completed searches. "
+                   "A positive lead means earlier simulated entry for the same stock and session. "
+                   "The two headlines may differ. No orders are sent.")
+        if extra:
+            st.dataframe(extra,hide_index=True)
+        else:
+            st.caption("No eligible independent reports recorded yet.")
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+        st.caption("Independent search comparison unavailable.")

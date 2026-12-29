@@ -42,11 +42,15 @@ def score(event,quotes):
 
 def report(root,database,write=False):
     now = utc_now()
+    return measure(root/BASE,events(review(database),now),now,write)
+
+
+def measure(folder,selected,now,write):
     rows = []
-    for event in events(review(database),now):
+    for event in selected:
         start,end = map(parse_timestamp,(event["start"],event["end"]))
         due = end+timedelta(minutes=16,seconds=5)
-        path = root/BASE/(end.date().isoformat()+"-"+event["symbol"]+".json")
+        path = folder/(end.date().isoformat()+"-"+event["symbol"]+".json")
         row = {"Stock":event["symbol"],"Peer":event["peer"],"Entry":event["start"],"Status":"Pending"}
         rows.append(row)
         if now<due:

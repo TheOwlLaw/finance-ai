@@ -141,6 +141,12 @@ def refresh_all():
                 praise_report(Path.cwd(),PraiseSettings.from_env().database_path,True)
         except Exception as exc:
             print(now.isoformat(), "executive praise", type(exc).__name__, flush=True)
+        try:
+            from analysis.praise_independent import report as independent_praise
+            if now < STOP + timedelta(days=7):
+                independent_praise(Path.cwd(),PraiseSettings.from_env().database_path,True)
+        except Exception as exc:
+            print(now.isoformat(), "independent praise", type(exc).__name__, flush=True)
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot
