@@ -37,6 +37,9 @@ class TrialMonitorTests(unittest.TestCase):
         updated = self.trial.report()
         self.assertEqual(updated['comparison_status'], 'measured')
         self.assertGreater(updated['excess_return'], 0)
+        self.assertAlmostEqual(updated['entry_comparison']['initial_gap'],updated['excess_return'])
+        snapshot = read_trial_snapshot(self.db,self.trial.trial_id)
+        self.assertEqual(snapshot['comparison_marks'],snapshot['marks'][-1:])
 
     def test_snapshot_matches_execution_report_without_credentials_or_writes(self):
         self.trial.arm(NOW); self.trial.run_once(NOW); self.trial.run_once(NOW)

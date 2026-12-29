@@ -115,10 +115,18 @@ def read_trial_snapshot(database, trial_id: str, expected_plan_hash: str | None=
                 latest_books = json.loads(payload['payload_json'])['books']
         baseline_id = None
         if first_completed:
+            # A positive position alone can still represent a partial or superseded fill.
+            # Later rebalances must not change the opening comparison.
+            opening_books = calculate_books(plan, [
+                order for order in orders
+                if order['execution_session'] <= first_completed['execution_session']
+            ])
             for mark in c.execute("""SELECT id,payload_json FROM paper_trial_marks
                     WHERE trial_id=? AND execution_session>=? ORDER BY observed_at,id""",
                     (trial_id, first_completed['execution_session'])):
                 books = json.loads(mark['payload_json'])['books']
+                if books != opening_books:
+                    continue
                 positions = books['strategy']['positions']
                 target = first_completed['target']
                 matches = positions.get(target,0)>0 if target else not positions
