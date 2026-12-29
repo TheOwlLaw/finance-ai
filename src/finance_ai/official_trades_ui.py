@@ -466,6 +466,12 @@ def render(database: Path, project_root=None):
             from analysis.mention_forward import report as mention_report
             st.caption("December 30 through January 29. Test whether the first timely single-company mention in either broad news feed beats SPY over one hour. Both trades include spreads and 0.10% per fill. Research only.")
             try:
+                from analysis.mention_health import report as feed_health
+                health = feed_health(database,checked_time())
+                st.caption("Past 24 hours. Recent success is the share of time with a successful feed check in the preceding 15 minutes. It cannot confirm every headline arrived. Gaps include the edges of the window.")
+                st.dataframe(health,hide_index=True)
+                if any(h["Minutes since success"] is None or h["Minutes since success"]>=15 for h in health):
+                    st.warning("At least one feed has gone 15 minutes without a recorded success. The test may miss mentions.")
                 calls = mention_report(Path(project_root),database)
                 gaps = [r["Gap (pp)"] for r in calls if r["Status"]=="Measured"]
                 missed = sum(r["Status"]=="Missed" for r in calls)
