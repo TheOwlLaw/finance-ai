@@ -146,6 +146,17 @@ def render(database: Path, project_root=None):
                 if (project_root/"research_runs/disclosed-purchases-v1/20261229T07Z.json").exists():
                     score = initial_report(project_root)
                     st.write("**December 29 test • Can 12 newly covered tickers beat SPY?**")
+                    try:
+                        from analysis.disclosed_before import report as before_receipt
+                        earlier = before_receipt(project_root)
+                        gaps = [r["vs SPY (pp)"] for r in earlier if r["vs SPY (pp)"] is not None]
+                        if gaps:
+                            st.caption(f"Before local receipt, {sum(g>0 for g in gaps)} of {len(gaps)} measurable stocks beat SPY. Mean gap {sum(gaps)/len(gaps):+.2f} pp. {len(earlier)-len(gaps)} excluded by quote checks.")
+                        if st.checkbox("Show historical moves before the December 29 snapshot"):
+                            st.dataframe(earlier,hide_index=True)
+                            st.caption("From at least 15 minutes after reported publication and no earlier than 9:35 Eastern to five seconds before the Dec 28 close. Stock asks to bids with 0.10% costs per fill versus SPY midpoints. Price only. These moves predate collection and are excluded from forward returns.")
+                    except (OSError,KeyError,ValueError,TypeError,AttributeError):
+                        st.caption("Pre-receipt price comparison unavailable.")
                     st.caption("One reported official. Excludes SEIC and SPCX due to earlier coverage. "
                                "Equal weights, rejected entries held in cash, 0.10% per stock fill. "
                                "Compare 9:37 a.m. to five seconds before close Eastern against SPY midpoints.")
