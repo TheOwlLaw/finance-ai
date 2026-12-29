@@ -46,6 +46,17 @@ def render(database: Path, project_root=None):
     if project_root is not None:
         with st.expander("Which search finds purchase reports sooner?", expanded=True):
             render_search_comparison(project_root)
+        with st.expander("Late purchase reports vs SPY"):
+            st.caption("Research only. Reports received over six hours after publication. Entry seven minutes after open, exit at close. Stock costs are 0.10% each way. Empty days may reflect gaps in coverage.")
+            try:
+                from analysis.late_purchases import report as late_report
+                rows = late_report(project_root)
+                scored = [r["gap_pp"] for r in rows if r["status"] == "scored"]
+                st.metric("Mean gap vs SPY", f"{sum(scored)/len(scored):+.3f} pp" if scored else "Awaiting scores")
+                st.caption(f"{len(scored)} of {len(rows)} sessions scored. Gaps are in percentage points.")
+                st.dataframe(rows, hide_index=True)
+            except (ImportError, OSError, KeyError, ValueError):
+                st.warning("Late purchase study unavailable.")
     with st.expander("News search activity"):
         try:
             history = search_history(database)

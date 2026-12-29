@@ -1,0 +1,23 @@
+# Forward check of late purchase headlines
+
+Research only, separate from automatic paper orders and the six-hour
+purchase study. Start at 05:00 UTC on December 29, 2026. The 19 entry
+sessions run from December 30 through January 27 on the frozen calendar.
+
+Use the first matching local receipt for each secondary report URL.
+Require publication after or at the start and a delay exceeding six hours.
+Ignore additional eligible receipts for each ticker for seven days.
+Each cutoff is midnight UTC after the preceding trading date. Carry later
+receipts into the next interval. Freeze the symbols and source digests at
+least 15 minutes before the open. Missed registrations stay missed.
+
+Measure the equal-weight basket from the opening price of minute seven
+after the regular open to the daily close using adjusted SIP bars.
+Charge stocks ten basis points per side and compare with simultaneous
+SPY without costs. Require every price. Retry incomplete measurements.
+Report the equal-weight mean of scored days, excluding empty or missing
+days. Empty registrations do not prove complete news coverage.
+
+The entry minute was chosen after historical exploration. This test uses
+new observations. Related reports may describe the same trade, and news
+headlines do not verify ownership or the transaction date.

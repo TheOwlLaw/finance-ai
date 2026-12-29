@@ -75,6 +75,12 @@ def cycle():
 
 def refresh_all():
     now = utc_now()
+    if os.name == "nt" and now < parse_timestamp("2027-02-04T00:00:00Z"):
+        try:
+            from analysis.late_purchases import report as late_report
+            late_report(Path.cwd(), True)
+        except Exception as exc:
+            print(now.isoformat(), "late purchases", type(exc).__name__, flush=True)
     # Allow a week to retrieve missing prices. Session registration still
     # closes before each open, even when the scorer resumes after downtime.
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
