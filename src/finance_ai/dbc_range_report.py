@@ -85,6 +85,24 @@ def forecast_rows(gap=None):
     return rows
 
 
+def ridge_review(gap=None):
+    """Compare unrounded forecasts on the same cost basis as the outcome."""
+    from math import isfinite
+    values = {name: gross*.999/1.001 for name, _, gross in CALLS if gross is not None}
+    ridge, base = values["Ridge regression"], values["Historical mean"]
+    midpoint = (ridge+base)/2
+    if gap is None:
+        return (f"Ridge moves the historical estimate by {ridge-base:+.3f} pp. "
+                f"It will be closer if DBC trails SPY by more than about {abs(midpoint):.3f} pp.")
+    if not isfinite(gap):
+        raise ValueError("Invalid return gap")
+    delta = abs(gap-base)-abs(gap-ridge)
+    if abs(delta) < .0005:
+        return "Absolute errors differ by less than 0.0005 pp."
+    change = "reduced" if delta > 0 else "increased"
+    return f"Ridge {change} absolute error by {abs(delta):.3f} pp versus the historical mean."
+
+
 def render_range(root):
     import streamlit as st
     with st.expander("DBC versus SPY | 21-session forecasts"):
@@ -104,6 +122,12 @@ def render_range(root):
         st.caption("Only momentum determines the initial paper target. The model and mean both "
                    "favored SPY against a DBC momentum pick in 28 earlier nonoverlapping periods. "
                    "SPY won 13 and trailed by 0.183 percentage points on average.")
+        st.markdown("**Did the extra market signals help?**")
+        st.write(ridge_review(result["gap"] if result else None))
+        st.caption("Since 2022, when ridge lowered the estimate by less than 0.25 pp before costs, "
+                   "it reduced mean squared error on only 5 of 21 start schedules. "
+                   "The schedules share data and had a median of nine qualifying holds each. "
+                   "This measures forecast accuracy, not trading returns.")
         st.markdown("**How wide could the gap be?**")
         rows = []
         for name, width in WIDTHS.items():

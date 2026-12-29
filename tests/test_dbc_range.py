@@ -85,3 +85,13 @@ class DirectionTests(TestCase):
         self.assertEqual(forecast_rows(1)[0]["Direction"],"Correct")
         with self.assertRaises(ValueError):
             forecast_rows(float("nan"))
+
+    def test_incremental_error_independent_of_direction(self):
+        from finance_ai.dbc_range_report import ridge_review
+        self.assertIn("0.699 pp",ridge_review())
+        self.assertIn("reduced",ridge_review(-.70))
+        self.assertIn("increased",ridge_review(-.69))
+        self.assertIn("increased",ridge_review(1))
+        self.assertIn("less than",ridge_review(-.6988))
+        with self.assertRaises(ValueError):
+            ridge_review(float("inf"))
