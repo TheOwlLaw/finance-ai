@@ -14,7 +14,7 @@ class QuoteStudy(TestCase):
         self.day = dict(date="2026-12-30",open="09:30",close="16:00")
         self.cutoff = q.START+timedelta(hours=19)
         self.now = q.stamp(self.day,"close")+timedelta(minutes=16)
-        self.sources = [dict(symbol=s,url=s,published=q.START.isoformat(),
+        self.sources = [dict(symbol=s,url=s,speaker=s,published=q.START.isoformat(),
                         observed=(q.START+timedelta(hours=10)).isoformat()) for s in ("ABC","XYZ")]
         q.publish(self.folder/"2026-12-30.call.json",dict(date=self.day["date"],policy=q.POLICY,
                   records=q.select(self.sources,q.START,self.cutoff),checked=self.cutoff.isoformat()))
@@ -43,6 +43,9 @@ class QuoteStudy(TestCase):
     def test_cash_weight_and_replay(self):
         r = self.sample(False)
         self.assertEqual(r["entered"],1)
+        self.assertEqual(r["labels"],2)
+        self.assertFalse(r["unequal_weights"])
+        self.assertAlmostEqual(r["equal_label_pp"],r["gap_pp"])
         self.assertAlmostEqual(r["gap_pp"],50*(.999/1.001-1))
         self.assertIn("XYZ",r["rejected"])
 
@@ -50,4 +53,21 @@ class QuoteStudy(TestCase):
         r = self.sample(True)
         self.assertEqual(r["status"],"unmeasured")
         self.assertIsNone(r["gap_pp"])
+        self.assertNotIn("equal_label_pp",r)
         self.assertIn("ABC",r["exit_issues"])
+
+    def test_weights_from_registered_receipts_only(self):
+        rows = [dict(symbol=s,speaker=p) for s,p in [("A","X"),("B","X"),("C","Y")]]
+        records = {r["symbol"]:q.digest(r) for r in rows}
+        rows.append(dict(symbol="C",speaker="X"))
+        def score(names,*args):
+            return dict(gap_pp=3 if "C" in names else 0)
+        with patch.object(q,"replay",side_effect=score):
+            w = q.weighting(records,rows,None,None,{})
+            self.assertEqual(w,dict(labels=2,unequal_weights=True,equal_label_pp=1.5))
+            with self.assertRaises(ValueError):
+                q.weighting(records,rows[1:],None,None,{})
+        result = q.comparison([dict(status="measured",gap_pp=1,**w),
+                               dict(status="measured",gap_pp=10),dict(status="pending")])
+        self.assertEqual(result,dict(days=1,changed=1,ticker=1,label=1.5))
+        self.assertIsNone(q.comparison([]))

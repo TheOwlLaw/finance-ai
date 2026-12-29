@@ -111,9 +111,18 @@ def render(database: Path, project_root=None):
             st.write("**Quote comparison**")
             st.caption("Buy at the ask seven minutes after open and sell at the bid five seconds before close. Rejected allocations remain in cash. Compare with SPY midpoints. These estimates exclude fill uncertainty.")
             try:
-                from analysis.late_purchase_quotes import review as quote_review
+                from analysis.late_purchase_quotes import comparison, review as quote_review
                 quotes = quote_review(project_root, database)
                 if quotes:
+                    pair = comparison(quotes)
+                    if pair:
+                        st.write("**Average gap versus SPY by weighting method**")
+                        st.table([{"Measured sessions":pair["days"],"Different weights":pair["changed"],
+                                   "Equal per ticker":f"{pair['ticker']:+.3f} pp",
+                                   "Equal per reported name":f"{pair['label']:+.3f} pp"}])
+                        st.caption("Each exact official name and title in the registered headlines gets an "
+                                   "equal share, split across its stocks. Name variants may split one person. "
+                                   "Only sessions with different weights can distinguish these methods.")
                     st.dataframe(quotes, hide_index=True)
                 else:
                     st.caption("Waiting for the first registered basket.")

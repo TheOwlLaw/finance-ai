@@ -1,5 +1,7 @@
 """Secondary execution check for prospectively recorded purchases. No orders."""
+from collections import defaultdict
 from datetime import timedelta
+from statistics import mean
 from pathlib import Path
 from time import sleep
 import sys
@@ -14,6 +16,32 @@ def replay(names, entry, end, raw):
     def point(key):
         return {s:normalize(raw[key].get(s)) for s in [*names, "SPY"]}
     return evaluate(names,entry,end,point("first"),point("last"))
+
+
+def weighting(records, sources, entry, end, raw):
+    groups = defaultdict(list)
+    for r in sources:
+        if records.get(r["symbol"]) == digest(r):
+            label = r.get("speaker")
+            if not label:
+                return {}
+            groups[label].append(r["symbol"])
+    if sorted(s for names in groups.values() for s in names) != sorted(records) or not groups:
+        raise ValueError("Ambiguous purchase attribution")
+    scores = [replay(names,entry,end,raw)["gap_pp"] for names in groups.values()]
+    if None in scores:
+        return {}
+    return dict(labels=len(groups), unequal_weights=len(set(map(len,groups.values())))>1,
+                equal_label_pp=mean(scores))
+
+
+def comparison(rows):
+    paired = [r for r in rows if r.get("status")=="measured" and "equal_label_pp" in r]
+    if not paired:
+        return None
+    return dict(days=len(paired),changed=sum(r["unequal_weights"] for r in paired),
+                ticker=mean(r["gap_pp"] for r in paired),
+                label=mean(r["equal_label_pp"] for r in paired))
 
 
 def check(folder, day, lower, cutoff, sources, now, write=False):
@@ -47,12 +75,13 @@ def check(folder, day, lower, cutoff, sources, now, write=False):
             or replay(names,entry,end,saved["raw"]) != saved["result"]):
         raise ValueError("Quote evidence mismatch")
     result = saved["result"]
+    weights = weighting(call["records"],sources,entry,end,saved["raw"]) if result["gap_pp"] is not None else {}
     def reasons(key):
         return ", ".join(f"{s} ({v})" for s,v in sorted(result[key].items()))
     return dict(status="measured" if result["gap_pp"] is not None else "unmeasured",
                 stocks=len(names),entered=result["entered"],gap_pp=result["gap_pp"],
                 midpoint_pp=result.get("mid_pp"),rejected=reasons("rejected"),
-                exit_issues=reasons("exit_issues"))
+                exit_issues=reasons("exit_issues"),**weights)
 
 
 def review(root, database, write=False):

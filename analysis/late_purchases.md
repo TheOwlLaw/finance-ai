@@ -47,3 +47,19 @@ registration as limited when no successful search returned records or a
 gap exceeded one hour. The hour is a diagnostic choice. Searches cannot
 establish what publishers indexed or whether an official actually traded.
 The original basket, deadline and scores remain unchanged.
+
+## Forward comparison of reported names
+
+Before the first cutoff on December 30 UTC, register a secondary
+comparison over the same 19 sessions. Use the exact speaker label
+including title from each receipt matching the frozen source digest.
+Split equal allocations per label equally among its selected tickers.
+Spelling and title variants can split a person. No additional headlines
+or later substitutions qualify.
+
+Use identical archived entry and exit quotes, cash for rejected names,
+costs and SPY reference for both methods. Average each gap equally over
+the same measured sessions, including identical weights. Report how
+many sessions actually had unequal ticker counts across labels. With
+zero such sessions the methods are indistinguishable. The dashboard
+recomputes both scores from verified evidence without changing orders.
