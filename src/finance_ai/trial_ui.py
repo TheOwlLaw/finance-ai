@@ -223,9 +223,18 @@ def settlement_panel(database_path, project_root):
                 st.markdown(f"[Read White House article {i}]({url})")
         try:
             from analysis.settlement_quotes import report
-            rows = report(Path(project_root),records,utc_now())
+            from analysis.settlement_timing import CASE_URL, comparison
+            now = utc_now()
+            rows = report(Path(project_root),records,now)
+            timing = comparison(Path(project_root),records,now)
+            if timing:
+                st.markdown(f"Google’s [FTC case record]({CASE_URL}) is dated Dec 16, 2026. The White House recap reached the archive after the Dec 17 close.")
+                st.caption("Both sessions are retrospective. The first uses the next session after the case date. The archive had no verified agency receipt at that time. These are two views of one event.")
+                st.dataframe(timing,hide_index=True)
+                rows = [r for r in rows if r["Sample"]!="Historical"]
             if rows:
                 st.dataframe(rows,hide_index=True)
+            if rows or timing:
                 st.caption("Simulated price returns from the later of 9:35 Eastern or 15 minutes after receipt through five seconds before close. After-hours reports use the next session. Buy at ask, sell at bid, with 0.10% costs each way. The historical example was selected after publication. Other news can affect these returns.")
         except (OSError,ValueError,KeyError,TypeError,ArithmeticError):
             st.warning("Unable to verify the settlement price comparison.")

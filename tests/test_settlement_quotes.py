@@ -21,3 +21,19 @@ class SettlementStudy(TestCase):
         self.assertFalse(list(selected([r],START,False)))
         self.assertFalse(list(selected([dict(r,published=START-timedelta(seconds=1))],STOP,False)))
         self.assertFalse(list(selected([dict(r,observed=STOP)],STOP,False)))
+
+    def test_agency_date_only_for_verified_recap(self):
+        from analysis.settlement_timing import RECAP, comparison
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        t = parse_timestamp("2026-12-17T21:27:45.136391Z")
+        r = dict(observed=t,published=t,agency="FTC",dollars=1000000000,symbol="GOOGL",sources=[RECAP])
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.assertFalse(comparison(root,[dict(r,sources=["other"])],STOP))
+            self.assertFalse(comparison(root,[dict(r,agency="SEC")],STOP))
+            self.assertFalse(comparison(root,[r],t-timedelta(seconds=1)))
+            a,b = comparison(root,[r],STOP)
+            self.assertLess(parse_timestamp(a["Entry"]),t)
+            self.assertGreater(parse_timestamp(b["Entry"]),t)
+            self.assertEqual(a["Status"],"Awaiting quotes")
