@@ -50,3 +50,23 @@ if ((Get-FinanceForecastStatus ($minuteStart.AddMinutes(1))).minute_news -ne 'be
 if ((Get-FinanceForecastStatus ($minuteStart.AddMinutes(3))).minute_news -ne 'started') {throw 'No retry'}
 if ((Get-FinanceForecastStatus ($minuteStart.AddDays(1))).minute_news -ne 'outside_study' -or $script:minuteLaunches -ne 2) {throw 'Incorrect expiry'}
 Write-Output 'Minute news recovery tests passed'
+
+$entryStart = [datetime]::new(2026,12,29,14,20,0,[DateTimeKind]::Utc)
+$script:entryLaunches = 0
+$script:entryCommand = 'python -u -m analysis.entry_watch --watch'
+function Get-CimInstance { [pscustomobject]@{CommandLine=$script:entryCommand; ProcessId=38} }
+function Start-Process {
+    param($FilePath,$ArgumentList,$WorkingDirectory,$WindowStyle,$RedirectStandardOutput,$RedirectStandardError,[switch]$PassThru)
+    if ($WindowStyle -ne 'Hidden' -or ($ArgumentList -join ' ') -ne '-u -m analysis.entry_watch' -or
+        $WorkingDirectory -ne $financeRoot) { throw 'Unexpected entry check' }
+    $script:entryLaunches++
+    [pscustomobject]@{Id=39}
+}
+if ((Get-FinanceEntryRecheck ($entryStart.AddSeconds(-1))) -ne 'outside_window') { throw 'Early recheck' }
+if ((Get-FinanceEntryRecheck $entryStart) -ne 'already_running') { throw 'Duplicate check' }
+$script:entryCommand = 'python -m analysis.entry_watch_other'
+if ((Get-FinanceEntryRecheck $entryStart) -ne 'check_started') { throw 'Missing recheck' }
+if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(1))) -ne 'between_checks') { throw 'Recheck cooldown' }
+if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(2))) -ne 'check_started') { throw 'Missing retry' }
+if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(5))) -ne 'outside_window' -or $script:entryLaunches -ne 2) { throw 'Late recheck' }
+Write-Output 'Entry recovery tests passed'

@@ -37,9 +37,26 @@ function Get-FinanceMinuteNewsStatus([datetime]$now) {
     return 'started'
 }
 
+function Get-FinanceEntryRecheck([datetime]$now) {
+    $start = [datetime]::new(2026,12,29,14,20,0,[DateTimeKind]::Utc)
+    if ($now -lt $start -or $now -ge $start.AddMinutes(5)) { return 'outside_window' }
+    if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/entry_watch.py'))) { return 'unavailable' }
+    $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+        Where-Object { $_.CommandLine -match '\s-m\s+analysis[.]entry_watch(?:\s|$)' })
+    if ($workers.Count) { return 'already_running' }
+    if ($script:nextEntryAttempt -and $now -lt $script:nextEntryAttempt) { return 'between_checks' }
+    $script:nextEntryAttempt = $now.AddMinutes(2)
+    $log = Join-Path $financeLogs 'entry-recovery'
+    # One read-only check. The Python guard also enforces the session deadline.
+    $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m','analysis.entry_watch') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
+    return 'check_started'
+}
+
 function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     $forecast = Get-FinanceForecastWorker $now
     try { $forecast.minute_news = Get-FinanceMinuteNewsStatus $now }
     catch { $forecast.minute_news = 'error' }
+    try { $forecast.entry_recheck = Get-FinanceEntryRecheck $now }
+    catch { $forecast.entry_recheck = 'error' }
     return $forecast
 }
