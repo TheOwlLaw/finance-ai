@@ -571,6 +571,13 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption(f"{held['sessions']} complete sessions through {held['through']}. The SPY row buys once and sells at the final observation.")
                 st.dataframe([{"Rule":r["policy"],"Fills":r["fills"],"Return (%)":r["return_pct"],
                                "vs holding SPY (pp)":r["gap_pp"]} for r in held["results"]],hide_index=True)
+                parts = held["parts"]
+                st.caption(f"Daily SPY versus holding SPY contributed {parts['schedule']:+.3f} pp. The fund mix contributed {parts['allocation']:+.3f} pp. Timing contributed {parts['timing']:+.3f} pp.")
+                st.caption(f"Timing compares the daily rule with the average compounded return from all ways to assign {parts['qqq']} QQQ and {parts['rsp']} RSP picks across these sessions. The mix uses hindsight.")
+                if parts["qqq"] and parts["rsp"]:
+                    st.caption(f"Daily rule vs splitting capital each afternoon in the observed proportions {parts['fixed_gap']:+.3f} pp. Vs a 50/50 split {parts['equal_gap']:+.3f} pp.")
+                else:
+                    st.caption("Only one fund has been selected. Timing cannot yet be distinguished from fund choice.")
             else:
                 st.caption(held["status"])
         except (ValueError,KeyError,TypeError,OSError):

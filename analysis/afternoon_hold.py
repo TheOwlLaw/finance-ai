@@ -41,6 +41,34 @@ def replay(rows,bps=10):
     return result
 
 
+def attribution(rows,bps=10):
+    """Exact mean compound wealth across assignments with identical fund counts."""
+    daily,spy,*_ = replay(rows,bps)
+    n = len(rows)
+    k = sum(r["target"]=="QQQ" for r in rows)
+    factor = (10000-bps)/(10000+bps)
+    # For j QQQ choices in i days, the last day is QQQ with probability j/i.
+    previous = [1.]
+    fixed = equal = 1.
+    for i,r in enumerate(rows,1):
+        def growth(s):
+            return factor*r["exit"][s]["bid"]/r["entry"][s]["ask"]
+        q,a = growth("QQQ"),growth("RSP")
+        fixed *= (k*q+(n-k)*a)/n
+        equal *= (q+a)/2
+        current = []
+        for j in range(min(i,k)+1):
+            with_q = j*q*previous[j-1] if j else 0.
+            with_a = (i-j)*a*previous[j] if j<i else 0.
+            current.append((with_q+with_a)/i)
+        previous = current
+    reference = 100*(previous[k]-1)
+    return dict(qqq=k,rsp=n-k,timing=daily["return_pct"]-reference,
+                allocation=reference-spy["return_pct"],schedule=spy["gap_pp"],
+                fixed_gap=daily["return_pct"]-100*(fixed-1),
+                equal_gap=daily["return_pct"]-100*(equal-1))
+
+
 def historical():
     rows = []
     for p in sorted(ROOT.glob("????-??-??.json")):
@@ -80,7 +108,7 @@ def forward(root,calendar,now):
                          entry=score["first"],exit=score["last"]))
     if not rows:
         return dict(status="Awaiting the December 29 close")
-    return dict(status="measured",sessions=len(rows),through=rows[-1]["day"],results=replay(rows))
+    return dict(status="measured",sessions=len(rows),through=rows[-1]["day"],results=replay(rows),parts=attribution(rows))
 
 
 if __name__=="__main__":

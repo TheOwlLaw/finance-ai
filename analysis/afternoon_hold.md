@@ -24,3 +24,25 @@ historical comparison is exploratory. The dashboard replays separate
 forward registrations from December 29 through January 28 and withholds
 the cumulative table if any due session lacks verified evidence.
 No broker orders are submitted by this comparison.
+
+## What drove the gap against passive SPY?
+
+Across the 63 historical sessions, daily SPY trailed passive SPY by
+5.305 percentage points. Replacing daily SPY with the observed mix of
+27 QQQ and 36 RSP days in random order added 0.192 points on average.
+The actual choice of dates added another 0.859 points. The three
+contributions reconcile to the daily rule's -4.254 point gap.
+
+For each prefix of i sessions containing j QQQ picks, average compounded
+wealth recursively. The last pick is QQQ in j/i of assignments. In the
+remaining assignments use RSP. Both cases multiply the appropriate
+previous mean wealth by the current growth factor after spreads and
+fees. The comparison uses hindsight to fix the number of picks.
+
+Timing added 0.817, 1.034 and -0.413 points in successive 21-session
+blocks. Removing any one session from the full sample left between
++0.423 and +1.200 points. This check does not establish persistence.
+A daily split using the observed proportions trailed the rule by 0.859
+points, while splitting equally trailed by 0.850. All costs are
+proportional with no per-order minimum. The dashboard applies the same
+breakdown separately to forward results.
