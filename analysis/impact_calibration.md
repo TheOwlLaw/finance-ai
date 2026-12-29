@@ -17,6 +17,6 @@ Windows overlap heavily. This is a diagnostic of magnitude on mapped funds and d
 
 ## Forward comparison
 
-Run python -m analysis.impact_forward locally with SIP and observer access. From December 29 through January 28 the process checks every five minutes. It saves forecasts in research_runs/impact-forward-v1 during the twelve hours before each open and skips missed openings. It needs the PC running and the process must be relaunched after reboot.
+Run python -m analysis.impact_forward locally with SIP and observer access. From December 29 through January 28 the process checks every five minutes. It saves forecasts in research_runs/impact-forward-v1 during the twelve hours before each open and skips missed openings. It needs the PC running. The local Windows watchdog checks for a missing process after sign-in and retries launches at most once every five minutes until January 30 UTC.
 
 Each fund gets one-hour and four-hour forecasts starting at each full minute after the open with an endpoint strictly before the close. The first comparator is the prior session at that offset when available. The second is the first matching event midpoint estimated during the preceding minute, retrieved from the observer after close. Only the historical forecasts are frozen by this worker. Outcomes are aligned by row to the forecast file. After a 16-minute delay following the close, missing exact prices remain unscored. Treat each day as one observation per fund and horizon when comparing mean errors across days.

@@ -52,11 +52,31 @@ function Get-FinanceEntryRecheck([datetime]$now) {
     return 'check_started'
 }
 
+function Get-FinanceImpactForwardStatus([datetime]$now) {
+    $start = [datetime]::new(2026,12,29,7,30,0,[DateTimeKind]::Utc)
+    if ($now -lt $start -or $now -ge [datetime]::new(2027,1,30,0,0,0,[DateTimeKind]::Utc)) { return 'outside_study' }
+    if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/impact_forward.py'))) {
+        return 'unavailable'
+    }
+    $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
+        Where-Object { $_.CommandLine -match '\s-m\s+analysis[.]impact_forward\s*$' })
+    if ($workers.Count) { return 'already_running' }
+    if ($script:nextImpactForwardAttempt -and $now -lt $script:nextImpactForwardAttempt) {
+        return 'between_checks'
+    }
+    $script:nextImpactForwardAttempt = $now.AddMinutes(5)
+    $log = Join-Path $financeLogs 'impact-forward-recovery'
+    $job = Start-Process -FilePath $PythonExecutable -ArgumentList @('-u','-m','analysis.impact_forward') -WorkingDirectory $financeRoot -WindowStyle Hidden -RedirectStandardOutput ($log+'.log') -RedirectStandardError ($log+'.err.log') -PassThru
+    return 'started'
+}
+
 function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     $forecast = Get-FinanceForecastWorker $now
     try { $forecast.minute_news = Get-FinanceMinuteNewsStatus $now }
     catch { $forecast.minute_news = 'error' }
     try { $forecast.entry_recheck = Get-FinanceEntryRecheck $now }
     catch { $forecast.entry_recheck = 'error' }
+    try { $forecast.impact_forward = Get-FinanceImpactForwardStatus $now }
+    catch { $forecast.impact_forward = 'error' }
     return $forecast
 }
