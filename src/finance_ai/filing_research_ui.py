@@ -19,6 +19,26 @@ def render(database_path: Path):
     st.caption('SEC 8-K documents and declared item categories. Research flags are not buy/sell predictions.')
     if st.button('Refresh filings'):
         snapshot.clear()
+    extra = Path(__file__).resolve().parents[2]/"research_runs/sec-earnings-discovery-v1/filings.sqlite3"
+    if extra.exists():
+        with st.expander("Earnings filings beyond the watchlist"):
+            st.caption("SEC Item 2.02 · Historical filings can arrive late. Outlook wording describes management guidance and does not predict returns.")
+            try:
+                records = snapshot(str(extra))["documents"]
+                st.dataframe([{"Ticker":r["symbol"],"Filed":r["filed_on"],
+                               "Document received (UTC)":r["content_observed_at"][:19],
+                               "Exhibits":len(r["exhibits"]),
+                               "Outlook":r["guidance_summary"]["captured_wording"],
+                               "SEC":r["document_url"]} for r in records],
+                             column_config={"SEC":st.column_config.LinkColumn("SEC",display_text="Filing")},
+                             hide_index=True,width="stretch")
+                for r in records:
+                    for exhibit in r["exhibits"]:
+                        if exhibit["guidance_statements"]:
+                            st.link_button(f"{r['symbol']} · Open guidance exhibit",exhibit["document_url"])
+                            st.caption("Exhibit received (UTC) "+exhibit["content_observed_at"][:19])
+            except (KeyError, ValueError, OSError):
+                st.warning("Additional filing evidence unavailable.")
     data = snapshot(str(database_path))
     run = data['latest_run']
     if run:
