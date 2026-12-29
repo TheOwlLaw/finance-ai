@@ -676,6 +676,18 @@ def panel(path, root):
                 st.caption("Unable to verify source checks.")
     if runtime["status"] != "running":
         st.warning(runtime["reason"])
+    if (root/"research_runs/dbc-gap-review").exists():
+        with st.expander("December 29 · Gaps in DBC loss monitoring"):
+            try:
+                from analysis.dbc_gap_review import report as review_gaps
+                reviewed = review_gaps(root,snap,utc_now())
+                if reviewed:
+                    st.dataframe(reviewed,hide_index=True,width="stretch")
+                    st.caption("Retrospective checks of archived gaps of at least five minutes. Trade lows include both boundary minutes. Bid lows use valid two-sided quotes within each gap. Both estimates include cash and exclude liquidation fees. A gap between observations can hide a brief move. These checks cannot trigger orders.")
+                else:
+                    st.caption("No completed gap reviews available.")
+            except (OSError,ValueError,TypeError,KeyError):
+                st.warning("Unable to verify archived DBC gaps.")
     if (root/"research_runs/afternoon-breadth-v1/noon-entry.audit").exists():
         with st.expander("Afternoon sector breadth · December 29"):
             try:
