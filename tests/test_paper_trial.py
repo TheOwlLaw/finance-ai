@@ -476,6 +476,36 @@ class PaperTrialTests(unittest.TestCase):
             rows=c.execute('SELECT status FROM paper_trial_decisions ORDER BY execution_session')
             self.assertEqual([r[0] for r in rows],['superseded','completed'])
 
+    def test_entry_exposure_until_control_catches_up(self):
+        from finance_ai.trial_ledger import read_trial_snapshot,unmatched_entry
+        self.block_control_after_first_fill()
+        def snapshot():
+            return read_trial_snapshot(self.db,self.trial.trial_id)
+        self.broker.now=NOW.replace(minute=46)
+        self.cycle()
+        snap = snapshot()
+        exposure = unmatched_entry(snap)
+        self.assertEqual(exposure["leg"],"strategy")
+        self.assertEqual(exposure["other"],"control")
+        self.assertTrue(exposure["positions"])
+        self.assertIsNone(snap["report"]["excess_return"])
+        self.broker.now=NOW+timedelta(days=1)
+        self.cycle()
+        self.cycle()
+        self.assertIsNone(unmatched_entry(snapshot()))
+        self.assertEqual(self.broker.submit_calls,2)
+
+    def test_intended_cash_is_not_a_missing_leg(self):
+        from finance_ai.trial_ledger import unmatched_entry
+        snap = dict(report=dict(comparison_status="awaiting_matched_entry",last_rebalance_session=None,
+                    books=dict(strategy=dict(positions={}),control=dict(positions={"SPY":1},cash=0))),
+                    decision=dict(target=None),orders=[])
+        self.assertIsNone(unmatched_entry(snap))
+        snap["decision"]["target"]="DBC"
+        self.assertIsNone(unmatched_entry(snap)["order_status"])
+        snap["orders"].append(dict(side="buy",leg="strategy",status="submitted"))
+        self.assertEqual(unmatched_entry(snap)["order_status"],"submitted")
+
     def test_delayed_control_fill_shows_skew_without_rebuying_strategy(self):
         self.block_control_after_first_fill()
         self.broker.now=NOW.replace(minute=46)

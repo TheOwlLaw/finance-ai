@@ -304,6 +304,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         st.caption(f'Last completed worker cycle: {int(age)} seconds ago.')
 
     comparison_status=report['comparison_status']
+    if comparison_status=="awaiting_matched_entry":
+        from .trial_ledger import unmatched_entry
+        exposure = unmatched_entry(snapshot)
+        if exposure:
+            labels = {"strategy":"Momentum","control":"SPY control"}
+            positions = ", ".join(f"{qty:.9g} {name}" for name,qty in exposure["positions"].items())
+            status = exposure["order_status"] or "no buy order recorded"
+            st.warning(f"Only one allocation shows shares in the paper ledger. {labels[exposure['leg']]} holds "
+                       f"{positions} with ${exposure['cash']:.2f} cash remaining. "
+                       f"{labels[exposure['other']]} buy status is {status.replace('_',' ')}.")
+            st.caption("Broker updates can arrive late. The return comparison stays pending until both allocations have a shared valuation.")
     measured=comparison_status=='measured'
     awaiting={'awaiting_fills':'Awaiting fills', 'awaiting_matched_entry':'Awaiting matched entry',
               'awaiting_valuation':'Awaiting valuation'}

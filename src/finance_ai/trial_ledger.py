@@ -207,3 +207,22 @@ def request_trial_stop(database, trial_id: str, reason: str='requested_stop') ->
     with database.connect() as c:
         result=c.execute("UPDATE paper_trials SET status='stopping',stop_reason=? WHERE trial_id=? AND status='armed'",(reason,trial_id))
         return bool(result.rowcount)
+
+
+def unmatched_entry(snapshot):
+    """Show recorded exposure without inferring a pending broker order's outcome."""
+    report = snapshot["report"]
+    if report["comparison_status"]!="awaiting_matched_entry" or report["last_rebalance_session"]:
+        return None
+    books = report["books"]
+    exposed = [leg for leg in ("strategy","control") if books[leg]["positions"]]
+    if len(exposed)!=1:
+        return None
+    leg, = exposed
+    other = "control" if leg=="strategy" else "strategy"
+    decision = snapshot.get("decision")
+    if other=="strategy" and decision and decision["target"] is None:
+        return None
+    orders = [o for o in snapshot["orders"] if o["leg"]==other and o["side"]=="buy"]
+    return dict(leg=leg,other=other,positions=books[leg]["positions"],
+                cash=books[leg]["cash"],order_status=orders[-1]["status"] if orders else None)
