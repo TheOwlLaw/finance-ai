@@ -132,6 +132,15 @@ def forecast_table(root):
                            "Pick":r.get("target") or ("Cash" if "target" in r else ""),
                            "vs SPY (pp)":r.get("vs_spy"),"vs QQQ (pp)":r.get("vs_qqq"),
                            "vs momentum (pp)":r.get("vs_momentum")} for r in selections],hide_index=True)
+            for selection in selections:
+                if "counts" in selection:
+                    counts = selection["counts"]
+                    if sum(counts.values())!=21 or selection["rule"] not in counts:
+                        raise ValueError("Invalid vote totals")
+                    support = "majority" if counts[selection["rule"]]>10 else "split vote"
+                    detail = " / ".join(f"{name} {counts.get(name,0)}" for name in ("SPY","QQQ","Momentum"))
+                    st.caption(f"{selection['start']} | {detail} | {selection['rule']} selected ({support}).")
+            st.caption("Votes use overlapping trailing years. Counts measure how stable the choice was across dates. They do not estimate a probability of beating SPY.")
             st.caption("Separate 21-session simulations with 0.10% per fill. Each choice is recorded before the opening bell. The first QQQ period overlaps the rolling selection below. No orders.")
             completed = next((i for i,r in enumerate(selections) if r["status"]!="scored"),3)
             st.write(f"Continuous simulation · {21*completed} of 63 sessions scored")
