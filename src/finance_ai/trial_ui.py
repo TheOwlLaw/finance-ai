@@ -205,7 +205,7 @@ def commodity_panel(project_root):
             st.write("Final result exceeded both benchmarks." if data["passed"] else "Final result did not meet all criteria.")
 
 
-def settlement_panel(database_path):
+def settlement_panel(database_path, project_root):
     from .official_deals import settlements
     with st.expander("White House settlement reports"):
         st.caption("Reports with the same company, agency and amount within 30 days are grouped. The earliest local receipt can be later than the original enforcement action. Review only.")
@@ -221,6 +221,14 @@ def settlement_panel(database_path):
             st.caption(f"First seen {local_time(item['observed'].isoformat())} · {len(item['sources'])} source articles")
             for i,url in enumerate(item["sources"],1):
                 st.markdown(f"[Read White House article {i}]({url})")
+        try:
+            from analysis.settlement_quotes import report
+            rows = report(Path(project_root),records,utc_now())
+            if rows:
+                st.dataframe(rows,hide_index=True)
+                st.caption("Simulated price returns from the later of 9:35 Eastern or 15 minutes after receipt through five seconds before close. After-hours reports use the next session. Buy at ask, sell at bid, with 0.10% costs each way. The historical example was selected after publication. Other news can affect these returns.")
+        except (OSError,ValueError,KeyError,TypeError,ArithmeticError):
+            st.warning("Unable to verify the settlement price comparison.")
 
 
 @st.fragment(run_every=15)
@@ -694,7 +702,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
             elif evaluation['status'] == 'measured':
                 st.caption(f"Scored forecast from {evaluation['day']} · {evaluation['excess']*100:+.2f} pp versus SPY after modeled costs.")
 
-    settlement_panel(database_path)
+    settlement_panel(database_path, project_root)
     with st.expander('White House deal announcements'):
         st.caption('Review only. Reports naming the same issuer and dollar amount within 30 days may describe one deal. Distinct deals can share a value. No orders are generated.')
         try:
