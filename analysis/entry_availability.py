@@ -22,7 +22,7 @@ def availability(checks,healthy,seconds=600):
     return dict(total=len(checks),healthy=len(good),minimum=minimum,max_gap_s=round(max(gaps),2))
 
 
-def audit(session):
+def aligned(session,through=None):
     with Path(session["stderr"]).open(encoding="utf-8-sig",errors="replace") as stream:
         lines = list(stream)
     _,checks,abandoned,_ = measure(lines)
@@ -38,11 +38,34 @@ def audit(session):
         records = [json.loads(line) for line in stream if line.strip()]
     if abandoned or len(records)!=completed or len(checks) not in (completed,completed+1):
         raise ValueError("Cycle logs disagree, retry after next completion")
+    if through is not None:
+        if through not in checks[:completed]:
+            raise ValueError("Missing completed cutoff")
+        completed = checks.index(through)+1
+        records = records[:completed]
     if not records or any(r["prospective_trial"]["status"]!="waiting_market_open" for r in records):
         raise ValueError("Expected a pre-opening sample")
     healthy = [r["paper"]["status"]=="ok" and r["health"]["providers_ok"] is True
                and r["health"]["execution_frozen"] is False for r in records]
     checks = checks[:completed]
+    return checks,healthy
+
+
+def healthy_windows(checks,healthy,seconds):
+    """Retain gaps and empty windows on the same one-minute grid as the full log."""
+    availability(checks,healthy,seconds)
+    start = checks[0]
+    span = timedelta(seconds=seconds)
+    good = [t for t,ok in zip(checks,healthy) if ok]
+    while start+span<=checks[-1]:
+        left,right = bisect_left(good,start),bisect_left(good,start+span)
+        yield tuple(int((t-start).total_seconds()) for t in good[left:right])
+        start += timedelta(minutes=1)
+
+
+def audit(session):
+    checks,healthy = aligned(session)
+    completed = len(checks)
     return dict(first=checks[0].isoformat(),last=checks[-1].isoformat(),
                 all_checks=availability(checks,[True]*completed),
                 healthy_checks=availability(checks,healthy))

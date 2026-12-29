@@ -68,10 +68,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--through", help="UTC timestamp of last included worker check")
     parser.add_argument("--include-dec28",action="store_true",help="Include the next archived quote session")
+    parser.add_argument("--healthy",action="store_true",help="Keep only healthy premarket cycles, including empty windows")
     args = parser.parse_args()
     record = json.loads(Path("logs/goal-paper-session.json").read_text(encoding="utf-8-sig"))
     with Path(record["stderr"]).open(encoding="utf-8-sig", errors="replace") as stream:
         _, checks, _, _ = measure(stream)
+    if args.healthy:
+        from analysis.entry_availability import aligned, healthy_windows
+        checks,healthy = aligned(record,parse_timestamp(args.through) if args.through else None)
     if args.through:
         end = parse_timestamp(args.through)
         if end not in checks:
@@ -79,7 +83,11 @@ def main():
         checks = [t for t in checks if t <= end]
     plan = read("config/paper_trial_v1.json")
     seconds = 60*(plan["entry_window_end_minutes_after_open"]-plan["entry_window_start_minutes_after_open"])
-    windows = list(schedules(checks, seconds))
+    if args.healthy:
+        windows = list(healthy_windows(checks,healthy[:len(checks)],seconds))
+        print("healthy",sum(healthy[:len(checks)]),"empty windows",windows.count(()))
+    else:
+        windows = list(schedules(checks, seconds))
     print("checks",len(checks),checks[-1],"windows",len(windows),"interruptions",
           sum((b-a).total_seconds() >= seconds for a,b in zip(checks,checks[1:])))
     age = plan["max_quote_age_seconds"]
