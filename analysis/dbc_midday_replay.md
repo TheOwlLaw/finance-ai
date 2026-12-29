@@ -18,3 +18,13 @@ Morning returns average matching minute opens 200 minutes apart starting at 8:35
 Minute returns use paired offsets from 12:30 through 12:34 p.m. Central to 140 minutes later. Quotes use fixed 12:30 and 2:50 p.m. Central checkpoints. SPY is a passive midpoint benchmark. The DBC spread comparison uses the entry ask and exit bid. The last row also charges the trial fee assumption. One of 30 calls failed quote validation and is excluded. September accounted for 11 of the 29 priced days. These are separate hypothetical trades, not returns on the existing DBC holding.
 
 Run `python -m analysis.dbc_midday_replay` and `python -m analysis.dbc_midday_cost` with the local archives. Add `--capture` to each for missing replay prices. Neither script submits orders.
+
+## Did the rule select better afternoons?
+
+The timing advantage was small. In six months with both priced calls and priced abstentions, the 27 calls averaged -0.1166 pp versus SPY after costs. Choosing the same number of days randomly within each month had an expected result of -0.1302 pp. The difference was +0.0136 pp per call.
+
+There were 57 eligible signals in months with at least one DBC call. Four lacked usable quotes, including one call and three abstentions. July had two priced calls and no priced abstentions, leaving 51 dates for the timing comparison. Dates lacking a morning signal were excluded. The control computes the hypothetical DBC return for an abstention without treating it as a forecast or trade.
+
+A fixed seed of 20261229 generated 10,000 schedules by sampling without replacement within each month. Each schedule preserved that month's number of calls. Of these, 3,966 matched or exceeded the observed result. The 5th and 95th percentiles were -0.2162 and -0.0449 pp. This is a descriptive comparison. It assumes dates within a month are interchangeable and does not correct for strategy selection or serial dependence.
+
+Run `python -m analysis.dbc_midday_controls` after the replay. Use `--capture` to retrieve missing quotes for comparison dates.

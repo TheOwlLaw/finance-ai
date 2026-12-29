@@ -9,6 +9,11 @@ def measure(call,market=None):
     day,pick,x,y = call
     if pick not in ("DBC","SPY"):
         return None
+    return price_window(call,market)
+
+
+def price_window(call,market=None):
+    day,pick,x,y = call
     start = stamp(day,"open")
     entry,end = start+240*MIN,start+380*MIN
     path = BASE/"quotes"/(day["date"]+".json")
@@ -30,7 +35,7 @@ def measure(call,market=None):
     gap = 100*(ratio("DBC")-ratio("SPY"))
     spread = 100*(raw["last"]["DBC"]["bp"]/raw["first"]["DBC"]["ap"]-ratio("SPY"))
     return dict(date=day["date"],status="measured",pick=pick,gross=gap,cross=spread,
-                net=result["gap_pp"] if pick=="DBC" else 0.)
+                dbc_net=result["gap_pp"],net=result["gap_pp"] if pick=="DBC" else 0.)
 
 
 def summarize(calls,rows):
