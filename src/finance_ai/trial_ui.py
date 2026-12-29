@@ -207,6 +207,25 @@ def commodity_panel(project_root):
 
 def settlement_panel(database_path, project_root):
     from .official_deals import settlements
+    with st.expander("FTC enforcement headlines"):
+        from analysis.ftc_direct import report as ftc_report
+        try:
+            now = utc_now()
+            last,count,news,results = ftc_report(Path(project_root),now)
+            if last:
+                st.caption(f"{count} distinct releases reviewed through {local_time(last.isoformat())}. The first scan is a baseline. Only new same-day reports naming one tracked company qualify.")
+                if (now-last).total_seconds()>2700:
+                    st.caption("The last feed check is more than 45 minutes old.")
+            else:
+                st.caption("Waiting for the first FTC scan.")
+            if news:
+                st.dataframe(news[::-1][:30],hide_index=True,column_config={
+                    "Source":st.column_config.LinkColumn("Source",display_text="FTC release")})
+            if results:
+                st.dataframe(results,hide_index=True)
+            st.caption("Research only. One observation per stock per session, starting at least 15 minutes after receipt and no earlier than 9:35 Eastern. Reported actions can be allegations. White House recaps may overlap.")
+        except (ValueError,OSError,KeyError,TypeError,ArithmeticError):
+            st.warning("Unable to verify the FTC archive.")
     with st.expander("White House settlement reports"):
         st.caption("Reports with the same company, agency and amount within 30 days are grouped. The earliest local receipt can be later than the original enforcement action. Review only.")
         try:
