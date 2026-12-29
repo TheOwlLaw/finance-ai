@@ -12,7 +12,7 @@ ROOT = Path("research_runs/world-news-pairs")
 LABELS = ("standard", "hour")
 
 
-def summary(records, elapsed, screen=False):
+def summary(records, elapsed, screen=False, *, origin=START):
     earliest = {}
     seen = set()
     first = {k: {} for k in LABELS}
@@ -21,7 +21,7 @@ def summary(records, elapsed, screen=False):
     query = None
     for record in records:
         slot = record["slot"]
-        start = START + slot*STEP
+        start = origin + slot*STEP
         anchor = parse_timestamp(record["anchor"])
         end = parse_timestamp(record["end"])
         if (slot in seen or not 0 <= slot < elapsed <= COUNT or
