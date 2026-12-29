@@ -1,12 +1,12 @@
 """Read-only XRN study with quote and timing validation."""
 from datetime import datetime, timedelta
-from math import isfinite
 from pathlib import Path
 
 from .afternoon_breadth import load
 from .form4_liquidity import inspect
 from .strategy_experiment import NY
-from .timeutils import parse_timestamp, utc_now
+from .timeutils import utc_now
+from . import quote_comparison
 
 ROOT = Path("research_runs/xrn-20261228")
 SYMBOLS = ("XRN", "XLRE", "SPY")
@@ -15,34 +15,11 @@ EXIT = datetime(2027, 1, 5, 15, 55, tzinfo=NY)
 
 
 def measure(first, last):
-    failed = [(side, s) for side, point in (("entry", first), ("exit", last))
-              for s in SYMBOLS if not inspect(point[s], point["SPY"])[1]]
-    if any("error" in p[s] for p in (first, last) for s in SYMBOLS):
-        return dict(status="missing", failed=failed)
-    net = {s: last[s]["bid"]/first[s]["ask"]-1 for s in SYMBOLS}
-    def mid(q):
-        return (q["bid"]+q["ask"])/2
-    midpoint = {s: mid(last[s])/mid(first[s])-1 for s in SYMBOLS}
-    excess = {s: net["XRN"]-net[s] for s in SYMBOLS[1:]}
-    return dict(status="complete", failed=failed, returns=net, midpoint=midpoint,
-                excess=excess, beat_both=min(excess.values()) > 0,
-                passed=not failed and min(excess.values()) > 0)
+    return quote_comparison.measure(first, last, SYMBOLS)
 
 
 def validate(data, when, now):
-    observed = parse_timestamp(data["observed"])
-    quotes = data["quotes"]
-    if (data["when"] != when.isoformat() or data["feed"] != "sip"
-            or not when + timedelta(minutes=16) <= observed <= now
-            or set(quotes) != set(SYMBOLS)):
-        raise ValueError("Wrong quote archive")
-    for q in quotes.values():
-        if q == {"error": "unavailable"}:
-            continue
-        if ("error" in q or not 0 < q["bid"] <= q["ask"] or not isfinite(q["ask"])
-                or not when - timedelta(seconds=15) <= parse_timestamp(q["time"]) < when):
-            raise ValueError("Invalid quote")
-    return quotes
+    return quote_comparison.validate(data, when, now, SYMBOLS)
 
 
 def render_xrn(root):

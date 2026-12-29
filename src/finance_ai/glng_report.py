@@ -30,6 +30,38 @@ def rows(data):
             for s in FUNDS[1:]]
 
 
+def quote_rows(root, now, through):
+    from datetime import timedelta
+    from .afternoon_breadth import load
+    from .leadership_forward import stamp
+    from .quote_comparison import validate, measure
+    from .strategy_experiment import digest
+    reg = load(root / "analysis/glng_pair_registration.json")
+    if digest(reg) != PIN:
+        raise ValueError("Registration changed")
+    folder = root / "research_runs" / NAME / "quotes"
+    def read(when):
+        path = folder / when.strftime("%Y%m%d-%H%M.json")
+        return validate(load(path), when, now, FUNDS) if path.exists() else None
+    first = read(stamp(reg["calendar"][0],"open") + timedelta(minutes=5))
+    if not first:
+        return []
+    result = []
+    for session in reg["calendar"]:
+        if session["date"] > through:
+            break
+        when = stamp(session,"close") - timedelta(minutes=5)
+        last = read(when)
+        row = {"Exit (ET)": when.strftime("%b %d %H:%M"), "Quote checks": "Missing"}
+        if last:
+            report = measure(first,last,FUNDS)
+            if report["status"] == "complete":
+                row.update({s:f"{v:+.2%}" for s,v in report["returns"].items()})
+                row["Quote checks"] = ", ".join(f"{s} {side} failed" for side,s in report["failed"]) or "Passed"
+        result.append(row)
+    return result
+
+
 def render_glng(root):
     import streamlit as st
     with st.expander("Golar LNG | GLNG vs SPY and XLE"):
@@ -57,3 +89,15 @@ def render_glng(root):
                 st.caption("Interim results. The study ends after the fifth close.")
         except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
             st.warning("Unable to verify the registered study or its prices.")
+            return
+        try:
+            quotes = quote_rows(root, utc_now(), data["through"])
+            if quotes:
+                st.write("Retrospective quote comparison")
+                st.caption("Each row starts at the December 24 ask at 9:35 a.m. Eastern and ends "
+                           "at the bid five minutes before that session closed. Different times and "
+                           "unadjusted prices make these separate from the original score. "
+                           "No dividends, extra slippage or guaranteed fills.")
+                st.dataframe(quotes, hide_index=True)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, ArithmeticError):
+            st.warning("Unable to verify the separate quote comparison.")

@@ -14,6 +14,7 @@ $jobs = [ordered]@{
     'commodity-forward' = 'analysis.commodity_forward'
     'owner-quotes' = 'analysis.owner_quotes'
     'xrn-quotes' = 'analysis.xrn_quotes'
+    'glng-quotes' = 'analysis.glng_quotes'
     'glng-pair' = 'analysis.glng_pair'
     'dal-owner' = 'analysis.dal_owner'
     'owner-clusters' = 'analysis.owner_clusters'
@@ -58,7 +59,7 @@ try {
         if ($InspectOnly) { Write-Output "$module absent"; continue }
         $arguments = @('-m',$module)
         if ($key -eq 'downside') { $arguments += '--watch' }
-        if ($key -in @('chip-forward','chip-policy','dal-window','revision-pair','commodity-forward','commodity-replay','credit-replication','owner-quotes','dal-owner','xrn-quotes','glng-pair','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
+        if ($key -in @('chip-forward','chip-policy','dal-window','revision-pair','commodity-forward','commodity-replay','credit-replication','owner-quotes','dal-owner','xrn-quotes','glng-quotes','glng-pair','owner-clusters','open-comparison','attention','afternoon','replay','ownership','ownership-quotes','form4','form4-forward','form4-liquidity','form4-screen','form4-daily')) { $arguments += '--watch' }
         $out = Join-Path $logs "$key-watch.log"
         $err = Join-Path $logs "$key-watch.err"
         foreach ($file in @($out,$err)) {
