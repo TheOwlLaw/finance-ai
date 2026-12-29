@@ -118,7 +118,7 @@ function Get-FinanceSecGuidanceStatus([datetime]$now) {
     return 'started'
 }
 
-function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')]$module) {
+function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','disclosed_fresh','sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')]$module) {
     $start = [datetime]::new(2026,12,29,10,15,0,[DateTimeKind]::Utc)
     $stop = $start.AddDays(1)
     $archive = $null
@@ -137,7 +137,7 @@ function Get-FinanceStudyStatus([datetime]$now,[ValidateSet('statement_hour_pair
         $start = [datetime]::new(2026,12,29,13,54,0,[DateTimeKind]::Utc)
         $stop = [datetime]::new(2027,2,4,20,44,55,[DateTimeKind]::Utc)
     }
-    if ($module -eq 'settlement_quotes') {
+    if ($module -in @('settlement_quotes','disclosed_fresh')) {
         $start = [datetime]::new(2026,12,29,13,50,0,[DateTimeKind]::Utc)
         $stop = [datetime]::new(2027,2,4,0,0,0,[DateTimeKind]::Utc)
     }
@@ -218,7 +218,7 @@ function Get-FinanceForecastStatus([datetime]$now = [datetime]::UtcNow) {
     catch { $forecast.sec_earnings = 'error' }
     try { $forecast.sec_guidance = Get-FinanceSecGuidanceStatus $now }
     catch { $forecast.sec_guidance = 'error' }
-    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')) {
+    foreach ($module in @('statement_hour_pairs','endorsement_quotes','trial_first_close','disclosed_outcome','disclosed_hold','spy_early_risk','disclosed_fresh','sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')) {
         try { $forecast[$module] = Get-FinanceStudyStatus $now $module }
         catch { $forecast[$module] = 'error' }
     }

@@ -17,7 +17,7 @@ function Test-Path { param($LiteralPath,$PathType)
 $script:finished = $false
 $script:launches = 0
 $now = [datetime]::new(2026,12,29,14,0,0,[DateTimeKind]::Utc)
-foreach ($expected in @('sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')) {
+foreach ($expected in @('disclosed_fresh','sec_direct','ftc_direct','settlement_quotes','dec29_premarket','company_first_rss','company_first_forward','selector_daily')) {
     $script:command = "python -u -m analysis.$expected --watch"
     if ((Get-FinanceStudyStatus $now $expected) -ne 'already_running') { throw 'Duplicate launch' }
     $script:command = "python -m analysis.$expected"
@@ -29,5 +29,5 @@ $script:finished = $true
 if ((Get-FinanceStudyStatus $now 'dec29_premarket') -ne 'archived') { throw 'Completed premarket study restarted' }
 if ((Get-FinanceStudyStatus $now 'selector_daily') -ne 'archived') { throw 'Completed study restarted' }
 if ((Get-FinanceStudyStatus $now.AddMinutes(30) 'dec29_premarket') -ne 'outside_study') { throw 'Premarket collector after open' }
-if ($script:launches -ne 7) { throw 'Wrong count' }
+if ($script:launches -ne 8) { throw 'Wrong count' }
 Write-Output 'Daily and headline recovery tests passed'

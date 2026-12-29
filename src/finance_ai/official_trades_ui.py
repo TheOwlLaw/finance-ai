@@ -251,6 +251,15 @@ def render(database: Path, project_root=None):
                         st.caption("No new reports yet to measure delivery speed.")
                 if extra:
                     st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names.")
+                    st.caption("First search minutes measures publication to the next saved search. Earlier searches counts scans before the first match. Receipt seconds measures the matching request. Pre-tracking reports cannot establish delivery speed or the underlying trade date.")
+                    from analysis.disclosed_fresh import report as fresh_report
+                    fresh_rows = fresh_report(project_root,checked_now())
+                    st.write("Fresh purchase test against SPY")
+                    st.caption("From Dec 29 at 9:15 Eastern. Reports must arrive within six hours of publication and at least 15 minutes before an eligible open. Count a ticker once per seven days. Equal weights at 9:37 Eastern through five seconds before close, with rejected entries in cash and 0.10% per stock fill versus SPY midpoints. Research only.")
+                    if fresh_rows:
+                        st.dataframe(fresh_rows,hide_index=True)
+                    else:
+                        st.caption("No eligible fresh basket yet.")
                     try:
                         archive = reports(database,purchase) + reports(database,suffix_purchase)
                         extra = overlaps(extra,archive)

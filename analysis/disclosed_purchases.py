@@ -121,11 +121,19 @@ def coverage(root,now):
             if key not in first or seen<first[key]["received"]:
                 first[key] = dict(symbol=hit["symbol"],reported_name=hit["speaker"],
                                   published=pub,received=seen,within_6h=seen-pub<=timedelta(hours=6),
-                                  source=row["url"])
+                                  source=row["url"],search_started=t)
     rows = sorted(first.values(),key=lambda r:r["received"],reverse=True)
     if not anchors:
         return rows,None
     start = min(anchors)
+    for row in rows:
+        pub = row["published"]
+        anchor = row.pop("search_started")
+        scans = [a for a in anchors if pub<=a<anchor]
+        row["pre_tracking"] = pub<start
+        row["first_search_minutes"] = None if pub<start else round(((min(scans) if scans else anchor)-pub).total_seconds()/60,2)
+        row["earlier_searches"] = len(scans)
+        row["receipt_seconds"] = round((row["received"]-anchor).total_seconds(),2)
     def hour(t):
         return t.replace(minute=0,second=0,microsecond=0)
     hours = {hour(t) for t in anchors}
