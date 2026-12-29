@@ -63,3 +63,21 @@ the same measured sessions, including identical weights. Report how
 many sessions actually had unequal ticker counts across labels. With
 zero such sessions the methods are indistinguishable. The dashboard
 recomputes both scores from verified evidence without changing orders.
+
+## Separate December 29 test of additional headlines
+
+Hypothesis recorded before the open on December 29, 2026. The equal
+weight basket BMY CMS EMR FPS JPM KEY META NTRA ROIV SNPS TWLO XEL
+will finish ahead of SPY after costs. Use only the first additional
+search snapshot at 07 UTC, pinned in analysis/disclosed_outcome.py.
+Exclude SEIC and SPCX because the original archive already covered
+those tickers, regardless of who was named. All remaining headlines
+named one official and were over six hours old. They are secondary
+reports and cannot verify trades or transaction dates.
+
+Apply the same quote checks as the forward late purchase comparison
+at 14:37 and 20:59:55 UTC. Buy at ask and sell at bid with ten basis
+points per side. Compare to SPY midpoints. Hold failed allocations in
+cash. No eligible entry, missing benchmark or failed exit means no
+score. Start scoring at 21:16 UTC. No orders or changes to the 19
+scheduled baskets. One session cannot establish repeatability.

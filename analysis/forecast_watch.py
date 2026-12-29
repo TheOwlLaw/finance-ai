@@ -139,6 +139,12 @@ if __name__ == "__main__":
     while True:
         finished = refresh_all()
         if os.name == "nt":
+            if (Path.cwd()/"research_runs/disclosed-purchases-v1/20261229T07Z.json").exists():
+                try:
+                    from analysis.disclosed_outcome import report as initial_report
+                    initial_report(Path.cwd(),True)
+                except Exception as exc:
+                    print(utc_now().isoformat(), "initial purchase test", type(exc).__name__, flush=True)
             try:
                 from analysis.disclosed_purchases import hourly as disclosed_hourly
                 disclosed_hourly(Path.cwd(),utc_now())

@@ -132,8 +132,20 @@ def render(database: Path, project_root=None):
             from analysis.disclosed_purchases import review as disclosed_review
             from .timeutils import utc_now as checked_now
             st.caption("Secondary reports only. A headline cannot verify ownership or the trade date. "
-                       "These reports are excluded from forecasts and orders.")
+                       "These reports cannot trigger orders.")
             try:
+                from analysis.disclosed_outcome import report as initial_report
+                if (project_root/"research_runs/disclosed-purchases-v1/20261229T07Z.json").exists():
+                    score = initial_report(project_root)
+                    st.write("**December 29 test • Can 12 newly covered tickers beat SPY?**")
+                    st.caption("One reported official. Excludes SEIC and SPCX due to earlier coverage. "
+                               "Equal weights, rejected entries held in cash, 0.10% per stock fill. "
+                               "Compare 9:37 a.m. to five seconds before close Eastern against SPY midpoints.")
+                    if score["status"]=="measured":
+                        st.metric("Quote estimate vs SPY",f"{score['gap_pp']:+.3f} pp")
+                        st.caption(f"{score['entered']} of 12 positions passed the entry checks.")
+                    else:
+                        st.caption(score["status"].capitalize())
                 extra = disclosed_review(project_root,checked_now())
                 if extra:
                     st.write(f"{len(extra)} reports across {len({r['reported_name'] for r in extra})} reported names. "
