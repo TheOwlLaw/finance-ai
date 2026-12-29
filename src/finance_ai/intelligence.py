@@ -11,6 +11,31 @@ from .models import Event, Exposure
 from .mapping import disputed_export_action
 
 
+def retail_import_increase(text: str) -> bool:
+    """Require a US action and broad or Walmart-specific scope in one clause."""
+    if "?" in text.split("\n", 1)[0]:
+        return False
+    normalized = re.sub(r"\bu\.s\.(?=\s|$)", "us", text.casefold())
+    for clause in re.split(r"[.!?;\n]", normalized):
+        if re.search(r"\b(?:if|unless|could|would|may|proposal|proposed|not|never|"
+                     r"excluding|exempt|exempts?|exemptions?|excludes?|except|delays?|pauses?)\b", clause):
+            continue
+        action = re.search(
+            r"\b(?:us|united states|white house|trump) (?:has |just )?"
+            r"(?:imposes?|imposed|raises?|raised|increases?|increased|implements?|implemented) "
+            r"(?:(?:a|an|new|additional|universal|blanket|broad|across-the-board|"
+            r"\d+(?:%| percent)) ){0,5}(?:import )?(?:tariffs?|duties|duty)\b", clause)
+        if not action:
+            continue
+        scope = clause[action.end():].strip()
+        if re.match(r"on (?:walmart\b|(?:all|most) (?:imports|imported goods)\b(?! of\b| containing\b))", scope):
+            return True
+        if (re.search(r"\b(?:universal|blanket|across-the-board)\b", action.group())
+                and (not scope or scope.startswith(("effective ", "starting ", "- ")))):
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class AssetProfile:
     symbol: str
@@ -151,7 +176,10 @@ class CompanyAssetIntelligence:
         for impact in self.traverse_company_graph(explicit_symbols, as_of):
             found[(impact.symbol, impact.mechanism, impact.effect_type)] = impact
         for rule in self.rules:
-            if not any(keyword in text for keyword in rule.keywords):
+            if rule.mechanism == "tariff_import_cost":
+                if not retail_import_increase(original_text):
+                    continue
+            elif not any(keyword in text for keyword in rule.keywords):
                 continue
             for relation in self.relationships:
                 if relation.relationship_type != rule.target_type or relation.target != rule.target:
