@@ -785,7 +785,7 @@ def panel(path, root):
                 st.write("**Prediction · LMT ahead of SPY** · 10:54 to 11:24 a.m. Central")
                 st.caption(f"Initial gap {alternate['initial']:+.4f} pp. The 10:06 minute was missing. This separate test uses only the observed 10:04 and 10:09 opens. It is excluded from the primary results.")
                 if alternate["status"]=="measured":
-                    st.write(f"LMT minus SPY at midpoints {alternate['price_gap_pp']:+.4f} pp · After the stock spread and 0.10% per fill {alternate['stock_net_pp']:+.4f} pp.")
+                    st.write(f"LMT minus SPY at midpoints {alternate['price_gap_pp']:+.4f} pp · After the stock spread {alternate['spread_only_pp']:+.4f} pp · Including 0.10% per fill {alternate['stock_net_pp']:+.4f} pp.")
                 elif alternate["status"]=="unpaired":
                     st.caption(news_exclusions(alternate))
                 else:

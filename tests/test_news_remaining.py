@@ -63,7 +63,7 @@ class RemainingNewsTests(TestCase):
         del self.market.adjusted_minutes_batch.return_value["COST"][2]
         self.assertEqual(self.gap_run(22)["Endpoint Pick"],"COST")
         self.assertEqual(self.gap_run(23)["Endpoint Pick"],"COST")
-        score = dict(status="measured",direction_correct=True,price_gap_pp=.5,stock_net_pp=.2,rule_pp=.2)
+        score = dict(status="measured",direction_correct=True,price_gap_pp=.5,spread_only_pp=.4,stock_net_pp=.2,rule_pp=.2)
         with patch.object(n,"capture",return_value=score):
             row = self.gap_run(100)
         self.assertEqual(row["Status"],"Missed")

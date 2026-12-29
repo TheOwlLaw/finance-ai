@@ -22,6 +22,12 @@ class DelayedNewsTests(TestCase):
         raw = dict(first=pair(50,100),last=pair(80,100.1))
         r = result(raw,"XYZ",self.t,1)
         self.assertTrue(r["direction_correct"])
+        self.assertAlmostEqual(r["spread_only_pp"],.1)
+        raw["first"]["XYZ"]["ap"] = 100.12
+        crossed = result(raw,"XYZ",self.t,1)
+        self.assertGreater(crossed["price_gap_pp"],0)
+        self.assertLess(crossed["spread_only_pp"],0)
+        self.assertGreater(crossed["spread_only_pp"],crossed["stock_net_pp"])
         self.assertLess(r["rule_pp"],0)
         self.assertEqual(result(raw,"XYZ",self.t,-1)["rule_pp"],0)
         del raw["last"]["XYZ"]

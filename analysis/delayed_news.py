@@ -41,6 +41,7 @@ def result(raw, symbol, t, x):
     def favorable(name):
         return raw["last"][name]["ap"]/raw["first"][name]["bp"]
     return dict(status="measured",stock_net_pp=net,rule_pp=net if x>0 else 0.,
+                spread_only_pp=100*(crossed(symbol)-growth("SPY")),
                 low=100*(crossed(symbol)-favorable("SPY")),
                 high=100*(favorable(symbol)-crossed("SPY")),
                 price_gap_pp=gross, direction_correct=x*gross>0 if x and gross else None)

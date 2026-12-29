@@ -81,6 +81,7 @@ def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE, 
                 "Signal (pp)":round(x,4),"Status":score["status"].capitalize()})
     if score["status"]=="measured":
         row.update({"Correct":score["direction_correct"],"Stock vs SPY (pp)":round(score["price_gap_pp"],4),
+                    "After spread vs SPY (pp)":round(score["spread_only_pp"],4),
                     "Stock net vs SPY (pp)":round(score["stock_net_pp"],4),
                     "Pick net vs SPY (pp)":round(score["rule_pp"],4)})
     if path == alternate:
