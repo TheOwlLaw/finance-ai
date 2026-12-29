@@ -76,3 +76,31 @@ to 90 at the next open. Excluding the five strongest dates changed the
 mean to −0.952 pp. These are retrospective averages across overlapping
 windows, without quote or fill verification. Keep both timing variants
 out of paper execution.
+
+### Screening large pre-filing moves
+
+Run `python -m analysis.insider_jump`. Skip stocks with any absolute
+close-to-close move of at least 10% in the 20 intervals ending strictly
+before filing, or without all 21 closes. Leave skipped dollars in gross
+SPY. Keep the same complete-price and entry-date weighting as the
+overnight study. Charge stocks 10 bp per side. Compare with scaling
+every stock by the average stock allocation retained across dates
+(65.71% earlier and 52.23% later). This matched exposure uses hindsight
+and serves only as a diagnostic.
+
+Mean gaps against SPY in percentage points, with the average gap on
+each rule's worst tenth of entry dates in parentheses, rounded up to
+four earlier dates and ten later dates.
+
+| Filing period | Sessions | Original | Screen | Uniform reduction |
+| --- | ---: | ---: | ---: | ---: |
+| 2023 | 5 | −0.315 (−8.539) | −1.134 (−6.681) | −0.207 (−5.612) |
+| 2023 | 20 | +0.275 (−14.631) | −0.606 (−9.863) | +0.180 (−9.615) |
+| 2024–Sep 2026 | 5 | +0.114 (−8.645) | −0.203 (−5.672) | +0.060 (−4.515) |
+| 2024–Sep 2026 | 20 | −1.474 (−20.657) | −0.719 (−11.286) | −0.770 (−10.790) |
+
+Uniform reduction had a better worst-tenth average across all four
+comparisons, also at 30 bp. The screen improved the later 20-session
+mean by only 0.051 points relative to scaling. It also excluded 11 of
+117 later symbol-date pairs for missing pre-filing prices. This
+exploratory evidence does not justify adding a jump screen.
