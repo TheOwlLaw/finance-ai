@@ -101,3 +101,35 @@ class ClosingTests(TestCase):
         estimate["marks"]["DBC"] += .01
         with self.assertRaisesRegex(ValueError,"Unreconciled"):
             attribution(self.root,self.snap,estimate,self.now)
+
+    def test_later_control_separates_timing(self):
+        from analysis.trial_first_close import attribution, common_entry
+        from finance_ai.trial_fill_sip import compare
+        control = self.snap["orders"][1]
+        control["filled_at"] = "2026-12-24T14:38Z"
+        control["raw_json"] = json.dumps(dict(control,id="control"))
+        estimate = reference(self.root,self.snap,self.now,self.market)
+        market = Mock(feed="sip")
+        def quote(price,minute):
+            return dict(quotes=[dict(t=f"2026-12-24T14:{minute}:59Z",bp=price-.01,ap=price+.01,
+                                     bs=1,**{"as":1})])
+        market._get.side_effect = [quote(100,36),quote(100,37),quote(100,36),quote(99.5,36)]
+        compare(self.root,self.snap,self.now,market)
+        common_entry(self.root,self.snap["orders"],self.snap["plan"],self.now,market)
+        rows = attribution(self.root,self.snap,estimate,self.now)
+        self.assertEqual(rows[1]["Component"],"Entry timing")
+        self.assertAlmostEqual(rows[1]["SPY (pp)"],-.45)
+        self.assertAlmostEqual(rows[0]["Difference (pp)"],.45)
+        self.assertAlmostEqual(sum(r["Difference (pp)"] for r in rows),.9)
+        market._get.assert_called()
+        self.assertIn("14%3A36%3A59",market._get.call_args.args[0])
+
+    def test_common_entry_delay_and_missing_quote(self):
+        from analysis.trial_first_close import common_entry
+        args = (self.root,self.snap["orders"],self.snap["plan"])
+        early = parse_timestamp("2026-12-24T14:52:59Z")
+        self.assertIsNone(common_entry(*args,early,self.market))
+        self.market._get.assert_not_called()
+        self.market._get.side_effect = [dict(quotes=[])]
+        self.assertIsNone(common_entry(*args,self.now,self.market))
+        self.assertFalse((self.root/"research_runs/first-paired-entry-v1").exists())

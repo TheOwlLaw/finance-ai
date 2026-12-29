@@ -105,6 +105,37 @@ def reference(root,snapshot,now,market=None):
                 gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
 
 
+def common_entry(root,orders,plan,now,market=None):
+    """Both legs marked immediately before the earlier completion."""
+    at = min(parse_timestamp(o["filled_at"]) for o in orders)
+    symbols = sorted({o["symbol"] for o in orders})
+    limits = dict(max_age_seconds=plan["max_quote_age_seconds"],
+                  max_spread_bps=plan["max_spread_bps"],max_skew_seconds=plan["max_mark_skew_seconds"])
+    key = digest(["sip",at.isoformat(),symbols,limits])
+    path = root/"research_runs/first-paired-entry-v1"/(key+".json")
+    if now<at+DELAY:
+        return None
+    if not path.exists() and market is not None:
+        if market.feed!="sip":
+            raise ValueError("Expected SIP")
+        try:
+            quotes = boundary(market,at,limits,symbols)
+        except MissingQuote:
+            return None
+        publish(path,dict(key=key,checked=now.isoformat(),quotes=quotes))
+    if not path.exists():
+        return None
+    data = load(path)
+    quotes = data["quotes"]
+    if (data["key"]!=key or sorted(quotes)!=symbols
+            or not at+DELAY<=parse_timestamp(data["checked"])<=now):
+        raise ValueError("Invalid common entry")
+    times = [parse_timestamp(q["time"]) for q in quotes.values()]
+    if (max(times)-min(times)).total_seconds()>limits["max_skew_seconds"]:
+        raise ValueError("Entry quotes misaligned")
+    return {s:midpoint(quotes[s],at,plan) for s in symbols}
+
+
 def attribution(root,snapshot,estimate,now):
     """Reconcile dollar changes to the verified close using each leg's completion quote."""
     from finance_ai.trial_fill_sip import compare
@@ -118,6 +149,7 @@ def attribution(root,snapshot,estimate,now):
     quotes = compare(root,dict(plan=plan,orders=orders),now,include_midpoint=True)
     if any(q["Status"]!="Measured" for q in quotes):
         return []
+    shared = common_entry(root,orders,plan,now)
     parts = {}
     scale = 100/plan["initial_cash_each_leg"]
     for order,quote in zip(orders,quotes,strict=True):
@@ -126,11 +158,17 @@ def attribution(root,snapshot,estimate,now):
         fill = float(order["filled_avg_price"])
         mid = quote["midpoint"]
         close = estimate["marks"][order["symbol"]]
-        parts[leg] = (qty*(close-mid),qty*(mid-fill),-qty*fill*plan["cost_bps_each_fill"]/10000)
+        moves = (qty*(close-mid),)
+        if shared:
+            start = shared[order["symbol"]]
+            moves = (qty*(close-start),qty*(start-mid))
+        parts[leg] = (*moves,qty*(mid-fill),-qty*fill*plan["cost_bps_each_fill"]/10000)
         error = sum(parts[leg])+plan["initial_cash_each_leg"]-estimate["equity"][leg]
         if not isfinite(error) or abs(error)>1e-8:
             raise ValueError("Unreconciled first session")
     labels = ("Market movement","Fill vs completion midpoint","Modeled entry costs")
+    if shared:
+        labels = ("Common market movement","Entry timing",*labels[1:])
     rows = [{"Component":name,"Strategy (pp)":a*scale,"SPY (pp)":b*scale,"Difference (pp)":(a-b)*scale}
             for name,a,b in zip(labels,parts["strategy"],parts["control"],strict=True)]
     if abs(sum(r["Difference (pp)"] for r in rows)-estimate["gap_pp"])>1e-8:
@@ -143,7 +181,14 @@ def check(root):
     cfg = Settings.from_env(root)
     snap = read_trial_snapshot(Database(cfg.database_path),TRIAL)
     market = AlpacaMarketData(cfg.alpaca_api_key,cfg.alpaca_secret_key,feed="sip")
-    return reference(root,snap,utc_now(),market)
+    now = utc_now()
+    result = reference(root,snap,now,market)
+    if result["status"]=="measured" and not result["partial_legs"]:
+        orders = [o for o in snap["orders"] if o["execution_session"]==result["session"]
+                  and o["status"]=="filled" and float(o["filled_qty"])>0]
+        if common_entry(root,orders,snap["plan"],now,market) is None:
+            result["timing"] = "awaiting aligned quotes"
+    return result
 
 
 if __name__=="__main__":
@@ -152,7 +197,7 @@ if __name__=="__main__":
         try:
             result = check(Path.cwd())
             print(utc_now(),result,flush=True)
-            if result["status"]=="measured":
+            if result["status"]=="measured" and "timing" not in result:
                 interval = 3600  # Recheck for ledger corrections without fetching cached quotes.
         except Exception as exc:
             if "--watch" not in sys.argv:

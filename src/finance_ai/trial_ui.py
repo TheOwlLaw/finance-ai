@@ -1044,7 +1044,11 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                         breakdown = attribution(Path(project_root),snapshot,estimate,utc_now())
                         if breakdown:
                             st.dataframe(breakdown,hide_index=True,width="stretch")
-                            st.caption("Contributions use actual filled quantities and starting cash. Market movement starts at each order's own completion midpoint. The fill comparison includes price changes during execution.")
+                            if any(r["Component"]=="Entry timing" for r in breakdown):
+                                st.caption("Market movement starts at the earlier order completion for both legs. Entry timing shows the effect of waiting for each completion at the actual filled quantity.")
+                            else:
+                                st.caption("No shared entry quote yet. Market movement starts at each order's own completion midpoint.")
+                            st.caption("The fill comparison includes price changes during execution.")
                         else:
                             st.caption("Breakdown requires both verified completion quotes.")
                     except (OSError,ValueError,TypeError,KeyError):
