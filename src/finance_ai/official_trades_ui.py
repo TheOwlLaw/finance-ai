@@ -674,6 +674,19 @@ def render_praise_forward(root,database):
     except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
         st.caption("Targeted search coverage unavailable.")
     try:
+        from analysis.praise_yield import audit as headline_audit
+        from .timeutils import utc_now
+        counts = headline_audit(root,utc_now())
+        st.caption(f"Independent RSS since study start. {counts['receipts']} dated receipts, "
+                   f"{counts['repeats']} repeated titles, {counts['unique']} distinct titles. "
+                   f"{counts['stale']} distinct titles arrived over 15 minutes late.")
+        st.caption(f"{counts['attributed']} distinct titles matched official support or executive praise. "
+                   f"{counts['timely']} matched timely executive praise. "
+                   "This diagnostic groups identical wording across publishers for seven days. "
+                   "It cannot verify a statement or change the study selections.")
+    except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+        st.caption("Independent headline breakdown unavailable.")
+    try:
         rows = report(root,database)
         if rows:
             st.dataframe(rows,hide_index=True)
