@@ -72,6 +72,22 @@ def render(database: Path, project_root=None):
     st.caption("Public disclosures • Documented connections • Evidence-led review")
     st.info("Personal trade disclosures are imported manually. Reported public statements come from the local news collector.")
     if project_root is not None:
+        with st.expander("White House defense headlines | ITA vs SPY and XLI"):
+            from analysis.defense_forward import PLAN, read, report as defense_report, stamp, n
+            st.caption("Dec 30 to Jan 28. Research only. Reports must arrive within 15 minutes of publication and during the 24 hours ending 15 minutes before the open. At most one prediction per five sessions. The first session uses a known headline and is reported separately.")
+            try:
+                days = defense_report(project_root,database)
+                if len(days)<len(PLAN["days"]):
+                    day = PLAN["days"][len(days)]
+                    candidates = read(database,stamp(day,"open")-15*n.MIN)
+                    st.write(f"Preliminary matches for {day['date']} before cooldown checks | {len(candidates)}")
+                    for item in candidates:
+                        st.link_button(item["title"],item["url"])
+                if days:
+                    st.dataframe(days,hide_index=True,width="stretch")
+                    st.caption("Differences in percentage points from five minutes after open to ten minutes before close. ITA and XLI pay spreads and 0.10% per side. SPY uses midpoints without costs.")
+            except (ValueError,KeyError,TypeError,OSError,sqlite3.Error):
+                st.caption("Unable to verify defense research records.")
         with st.expander("Purchase headlines without tickers"):
             from analysis.named_purchases import receipts, report, ROOT
             from .timeutils import utc_now
