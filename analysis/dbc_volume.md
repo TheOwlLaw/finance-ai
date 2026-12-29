@@ -36,3 +36,26 @@ for volume over counting days. The large cumulative differences span years.
 They do not estimate the size of the December 29 forecast.
 
 Run python -m analysis.dbc_volume with the local archives to reproduce.
+
+## How did the specific December 29 disagreement perform?
+
+When DBC led momentum but both day count and signed volume favored SPY,
+take the earliest eligible entry and skip starts through the 21st close.
+Measure SPY minus DBC in percentage points with identical 10 bp costs
+per side. Keep dates fixed when removing the largest SPY advantage.
+
+| Period | Starts | Disjoint SPY wins | Mean | Median | Mean without best |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2007-2016 | 43 | 2 of 9 | -1.231 | -3.925 | -3.433 |
+| 2017-Dec 21 2026 | 52 | 5 of 10 | -0.784 | +0.165 | -1.839 |
+
+Across all maximum-size disjoint selections, earlier mean gaps ranged
+from -4.091 to +1.180 points and recent gaps from -2.820 to +1.123.
+The choice of start dates can change the sign. Even on the recent dates
+when only volume favored SPY, the mean gap ranged from -5.012 to -0.627
+across eight disjoint holds. The earlier six such holds gave +0.471 to
++5.106. This instability argues against promoting the override.
+
+Run python -m analysis.dbc_volume_cases to reproduce the four vote
+combinations. Groups can overlap in time. They are not independent trials.
+This diagnostic follows registration and does not change the forecast.

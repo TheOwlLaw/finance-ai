@@ -94,6 +94,9 @@ def render_range(root):
         if result:
             st.write("SPY finished ahead." if result["gap"] < 0 else
                      "DBC finished ahead." if result["gap"] > 0 else "The funds tied.")
+        st.caption("When both rules favored SPY while DBC led momentum, SPY won 2 of 9 earlier "
+                   "and 5 of 10 recent nonoverlapping holds. Its mean gaps were -1.23 and -0.78 pp. "
+                   "These small samples use the first eligible entry after each hold.")
         st.caption("The volume rule trailed holding SPY on all 21 recent historical schedules. "
                    "This forecast has no effect on paper orders.")
         st.caption("Research only. Uses adjusted daily prices with 0.10% per side for each fund, "

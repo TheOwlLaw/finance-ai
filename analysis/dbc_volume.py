@@ -67,8 +67,7 @@ def sip(raw, days):
     return volumes(((parse_timestamp(r["t"]),r["v"]) for r in raw["DBC"]), days)
 
 
-if __name__ == "__main__":
-    strategy = read("config/paper_trial_v1.json")["strategy"]
+def panels(strategy):
     for old in (True,False):
         days,bars = early(strategy["symbols"]) if old else recent(strategy)
         if old:
@@ -77,6 +76,12 @@ if __name__ == "__main__":
                 data["timestamp"],data["indicators"]["quote"][0]["volume"],strict=True)),days)
         else:
             vol = sip(load(CACHE)["raw"],days)
+        yield days, bars, vol
+
+
+if __name__ == "__main__":
+    strategy = read("config/paper_trial_v1.json")["strategy"]
+    for days,bars,vol in panels(strategy):
         print(days[0],days[-1])
         for cost in (10,30):
             compare(days,bars,vol,strategy,cost)
