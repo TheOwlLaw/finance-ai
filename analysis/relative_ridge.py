@@ -34,7 +34,7 @@ class Model:
         return float(x @ np.linalg.solve(self.xx,self.xy))
 
 
-def walk(model,days,bars,train=False):
+def walk(model,days,bars,train=False,*,asset="QQQ"):
     if sorted(set(days))!=days:
         raise ValueError("Out of order")
     xs = {}
@@ -43,17 +43,17 @@ def walk(model,days,bars,train=False):
         if prior in xs:
             def gross(s):
                 return bars[s][days[i-1]]["c"]/bars[s][days[prior]]["o"]
-            model.observe(xs.pop(prior),gross("QQQ")-gross("SPY"))
+            model.observe(xs.pop(prior),gross(asset)-gross("SPY"))
         xs[i] = features(days,bars,i)
         if not train and i<len(days):
             yield days[i],model.forecast(xs[i])
 
 
-def allocate(predictions,cost):
+def allocate(predictions,cost,*,asset="QQQ"):
     held = None
     result = {}
     for d,gap in predictions:
-        pick = "QQQ" if gap>0 else "SPY"
+        pick = asset if gap>0 else "SPY"
         if held and abs(gap)<=2*cost/10000:
             pick = held
         result[d] = (pick,False)
@@ -61,18 +61,18 @@ def allocate(predictions,cost):
     return result
 
 
-def compare(days,bars,signals,cost,buffer=True):
+def compare(days,bars,signals,cost,buffer=True,*,asset="QQQ"):
     results = []
     for offset in range(STEP):
         start = 64+offset
         grid = days[start:start+STEP*((len(days)-start)//STEP)]
-        schedule = allocate([(d,signals[d]) for d in grid[::STEP]],cost if buffer else 0)
+        schedule = allocate([(d,signals[d]) for d in grid[::STEP]],cost if buffer else 0,asset=asset)
         run = simulate(grid,bars,schedule,cost)
-        qqq = simulate(grid,bars,{grid[0]:("QQQ",False)},cost)["base"]
+        passive = simulate(grid,bars,{grid[0]:(asset,False)},cost)["base"]
         alt = run["base"]
-        results.append((100*(alt["net"]-run["spy"]["net"]),100*(alt["net"]-qqq["net"]),
-                        100*(alt["drawdown"]-qqq["drawdown"]),alt["trades"],
-                        fmean(v[0]=="QQQ" for v in schedule.values())))
+        results.append((100*(alt["net"]-run["spy"]["net"]),100*(alt["net"]-passive["net"]),
+                        100*(alt["drawdown"]-passive["drawdown"]),alt["trades"],
+                        fmean(v[0]==asset for v in schedule.values())))
     print("switching schedules",sum(r[3]>2 for r in results))
     return [round(median(col),3) for col in zip(*results)], [sum(r[i]>1e-9 for r in results) for i in (0,1)]
 

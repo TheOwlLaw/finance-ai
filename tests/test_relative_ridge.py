@@ -25,3 +25,15 @@ class RidgeTests(TestCase):
     def test_no_partial_holds(self):
         days = list(range(62))
         self.assertEqual(list(nonoverlapping_windows(days,dict.fromkeys(days,-.1))),[0,21])
+
+    def test_dbc_signal_uses_dbc_outcomes_and_cost_buffer(self):
+        days = list(range(86))
+        bars = {s:{d:dict(o=100,c=100) for d in days[:-1]} for pair in PAIRS for s in pair if s}
+        bars["QQQ"][84]["c"] = 120
+        bars["DBC"][84]["c"] = 96
+        model = Mock()
+        list(walk(model,days[:-1],bars,asset="DBC"))
+        model.observe.assert_called_once()
+        self.assertAlmostEqual(model.observe.call_args.args[1],-.04)
+        picks = allocate([(1,.005),(2,-.001),(3,-.003)],10,asset="DBC")
+        self.assertEqual([s for s,_ in picks.values()],["DBC","DBC","SPY"])

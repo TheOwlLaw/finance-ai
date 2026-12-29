@@ -31,3 +31,25 @@ December 28 features and training through December 21 give a modeled
 QQQ advantage of 0.45 points. The replay gives no reliable reason to
 use this estimate for timing. Keep the paper strategy unchanged.
 Run python -m analysis.relative_ridge with the local archives.
+
+## Transfer to DBC versus SPY
+
+Run `python -m analysis.dbc_ridge`. Keep all four predictors, penalty,
+21-session horizon and cost buffer unchanged. Substitute DBC for QQQ
+only in the outcome, allocation and passive comparator. After training
+through 2016, update only after a holding period ends. Compare with
+the expanding mean of exactly the same available outcomes.
+
+Across 2,426 overlapping forecasts in the April 2017 to December 28,
+2026 replay, the model predicted the winner 53.46% of the time versus
+55.03% for the expanding mean. Root mean square errors were 5.786 and
+5.804 percentage points respectively. The windows share prices and
+are not independent trials.
+
+At 10 basis points per fill the median cumulative return gap was
+-29.20 percentage points versus holding SPY and +103.25 versus DBC.
+Only one of 21 schedules beat SPY. At 30 basis points all schedules
+stayed in SPY because the switching buffer increased. The December 28
+forecast of -0.786 points for DBC relative to SPY over the next 21
+sessions is small compared with historical errors. Keep this model
+out of automatic trading.
