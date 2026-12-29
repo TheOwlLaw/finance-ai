@@ -235,3 +235,25 @@ class GapAttribution(unittest.TestCase):
         self.assertIsNone(gap_attribution(.007, 100, costs))
         costs["strategy"].update(filled=0, modeled_cost=0)
         self.assertAlmostEqual(gap_attribution(.007, 100, costs)["midpoint"], .005)
+
+
+class CheckIntervals(unittest.TestCase):
+    def test_bounded_recent_gaps_respect_process_start(self):
+        from finance_ai.trial_monitor import stage_times
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"events"
+            def write(offsets):
+                path.write_text("\n".join(json.dumps(dict(runtime_stage="prospective_trial",
+                    observed_at=(NOW+timedelta(seconds=t)).isoformat())) for t in offsets))
+            now = NOW+timedelta(seconds=2000)
+            write([-1000,0,600,600,670])
+            result = stage_times(path,NOW,now)
+            self.assertEqual(result["check_intervals"],2)
+            self.assertEqual(result["longest_interval_seconds"],600)
+            write([0] + list(range(600, 622)))
+            result = stage_times(path,NOW,now)
+            self.assertEqual(result["check_intervals"],20)
+            self.assertEqual(result["longest_interval_seconds"],1)
+            write([0,600,500])
+            with self.assertRaises(ValueError):
+                stage_times(path,NOW,now)

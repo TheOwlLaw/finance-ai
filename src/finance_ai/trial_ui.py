@@ -242,6 +242,19 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption('Unable to verify source checks.')
     elif runtime['status']!='running':
         st.warning(runtime['reason'])
+    if report["status"] == "armed" and runtime.get("alive") and "trial_attempt_age_seconds" in runtime:
+        age = runtime["trial_attempt_age_seconds"]
+        longest = runtime["longest_interval_seconds"]
+        window = 60 * (plan["entry_window_end_minutes_after_open"] -
+                       plan["entry_window_start_minutes_after_open"])
+        detail = f"Last trial check started {age:.0f} seconds ago."
+        if longest is not None:
+            detail += f" Longest gap across the last {runtime['check_intervals']} intervals was {longest:.0f} seconds."
+        if max(age, longest or 0) >= window:
+            st.warning(detail + " A gap this long could span the entire entry window. "
+                       "Check opening coverage to see whether a window was missed.")
+        else:
+            st.caption(detail + " Timing covers this worker only. A check does not establish a fill.")
     if report['status']=='stopping':
         st.warning('Stop requested. The worker will cancel pending buys and close trial positions during an open-market cycle.')
     elif report['status'] in ('stopped','completed'):

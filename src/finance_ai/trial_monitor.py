@@ -70,6 +70,7 @@ def verify_linux_process(pid: int, expected_start: datetime, proc: Path = Path('
 def stage_times(path, started, current):
     """Read only worker progress events belonging to this process lifetime."""
     latest = {}
+    checks = []
     with path.open("rb") as stream:
         stream.seek(0,2)
         stream.seek(max(0,stream.tell()-65536))
@@ -78,7 +79,7 @@ def stage_times(path, started, current):
         try:
             item = json.loads(line)
             stage = item.get("runtime_stage")
-            if stage not in ("cycle_complete","prospective_trial") or stage in latest:
+            if stage not in ("cycle_complete","prospective_trial"):
                 continue
             stamp = parse_timestamp(item["observed_at"])
         except (TypeError, ValueError, KeyError, AttributeError):
@@ -87,9 +88,16 @@ def stage_times(path, started, current):
             continue
         if stamp > current+timedelta(seconds=3):
             raise ValueError("Worker progress timestamp is in the future.")
-        latest[stage] = stamp
-        if len(latest)==2:
+        latest.setdefault(stage, stamp)
+        if stage == "prospective_trial" and len(checks) < 21 and (not checks or stamp != checks[-1]):
+            if checks and stamp > checks[-1]:
+                raise ValueError("Trial check clock moved backwards.")
+            checks.append(stamp)
+        if len(checks) >= 21 and "cycle_complete" in latest:
             break
+    gaps = [(a-b).total_seconds() for a,b in zip(checks, checks[1:])]
+    latest["check_intervals"] = len(gaps)
+    latest["longest_interval_seconds"] = max(gaps, default=None)
     return latest
 
 
@@ -131,7 +139,9 @@ def runtime_snapshot(session_path: Path, project_root: Path, now: datetime | Non
                 raise ValueError("Unexpected progress log path.")
             times = stage_times(progress,started,current)
             if "prospective_trial" in times:
-                result["trial_attempt_age_seconds"] = (current-times["prospective_trial"]).total_seconds()
+                result["trial_attempt_age_seconds"] = max(0, (current-times["prospective_trial"]).total_seconds())
+                result["check_intervals"] = times["check_intervals"]
+                result["longest_interval_seconds"] = times["longest_interval_seconds"]
             if "cycle_complete" not in times:
                 result.update(status="unverified",reason="No completed cycle timestamp for this worker.")
                 return result
