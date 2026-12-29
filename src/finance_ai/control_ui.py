@@ -188,6 +188,21 @@ def delayed_news_panel(root):
                 st.caption("Prior-session comparison unavailable.")
 
 
+def news_selection_panel(forecasts):
+    from analysis.news_selection import attribution
+    result = attribution(forecasts)
+    if not result:
+        return
+    st.caption(f"Stock picks on {result['stocks']} of {result['measured']} measured calls. "
+               f"Choosing SPY for every call gives a zero gap.")
+    if result["selection"] is None:
+        st.caption("No simultaneous group has both stock and SPY picks yet. Stock selection cannot be separated from how often the model chose SPY.")
+        return
+    st.write(f"**Stock selection contribution · {result['selection']:+.4f} pp per scored day**")
+    st.caption(f"Randomly choosing the same number of stocks in each start window would average {result['baseline']:+.4f} pp vs SPY using the observed returns. "
+               f"The forecast beat that average in {result['positive']} of {result['mixed']} windows with both kinds of picks. Other windows contribute zero to selection.")
+
+
 def forecast_table(root):
     st.subheader("Upcoming and scored forecasts")
     st.caption("Research only · The table uses the December 24, 2026 open. Adjusted daily prices may differ from paper fills.")
@@ -709,6 +724,7 @@ def panel(path, root):
                 if average is not None:
                     st.metric("Average gap vs SPY on scored days",f"{average:+.4f} pp")
                 if forecasts:
+                    news_selection_panel(forecasts)
                     st.dataframe(pd.DataFrame(forecasts),hide_index=True,width="stretch")
                 if coverage:
                     st.dataframe(coverage,hide_index=True,width="stretch")

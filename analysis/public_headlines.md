@@ -464,3 +464,22 @@ Report polls and unscored cases separately. Shared market windows,
 partial coverage, and missing prices limit interpretation. This is a
 research score rather than a compounded portfolio return. No paper
 orders or sleep settings change.
+
+### Separating selection from stock exposure
+
+For each session and identical start minute, keep the number of
+measured stock choices fixed. If k of n calls select stocks, the
+expected gap from choosing k uniformly at random is k/n times the
+average net stock gap among those n candidates. The rest stay in SPY.
+Weight windows by measured calls within each session, then average
+sessions equally. Subtract that baseline from the original forecast
+score. Report the difference only when at least one window contains
+both SPY and stock picks. Singletons and unanimous windows contribute
+zero to this difference. This is a descriptive control, not a test
+of statistical significance.
+
+Run python -m analysis.news_selection on the earlier nine examples.
+Across three scored days, the rule averaged −0.14984 percentage points
+against SPY and the matched baseline averaged −0.17440. Only two
+windows differentiated selection. The 20-session study reports its
+own results separately and retains the original primary score.
