@@ -28,7 +28,7 @@ def adjusted(quote, raw, bar):
     return {side:quote[side]*factor for side in ("bid","ask")}
 
 
-def run():
+def replay():
     plan,bars,paths = trials()
     fee = plan["cost_bps_each_fill"]
     needed = needs(paths)
@@ -44,6 +44,7 @@ def run():
             for d,quotes in prices.items()}
     pairs = []
     spread_cost = []
+    rows = []
     for days,schedule in paths:
         if not needs([(days,schedule)]).keys() <= prices.keys():
             continue
@@ -52,8 +53,14 @@ def run():
         selector = wealth(schedule)
         spread_cost.append(10000*(value(schedule,days[-1],mids,fee)-selector))
         quoted = [100*(selector-wealth({days[0]:(s,False)})) for s in ("SPY","QQQ")]
+        rows.append(dict(start=days[0],end=days[-1],SPY=quoted[0],QQQ=quoted[1]))
         pairs.append((gaps(days,bars,schedule,fee),quoted))
-    print("matched",len(pairs),"of",len(paths))
+    return plan,len(paths),rows,pairs,spread_cost
+
+
+def run():
+    _,total,_,pairs,spread_cost = replay()
+    print("matched",len(pairs),"of",total)
     if not pairs:
         return
     print("selector midpoint minus quoted (bp)",mean(spread_cost),median(spread_cost),max(spread_cost))

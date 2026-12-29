@@ -97,3 +97,9 @@ For the selector alone, replacing midpoint trades with bid and ask trades reduce
 Run python -m analysis.selector_quotes then python -m analysis.selector_quote_results. Each checkpoint uses the last quote strictly before the target, at most 15 seconds old with positive sizes, at most 15 basis points of spread and at most 10 seconds between timestamps across funds. Missing checkpoints exclude the entire affected trial. Scale raw quotes by the ratio of adjusted to raw daily open and check agreement with the closing adjustment.
 
 These simulated fills assume immediate execution at displayed prices. Paper routing, order latency, rejection, intraday stops and account constraints can change outcomes. The single starting schedule and retrospective model selection limit inference.
+
+## How dependent was the average on one trial?
+
+The selector gained 23.06 percentage points against SPY from March 22 to June 21, 2022. Excluding this trial reduced the mean gap from +0.733 to +0.035 percentage points. Excluding the worst trial instead raised it to +1.313. The strongest four consecutive trials ran from March 27, 2025 through March 27, 2026. Excluding those four alone left +0.045 percentage points.
+
+The dashboard shows the individual trials and lets you switch the reference to QQQ. Each exclusion uses hindsight and leaves all other forecasts unchanged. The small remaining average after removing the strongest trial makes the full-sample estimate a weak basis for promoting the selector. Run python -m analysis.selector_sensitivity after collecting the historical quotes.

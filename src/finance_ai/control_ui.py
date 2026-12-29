@@ -42,6 +42,30 @@ def matched_history(root):
     st.caption("The range shows how win rates vary across 63 starting dates using disjoint trials within each schedule. Schedules share dates. Historical results exclude intraday stops and rejected orders.")
 
 
+    try:
+        stress = json.loads((Path(root)/"analysis/selector_sensitivity.json").read_bytes())
+        if digest(stress)!="d7b503d87e1c85bbc740d3d8c49c52ae3810a22a655a1bbe783672f070934322" or stress["plan"]!=data["plan"]:
+            raise ValueError("Unverified history")
+    except (OSError, ValueError, TypeError):
+        st.caption("Historical quote sensitivity unavailable.")
+        return
+    st.write("How much did the strongest trial matter?")
+    reference = st.radio("Compare the selector with", ["SPY","QQQ"], horizontal=True,
+                         key="historical_selector_reference")
+    summary = stress["stats"][reference]
+    best = summary["best1"]
+    st.caption(f'Across 33 disjoint trials the selector averaged {summary["mean"]:+.2f} pp vs {reference}. '
+               f'Excluding {best["start"]} through {best["end"]} leaves {best["remaining"]:+.2f} pp.')
+    chart = pd.DataFrame(stress["rows"]).rename(columns={"end":"Trial end",reference:"Gap (pp)"})
+    st.bar_chart(chart,x="Trial end",y="Gap (pp)",height=230)
+    st.dataframe([{"Excluded":label,"From":summary[k]["start"],"Through":summary[k]["end"],
+                   "Remaining mean (pp)":round(summary[k]["remaining"],3)}
+                  for k,label in (("best1","Best trial"),("worst1","Worst trial"),
+                                  ("best4","Best four consecutive"),("worst4","Worst four consecutive"))],
+                 hide_index=True)
+    st.caption("One schedule ending Dec 28, 2026. Simulated buys at the ask and sales at the bid, plus 0.10% per fill. Each row removes a different period chosen after seeing results. These are historical stress tests.")
+
+
 def curve(snapshot):
     if snapshot["report"]["comparison_status"] != "measured":
         return pd.DataFrame()
