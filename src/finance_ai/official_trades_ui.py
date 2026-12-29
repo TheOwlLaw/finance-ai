@@ -216,6 +216,12 @@ def render(database: Path, project_root=None):
                     st.caption(f"Search began {coverage['start']:%b %d, %Y %H:%M} UTC. "
                                f"Latest search {coverage['latest']:%b %d %H:%M} UTC. "
                                f"{coverage['missing']} completed hours without a saved search.")
+                    if coverage["stale"]:
+                        st.warning("No successful search saved in the past hour. New disclosures may be missing.")
+                    if coverage["mature_seconds"]:
+                        st.caption(f"Of {coverage['mature_seconds']/3600:.2f} hours with a full six hours of follow-up, "
+                                   f"{coverage['blind_seconds']/3600:.2f} had no saved search in the next six hours. "
+                                   "A search does not guarantee a report was indexed.")
                     st.write(f"{coverage['historical']} reports published before tracking began. "
                              f"{coverage['new']} published since then.")
                     if coverage["new"]:

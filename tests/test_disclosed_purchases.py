@@ -65,3 +65,36 @@ class Disclosed(TestCase):
         archive.append(prior(1))
         self.assertEqual(label(),"Same name and publication time")
         self.assertNotIn("prior_coverage",row)
+
+    def test_blind_time_includes_open_gap_and_stops_at_end(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            start = d.END-d.timedelta(hours=17)
+            for t in (start,start+d.timedelta(hours=8)):
+                d.publish(root/d.BASE/t.strftime("%Y%m%dT%HZ.json"),
+                          dict(query=d.QUERY,anchor=t.isoformat(),hits=[]))
+            stats = d.coverage(root,start+d.timedelta(hours=9))[1]
+            self.assertFalse(stats["stale"])
+            self.assertEqual(stats["blind_seconds"],7200)
+            self.assertTrue(d.coverage(root,d.END-d.timedelta(minutes=1))[1]["stale"])
+            stats = d.coverage(root,d.END+d.timedelta(days=1))[1]
+            self.assertFalse(stats["stale"])
+            self.assertEqual(stats["blind_seconds"],5*3600)
+            self.assertEqual(stats["mature_seconds"],11*3600)
+
+    def test_throttled_poll_does_not_count_as_coverage(self):
+        from unittest.mock import patch
+        from urllib.error import HTTPError
+        with TemporaryDirectory() as folder, patch.object(d.GdeltNewsAdapter,"_fetch_rss_fallback") as fetch:
+            root = Path(folder)
+            now = d.END-d.timedelta(hours=5)
+            fetch.side_effect = HTTPError("https://example.org",429,"slow",{"Retry-After":"3600"},None)
+            with patch.object(d,"utc_now",return_value=now), self.assertRaises(HTTPError):
+                d.hourly(root,now)
+            d.hourly(root,now+d.timedelta(minutes=45))
+            self.assertEqual(fetch.call_count,1)
+            self.assertEqual(d.coverage(root,now+d.timedelta(minutes=45)),([],None))
+            fetch.side_effect = None
+            fetch.return_value = []
+            d.hourly(root,now+d.timedelta(hours=1))
+            self.assertEqual(fetch.call_count,2)

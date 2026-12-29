@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 from time import sleep
 from urllib.parse import urlsplit
+from urllib.error import HTTPError
+from email.utils import parsedate_to_datetime
 
 from analysis.forecast_watch import publish
 from analysis.purchase_search import GdeltNewsAdapter, load, parse_timestamp, utc_now
@@ -51,7 +53,25 @@ def hourly(root,now):
     path = root/BASE/now.strftime("%Y%m%dT%HZ.json")
     if path.exists():
         return
-    rows = GdeltNewsAdapter("Research",QUERY,"FinanceAI/1.0")._fetch_rss_fallback(RuntimeError())
+    pauses = root/BASE/"backoff"
+    if any(parse_timestamp(load(f)["until"])>now for f in pauses.glob("*.pause")):
+        return
+    try:
+        rows = GdeltNewsAdapter("Research",QUERY,"FinanceAI/1.0")._fetch_rss_fallback(RuntimeError())
+    except HTTPError as error:
+        if error.code == 429:
+            failed = utc_now()
+            until = failed+timedelta(minutes=30)
+            retry = (error.headers or {}).get("Retry-After","")
+            if retry:
+                try:
+                    requested = (failed+timedelta(seconds=int(retry)) if retry.isdigit()
+                                 else parsedate_to_datetime(retry))
+                    until = max(until,requested)
+                except (ValueError,TypeError,OverflowError):
+                    pass
+            publish(pauses/failed.strftime("%Y%m%dT%H%M%S%f.pause"),dict(until=until.isoformat()))
+        raise
     hits = []
     for row in rows:
         if not match(row.title) or not row.published_at:
@@ -102,8 +122,17 @@ def coverage(root,now):
     stop = min(hour(now),END)
     expected = max(0,(stop-hour(start))//timedelta(hours=1))
     missing = expected-sum(t<stop for t in hours)
+    # Count possible publication times with a fully elapsed six-hour
+    # deadline and no saved search in that interval. Include the open gap.
+    through = min(now,END)
+    window = timedelta(hours=6)
+    gaps = [b-a for a,b in zip(anchors,anchors[1:]+[through])]
+    blind = sum(max(0,(gap-window).total_seconds()) for gap in gaps)
+    mature = max(0,(through-start-window).total_seconds())
     live = [r for r in rows if r["published"]>=start]
     return rows,dict(start=start,latest=max(anchors),missing=missing,
+                     stale=now<END and through-max(anchors)>timedelta(hours=1),
+                     blind_seconds=blind,mature_seconds=mature,
                      historical=len(rows)-len(live),new=len(live),
                      timely=sum(r["within_6h"] for r in live))
 
