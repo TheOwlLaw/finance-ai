@@ -22,3 +22,15 @@ class TimingTests(TestCase):
         missing = sample()
         missing["SPY"] = dict(error="unavailable")
         self.assertEqual(compare("XRN", sample(), missing)[1:], (False,None))
+
+    def test_spread_only_change(self):
+        from analysis.dec28_attribution import components
+        first, later = sample(), sample()
+        first["XRN"].update(bid=98, ask=102)
+        later["XRN"].update(bid=99, ask=101)
+        ask, mid, spread, switch = components("XRN", first, later)
+        self.assertAlmostEqual(mid, 0)
+        self.assertAlmostEqual(ask, spread)
+        self.assertLess(ask, 0)
+        self.assertGreater(switch, ask)
+        self.assertIsNone(components("XRN", sample(second=6), later))

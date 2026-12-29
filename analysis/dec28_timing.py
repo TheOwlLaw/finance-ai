@@ -16,11 +16,11 @@ TIMES = ("09:35", "10:30", "12:00")
 ROOT = Path("research_runs/dec28-quote-timing")
 
 
-def snapshot(market, day, clock):
+def snapshot(market, day, clock, *, names=NAMES, root=ROOT):
     when = datetime.fromisoformat(day + "T" + clock).replace(tzinfo=NY)
-    path = ROOT / when.strftime("%Y%m%d-%H%M.json")
+    path = root / when.strftime("%Y%m%d-%H%M.json")
     if not path.exists():
-        raw = latest(market, when, NAMES)
+        raw = latest(market, when, names)
         store(path, dict(time=when.isoformat(), feed="sip", raw=raw))
     data = load(path)
     if data["time"] != when.isoformat() or data["feed"] != "sip":
@@ -28,7 +28,7 @@ def snapshot(market, day, clock):
     if any(not 0 < (when-parse_timestamp(q["t"])).total_seconds() <= 15
            for q in data["raw"].values()):
         raise ValueError("Stale quote")
-    return {s:normalize(data["raw"].get(s)) for s in (*NAMES, "SPY")}
+    return {s:normalize(data["raw"].get(s)) for s in (*names, "SPY")}
 
 
 def compare(symbol, first, later):

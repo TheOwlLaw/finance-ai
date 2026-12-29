@@ -29,3 +29,34 @@ passing stock quotes. These snapshots cannot establish fills or predict
 post-disclosure returns. Keep the existing entry times and limits.
 
 Run python -m analysis.dec28_timing with and without --earlier.
+
+## Midpoint and spread attribution
+
+Compare the 10:30 stock-to-SPY ask ratio with the 09:35 ratio. Repeat
+using both midpoints. Attribute the difference between these two changes
+to relative spreads, including their interaction with price moves.
+Negative values indicate a cheaper later purchase. All figures below
+are mean basis points from November 20 through December 28.
+
+| Sample | Observations | Ask change | Midpoint change | Spread contribution |
+| --- | ---: | ---: | ---: | ---: |
+| Five stock symbols | 123 | -43.55 | -1.90 | -41.65 |
+| Equal issuer weights, complete days | 24 | -49.13 | +2.07 | -51.21 |
+| DBC, separate comparison | 19 | -25.06 | -24.38 | -0.67 |
+
+For equal issuer weights split one quarter equally between UA and UAA.
+The average stock discount largely reflects narrowing spreads. Midpoint
+changes are indicative and cannot establish execution prices.
+
+DBC was added after the stock results. Its relative ask declined on 14
+of 19 synchronized days. The median change was -26.51 bp and the mean
+excluding the largest decline was -16.75 bp. Six days lacked paired
+observations, including three in the final week. This is an exploratory
+comparison, with no new entry rule. It does not establish an advantage
+for the full holding period or for a particular future open.
+
+Run python -m analysis.dec28_attribution with and without --dbc. Output
+columns give the ask, midpoint, residual and an alternative that buys
+SPY at the earlier ask and sells it at the later bid to fund the purchase.
+The second array counts negative observations. The final count shows
+how often the ask fell without a corresponding midpoint decline.
