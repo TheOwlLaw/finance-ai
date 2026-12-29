@@ -32,3 +32,31 @@ Assert-StatementStatus trial_first_close $now started
 Assert-StatementStatus trial_first_close $now.AddMinutes(1) between_checks
 Assert-StatementStatus trial_first_close $now.AddDays(81).Date outside_study
 if ($script:launches -ne 4) { throw 'Unexpected launch count' }
+function Test-Path {
+    param($LiteralPath,$PathType)
+    if ($PathType -eq 'Leaf') { return ([IO.Path]::GetFileName($LiteralPath) -eq $script:savedName) }
+    return $true
+}
+function Get-CimInstance {
+    [pscustomobject]@{CommandLine=$script:command}
+}
+$script:savedName = 'none'
+$script:command = 'python -u -m analysis.disclosed_outcome'
+Assert-StatementStatus disclosed_outcome $now already_running
+$script:command += ' --watch'
+Assert-StatementStatus disclosed_outcome $now already_running
+$script:command = 'python -m analysis.disclosed_hold --watch'
+Assert-StatementStatus disclosed_hold $now already_running
+$script:command = 'python -m analysis.disclosed_hold'
+Assert-StatementStatus disclosed_hold $now started
+Assert-StatementStatus disclosed_hold $now.AddMinutes(4) between_checks
+Assert-StatementStatus disclosed_outcome $now started
+$script:savedName = 'quotes.json'
+Assert-StatementStatus disclosed_outcome $now.AddMinutes(5) archived
+Assert-StatementStatus disclosed_hold $now.AddMinutes(5) started
+$script:savedName = 'five-sessions.json'
+Assert-StatementStatus disclosed_hold $now.AddMinutes(10) archived
+$end = [datetime]::new(2027,1,5,21,16,0,[DateTimeKind]::Utc)
+Assert-StatementStatus disclosed_outcome $end outside_study
+Assert-StatementStatus disclosed_hold $end.AddDays(7) outside_study
+if ($script:launches -ne 7) { throw 'Unexpected disclosed worker count' }
