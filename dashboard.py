@@ -56,6 +56,20 @@ if section == 'Source timing':
             st.info('No first captures were recorded in this window.')
     except (OSError, ValueError, sqlite3.Error) as exc:
         st.warning(f'Source timing is unavailable: {type(exc).__name__}')
+    from finance_ai.event_gates import audit as gate_audit
+    st.subheader("Why events did not produce signals")
+    st.caption("Last seven days · Latest rule-based version per event. Reasons can overlap. Quotes only means no other rejection was recorded. Direction still requires separate evidence.")
+    try:
+        gate_rows = gate_audit(Settings.from_env(ROOT).database_path)
+        if gate_rows:
+            cols = st.columns(3)
+            for col, key in zip(cols, ("Events", "Directional", "Quotes only")):
+                col.metric(key, f"{sum(row[key] for row in gate_rows):,}")
+            st.dataframe(gate_rows, hide_index=True, width="stretch")
+        else:
+            st.info("No rule-based classifications in this window.")
+    except (OSError, ValueError, sqlite3.Error, TypeError):
+        st.warning("Could not verify the event decision history.")
     st.stop()
 if section == 'Paper trial':
     from finance_ai.trial_ui import render
