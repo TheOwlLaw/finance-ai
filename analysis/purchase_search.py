@@ -125,8 +125,12 @@ def coverage(root, now):
     elapsed = int((closed-first).total_seconds()//3600)
     missing = [first+timedelta(hours=i) for i in range(elapsed)
                if first+timedelta(hours=i) not in slots]
+    # Count only the uninterrupted tail of archived slots, including the
+    # current hour if it was already captured. Never erase an older gap.
+    last = max(slots)
+    restored = sum(t > missing[-1] for t in slots) if missing else len(slots)
     counts, timing = compare_first(slots.values(), opportunities=True)
-    return dict(polls=len(slots), latest=parse_timestamp(slots[max(slots)]["anchor"]),
+    return dict(polls=len(slots), restored=restored, latest=parse_timestamp(slots[last]["anchor"]),
                 missing=missing, counts=counts, timing=timing)
 
 

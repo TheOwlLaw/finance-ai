@@ -69,3 +69,14 @@ class DelayTests(TestCase):
         self.assertEqual(sleep_minutes([], start, at(10)), 0)
         self.assertIsNone(sleep_minutes(None, start, at(10)))
         self.assertIsNone(sleep_minutes(intervals, at(10), start))
+
+
+class MissingHours(TestCase):
+    def test_distinct_overlapping_causes(self):
+        from finance_ai.power_evidence import missing_hour_evidence
+        t = datetime(2026,12,29,tzinfo=timezone.utc)
+        h = timedelta(hours=1)
+        events = {"jumps":[(t,t+h/2),(t+h/2,t+1.5*h)],"standby":[(t+h,t+2*h)]}
+        rows = missing_hour_evidence([t,t+h],None,events)
+        self.assertEqual([(r["Full hours"],r["Partial hours"]) for r in rows],[(1,0),(1,1)])
+        self.assertEqual(missing_hour_evidence([t],None,None),[])

@@ -72,6 +72,8 @@ class SearchTest(TestCase):
             result = coverage(root,self.now+timedelta(hours=3,minutes=59))
             self.assertEqual(result["missing"],[self.now+timedelta(hours=1)])
             self.assertEqual(result["polls"],2)
+            self.assertEqual(result["restored"],1)
+            self.assertEqual(coverage(root,self.now+timedelta(hours=4))["restored"],0)
             path.write_text("{}")
             with self.assertRaises(KeyError):
                 coverage(root,self.now+timedelta(hours=4))

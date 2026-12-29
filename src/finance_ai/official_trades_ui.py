@@ -35,7 +35,21 @@ def render_search_comparison(root):
     st.caption(f'Latest check started {report["latest"]:%b %d, %Y at %H:%M UTC}. '
                "Coverage starts with the first saved pair and excludes the unfinished hour from gaps.")
     if report["missing"]:
-        st.warning(f'Most recent missing hour began {report["missing"][-1]:%b %d at %H:%M UTC}.')
+        from .trial_ui import local_sleep_history, local_transition_history
+        from .power_evidence import missing_hour_evidence
+        last = report["missing"][-1]
+        if report["restored"]:
+            st.caption(f'Last missing hour began {last:%b %d at %H:%M UTC}. '
+                       f'{report["restored"]} consecutive hourly checks recorded since then.')
+        else:
+            st.warning(f'No paired check recorded since the missing hour at {last:%b %d at %H:%M UTC}.')
+        evidence = missing_hour_evidence(report["missing"],local_sleep_history(),local_transition_history())
+        if evidence:
+            st.table(evidence)
+            st.caption("These rows can overlap. A clock adjustment does not establish sleep. "
+                       "Missing Windows records cannot establish uptime. All gaps remain excluded.")
+        else:
+            st.caption("Local power and clock records unavailable.")
     st.dataframe([{"Search": name, "Found first": counts[key+"_first"],
                    "Only found here": counts[key+"_only"]}
                   for name,key in (("General","general"), ("MarketBeat","focused"))],

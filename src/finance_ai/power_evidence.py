@@ -1,5 +1,5 @@
 """Local power evidence for the paper dashboard. Never writes event details."""
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 from pathlib import Path
 import subprocess
@@ -98,3 +98,17 @@ def sleep_minutes(intervals, start, end):
             seconds += (right - left).total_seconds()
             cursor = right
     return round(seconds / 60, 1)
+
+def missing_hour_evidence(hours, sleep, events):
+    """Keep clock corrections separate from power events, allowing overlap."""
+    from .sleep_coverage import coverage
+    from collections import Counter
+    result = []
+    for label, spans in (("Sleep", sleep), ("Standby", events.get("standby") if events else None),
+                         ("Forward clock adjustment", events.get("jumps") if events else None)):
+        if spans is None:
+            continue
+        counts = Counter(coverage(t, t+timedelta(hours=1), spans) for t in hours)
+        result.append({"Local evidence": label, "Full hours": counts["fully_asleep"],
+                       "Partial hours": counts["partial_sleep"]})
+    return result
