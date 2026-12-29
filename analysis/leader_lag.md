@@ -301,3 +301,26 @@ December 28 mark was −0.322% for DBC and +0.215% for SPY. DBC trailed by
 0.537 percentage points on average, with gaps from −0.581 to −0.438.
 Each replay assumes a separate initial purchase. Do not compound the two
 days or treat either estimate as an executed fill or a 21-session outcome.
+
+### Calibration of the averaged QQQ forecast
+
+Run `python -m analysis.relative_calibration`. Initialize 21 offset models
+from 2007–2016, then update one model per completed 21-session block.
+At each later open average all 21 probabilities. Compare QQQ with SPY
+from that open through the 21st close. The fixed reference is the
+initial mean pooled estimate of 57.7812%, including the original
+smoothing. No later results update this reference.
+
+Entries ran July 6, 2017 through November 20, 2026. Split the replay
+into 21 overlapping schedules with disjoint holding periods inside
+each schedule. For predictions from 55% through just below 60%, the
+median schedule mean prediction and observed win rate were 58.34%
+and 56.70% for trend and 58.42% and 57.14% for pooled. Observed rates
+ranged from 51.52% to 65.00% for trend across starting dates.
+
+Across all predictions median Brier loss was 0.24515 for trend,
+0.24586 for pooled and 0.24494 for the fixed reference. Trend improved
+on the reference in three schedules and pooled in none. Schedules
+reuse data and these histories informed earlier research. The December
+29 call remains unchanged. A probability above 50% alone provides
+little evidence that the models add timing value.

@@ -105,6 +105,7 @@ def forecast_table(root):
                 if call["status"] == "scored":
                     text += f" Brier loss {call['losses'][i]:.3f}."
                 st.write(text)
+            st.caption("Historical reference · 57.8% from 2007–2016. Across 21 overlapping schedules in the later replay, the trend model improved on this fixed probability in 3 schedules and the pooled model in 0, measured by Brier loss. Lower loss is better.")
             if call["status"] == "scored":
                 st.metric("QQQ minus SPY", f"{call['gap']:+.3f} pp")
             else:
