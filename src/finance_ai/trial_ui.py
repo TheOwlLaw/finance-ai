@@ -864,6 +864,22 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            "Positive lead means the independent collector was faster. Research only.")
             except (OSError,sqlite3.Error,ValueError,TypeError,KeyError):
                 st.caption("Independent ticker news comparison unavailable.")
+            from analysis.tagged_outcome import report as paired_outcome
+            try:
+                paired = paired_outcome(root,database_path)
+                st.markdown("**December 29 | Did faster receipts improve the prediction?**")
+                st.caption("First matching timely article per ticker during the regular session. "
+                           "Follow the first five-minute move relative to SPY after each receipt. "
+                           "Allow one minute, then measure the next 30 minutes in that direction. "
+                           "Values are percentage points before costs. Scoring starts at 4:16 p.m. Eastern.")
+                if paired["status"] == "scored":
+                    st.metric("Minute collector minus trader",f"{paired['mean_pp']:+.3f} pp")
+                    st.dataframe(paired["rows"],hide_index=True)
+                    st.caption("Same-minute receipts use the same prices. This single session cannot establish an edge.")
+                else:
+                    st.caption(paired["status"].capitalize())
+            except (OSError,sqlite3.Error,ValueError,TypeError,KeyError,AttributeError):
+                st.warning("Could not verify matched news results.")
         if st.button('Check ticker news delays',key='news_latency_check'):
             from .news_latency import audit
             try:

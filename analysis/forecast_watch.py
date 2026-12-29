@@ -117,6 +117,13 @@ def refresh_all():
         range_refresh(Path.cwd())
     except Exception as exc:
         print(now.isoformat(), "DBC range", type(exc).__name__, flush=True)
+    if os.name == "nt":
+        try:
+            from analysis.tagged_outcome import report as paired_news
+            from finance_ai.config import Settings as NewsSettings
+            paired_news(Path.cwd(),NewsSettings.from_env().database_path,True)
+        except Exception as exc:
+            print(now.isoformat(), "paired ticker news", type(exc).__name__, flush=True)
     done = now >= parse_timestamp("2027-02-04T00:00:00Z") or cycle()
     try:
         from analysis.trio_forward import snapshot

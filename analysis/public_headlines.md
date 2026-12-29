@@ -321,3 +321,24 @@ and ignore receipts after the study end. Positive median lead is the
 paper worker receipt time minus the independent receipt time among articles
 both collected on time. Unseen articles and outages limit inference.
 The separate database cannot issue or backdate trading signals.
+
+## December 29 paired prediction test
+
+Hypothesis registered before the open: the one-minute collector produces
+a higher average signed continuation gap than the paper worker. Use the
+same five-minute signal, one-minute delay and 30-minute outcome as above.
+The first eligible single-symbol vendor story per ticker must match by
+article ID, version and creation time on both feeds. Each must observe
+it within 15 minutes during regular trading with 37 complete minutes left
+from the next minute boundary. Exclude SPY itself. Do not substitute later
+matches. Keep same-minute ties. Score zero for flat initial relative moves.
+
+Subtract the paper worker's signed gap from the independent signed gap
+for each paired ticker and average equally. Missing bars prevent scoring.
+Zero matches provide no estimate. Different receipt times imply different
+market windows. A positive result in one session cannot establish a
+repeatable advantage. These hypothetical moves exclude transaction costs.
+
+Run python -m analysis.tagged_outcome to wait for 21:16 UTC and record
+the first verified SIP result locally. The dashboard reads saved data.
+No headline from this test can trigger a paper order.
