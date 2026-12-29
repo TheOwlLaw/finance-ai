@@ -56,7 +56,7 @@ def audit(symbol, asset, days, budget=25, *, calendar=None):
     return counts
 
 
-def aggregate(root):
+def screens(root):
     """Count one screen per session, preferring the latest complete snapshot."""
     from analysis.chip_overnight import daily, CALENDAR
     from finance_ai.form4_daily import ROOT as FIRST, LAST, register
@@ -66,7 +66,6 @@ def aggregate(root):
     dates = [d["date"] for d in sessions]
     archives = {p.stem:p for folder in (FIRST,LAST)
                 for p in (root/folder).glob("????-??-??.json") if p.stem<=dates[-1]}
-    total = Counter()
     for day,path in sorted(archives.items()):
         call = load(path)
         i = dates.index(day)
@@ -74,7 +73,7 @@ def aggregate(root):
         if i<5 or call!=register(screen,sessions[i],parse_timestamp(call["captured"])):
             raise ValueError("Invalid screen")
         prior = {d["date"]:d for d in sessions[i-5:i]}
-        total["sessions"] += 1
+        evidence = {}
         for row in screen["rows"]:
             symbol = row["Symbol"]
             if not (1<=len(symbol)<=5 and symbol.isascii() and symbol.isalpha() and symbol.isupper()):
@@ -85,6 +84,15 @@ def aggregate(root):
             original = assess(symbol,**data)
             if any(row[k]!=v for k,v in original.items()):
                 raise ValueError("Changed screen")
+            evidence[symbol] = data
+        yield day,prior,evidence
+
+
+def aggregate(root):
+    total = Counter()
+    for day,prior,evidence in screens(root):
+        total["sessions"] += 1
+        for symbol,data in evidence.items():
             total.update(audit(symbol,**data,calendar=prior))
             total["screens"] += 1
     return total
