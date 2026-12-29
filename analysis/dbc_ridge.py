@@ -42,6 +42,30 @@ def accuracy(days,bars,signals):
                 correct=mean(hit for _,hit in errors))
 
 
+def disagreements(days,bars,signals,plain):
+    """Compare one fully invested hold per forecast, with equal entry and exit fees."""
+    for i in range(64,len(days)-STEP+1):
+        start,end = days[i],days[i+STEP-1]
+        model_dbc = signals[start]>0
+        if model_dbc == (plain[start]>0):
+            continue
+        def wealth(s):
+            return bars[s][end]["c"]/bars[s][start]["o"]*.999/1.001
+        gap = 100*(wealth("DBC")-wealth("SPY"))
+        yield dict(entry=start,end=end,model_dbc=model_dbc,advantage=gap if model_dbc else -gap)
+
+
+def diagnose(rows):
+    from analysis.dbc_start_bounds import bounds
+    selected = []
+    for row in rows:
+        if not selected or selected[-1]["end"]<row["entry"]:
+            selected.append(row)
+    return dict(days=len(rows),dbc=sum(r["model_dbc"] for r in rows),
+                earliest=bounds(selected,lambda r:r["advantage"]),
+                sensitivity=bounds(rows,lambda r:r["advantage"]))
+
+
 if __name__=="__main__":
     names = read("config/paper_trial_v1.json")["strategy"]["symbols"]
     train = early(names)
@@ -55,6 +79,17 @@ if __name__=="__main__":
     baseline = Baseline()
     list(walk(baseline,*train,train=True,asset="DBC"))
     plain = dict(walk(baseline,days,bars,asset="DBC"))
+    print("baseline pp",100*baseline.forecast(features(days,bars,len(days))))
+    rows = list(disagreements(days,bars,signals,plain))
+    print("disagreement",diagnose(rows))
+    print("DBC calls",diagnose([r for r in rows if r["model_dbc"]]))
+    print("SPY calls",diagnose([r for r in rows if not r["model_dbc"]]))
+    from analysis.leader_lag import calls
+    leaders = dict(calls(days,bars,read("config/paper_trial_v1.json")["strategy"]))
+    momentum = {d:float(d in leaders and leaders[d][0]=="DBC") for d in signals}
+    overrides = [r for r in disagreements(days,bars,signals,momentum)
+                 if not r["model_dbc"] and plain[r["entry"]]<=0]
+    print("SPY vs momentum DBC",diagnose(overrides))
     print("ridge",accuracy(days,bars,signals))
     print("average",accuracy(days,bars,plain))
     for cost in (10,30):

@@ -37,3 +37,16 @@ class RidgeTests(TestCase):
         self.assertAlmostEqual(model.observe.call_args.args[1],-.04)
         picks = allocate([(1,.005),(2,-.001),(3,-.003)],10,asset="DBC")
         self.assertEqual([s for s,_ in picks.values()],["DBC","DBC","SPY"])
+
+    def test_disagreement_direction_and_final_incomplete_window(self):
+        from analysis.dbc_ridge import disagreements,diagnose
+        days = list(range(87))
+        bars = {s:{d:dict(o=100,c=100) for d in days} for s in ("SPY","DBC")}
+        bars["DBC"][84]["c"] = 102
+        bars["SPY"][85]["c"] = 105
+        rows = list(disagreements(days,bars,{64:1,65:-1,66:1},{64:0,65:1,66:1}))
+        self.assertEqual([r["entry"] for r in rows],[64,65])
+        self.assertAlmostEqual(rows[0]["advantage"],2*.999/1.001)
+        self.assertAlmostEqual(rows[1]["advantage"],5*.999/1.001)
+        self.assertEqual(diagnose(rows)["sensitivity"]["n"],1)
+        self.assertEqual(diagnose([])["earliest"],dict(n=0))

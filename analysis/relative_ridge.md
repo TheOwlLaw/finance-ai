@@ -53,3 +53,22 @@ stayed in SPY because the switching buffer increased. The December 28
 forecast of -0.786 points for DBC relative to SPY over the next 21
 sessions is small compared with historical errors. Keep this model
 out of automatic trading.
+
+### When did the prediction change the choice?
+
+Among 2,426 completed forecast dates the ridge model and historical
+mean disagreed on 132, all favoring DBC under ridge and SPY under the
+mean. Taking the earliest disagreement and skipping the rest of each
+21-session hold left 11 periods. Ridge won five and trailed by 0.578
+percentage points on average. Across all maximum-size disjoint sets,
+it won three to five and the mean gap ranged from -2.652 to +0.628
+points. Each isolated comparison charges both funds 10 bp per fill.
+
+For December 28 the historical mean predicted a DBC gap of -0.614
+points. Like ridge it favored SPY while the momentum rule chose DBC.
+This broader conflict occurred on 455 earlier forecast dates. Taking
+the earliest disjoint holds, SPY won 13 of 28 and trailed by 0.183
+points on average. Other maximum-size selections allowed eight to 20
+wins and mean gaps of -3.343 to +1.671 points. The extrema are computed
+separately. Agreement between forecasts trained on the same returns
+does not supply independent confirmation. Keep the original paper rule.
