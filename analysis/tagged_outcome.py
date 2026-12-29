@@ -13,14 +13,14 @@ DUE = CLOSE+16*MIN
 FILE = BASE.parent/"continuation.json"
 
 
-def select(rows, names):
+def select(rows, names, opening=OPEN, closing_time=CLOSE):
     first = {}
     for article, version, symbol, created, observed in rows:
         t,p = parse_timestamp(observed),parse_timestamp(created)
         if not t or not p or symbol not in names or symbol=="SPY":
             continue
         start = t.replace(second=0,microsecond=0)+MIN
-        if OPEN<=t and start+37*MIN<=CLOSE and p<=t<=p+WINDOW:
+        if opening<=t and start+37*MIN<=closing_time and p<=t<=p+WINDOW:
             key = t,article,version,p,start
             if symbol not in first or key<first[symbol]:
                 first[symbol] = key
@@ -33,7 +33,7 @@ def pair(a,b):
             for s in sorted(a.keys() & b.keys()) if a[s][1:4]==b[s][1:4]}
 
 
-def selection(root,database):
+def selection(root,database,*,opening=OPEN,closing_time=CLOSE,folder=BASE):
     names = watchlist(root)
     if digest(sorted(names))!=PIN:
         raise ValueError("Changed watchlist")
@@ -41,8 +41,8 @@ def selection(root,database):
         with closing(sqlite3.connect(archive_path(path).resolve().as_uri()+"?mode=ro",uri=True)) as db:
             return select(db.execute("""SELECT article,version,symbols,created,observed FROM stories
                          WHERE rowid IN (SELECT min(rowid) FROM stories WHERE article!=''
-                         AND article NOT GLOB '*[^0-9]*' GROUP BY article)"""),names)
-    return pair(read(root/BASE),read(database))
+                         AND article NOT GLOB '*[^0-9]*' GROUP BY article)"""),names,opening,closing_time)
+    return pair(read(root/folder),read(database))
 
 
 def replay(pairs,raw):

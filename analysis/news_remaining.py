@@ -8,10 +8,10 @@ START = n.parse_timestamp("2026-12-29T16:00Z")
 ROOT = n.ROOT/"remaining"
 
 
-def decide(root, symbol, pair, now, sources=None):
+def decide(root, symbol, pair, now, sources=None, *, begin=START, finish=CLOSE):
     t = n.parse_timestamp(pair["trader"])
     ready, entry, end = (t+i*n.MIN for i in (22,50,80))
-    if t<START or end>=CLOSE:
+    if t<begin or end>=finish:
         return None
     path = root/ROOT/(symbol+".json")
     row = {"Ticker":symbol,"Start UTC":entry.strftime("%H:%M"),"End UTC":end.strftime("%H:%M")}

@@ -441,3 +441,26 @@ a missed decision. Score minutes 50 to 80 using the NVDA quote rules
 and costs, with quotes available after minute 96. Concurrent stories
 are correlated and these exploratory results exclude unpaired prices.
 The monitor exits two hours after close and cannot submit orders.
+
+## Twenty-session forward study
+
+The broker calendar contains 20 sessions from December 30, 2026 through
+January 28, 2027. The local monitor runs as python -m analysis.news_forward
+--watch and stops February 1 UTC. Its calendar is stored in the local
+delayed-news-v1 research archive. The local recovery launcher checks
+for an existing worker before starting one.
+
+Repeat the additional matched-news rule each session from the open.
+Compare the first eligible single-ticker story in each collector and
+require matching article, version and publication time. Use only
+receipts within 15 minutes of publication. Each exit must be strictly
+before that session's close. Keep calls in separate daily archives.
+Recovery can score registered calls later but cannot create missed calls.
+
+The primary summary is the equal-day average of measured picks minus
+SPY after stock spreads and modeled charges. Within a scored day each
+measured call has equal weight. The SPY choice contributes zero.
+Report polls and unscored cases separately. Shared market windows,
+partial coverage, and missing prices limit interpretation. This is a
+research score rather than a compounded portfolio return. No paper
+orders or sleep settings change.

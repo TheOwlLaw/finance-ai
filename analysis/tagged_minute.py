@@ -22,16 +22,16 @@ PIN = "c8e617aadbda3d7eb1f95ea27b0a98191825af9390b3119a3af239b33241ec42"
 BASE = Path("research_runs/tagged-minute-v1/independent")
 
 
-def capture(root, market):
+def capture(root, market, *, begin=START, finish=END, folder=BASE):
     names = watchlist(root)
     if digest(sorted(names)) != PIN:
         raise ValueError("Watchlist changed")
-    base = root/BASE
+    base = root/folder
     base.parent.mkdir(parents=True,exist_ok=True)
     start = utc_now()
-    if not START <= start < END:
+    if not begin <= start < finish:
         return "outside"
-    slot = int((start-START).total_seconds()//60)
+    slot = int((start-begin).total_seconds()//60)
     with closing(sqlite3.connect(archive_path(base))) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS attempts(slot INTEGER PRIMARY KEY,status TEXT)")
         if not db.execute("INSERT OR IGNORE INTO attempts VALUES (?, 'started')",(slot,)).rowcount:

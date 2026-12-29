@@ -698,6 +698,25 @@ def panel(path, root):
                     st.caption("No additional matches.")
             except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
                 st.caption("News receipt archive unavailable.")
+    if (root/"research_runs/delayed-news-v1/calendar.json").exists():
+        with st.expander("News forecasts · 20 sessions from December 30"):
+            try:
+                from analysis.news_forward import run, summary
+                forecasts, coverage = run(root,path)
+                st.caption("Two collectors must agree on the first eligible story for each ticker. A five-minute lead over SPY selects the stock. Otherwise the prediction keeps SPY. No paper orders.")
+                st.caption("The 30-minute comparison starts 50 minutes after the first full minute begins. Stock returns include the spread and 0.10% per fill. SPY uses midpoints.")
+                average = summary(forecasts)
+                if average is not None:
+                    st.metric("Average gap vs SPY on scored days",f"{average:+.4f} pp")
+                if forecasts:
+                    st.dataframe(pd.DataFrame(forecasts),hide_index=True,width="stretch")
+                if coverage:
+                    st.dataframe(coverage,hide_index=True,width="stretch")
+                else:
+                    st.caption("First session scheduled for December 30, 2026. Last session January 28, 2027.")
+                st.caption("Only measured calls count. Calls have equal weight within each day and scored days have equal weight. Missing polls and unpriced calls can bias results.")
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+                st.warning("News study archive unavailable.")
     if (root/"research_runs/ownership-13g").exists():
         with st.expander("SEC ownership disclosures · Schedule 13G"):
             st.caption("Cover pages may describe the same shares. The largest individual percentage is shown without adding ownership figures. The event date alone cannot establish a purchase. Research only.")
