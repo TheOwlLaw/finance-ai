@@ -177,8 +177,16 @@ class ClosingTests(TestCase):
                 self.now = parse_timestamp("2027-01-28T21:16Z")
                 for row in self.rows:
                     row["quotes"][0]["t"]="2027-01-28T20:59:54Z"
+                self.market.corporate_actions.return_value = [("cash_dividends",dict(
+                    symbol="SPY",id="one",ex_date="2027-01-05",rate=2,special=False))]
                 self.assertAlmostEqual(compare()["gap_pp"],.9)
+                replay = reference(self.root,self.snap,self.now,rotation=True)
+                self.assertAlmostEqual(replay["distributions"]["gap_pp"],-.9)
                 self.assertAlmostEqual(compare()["gap_pp"],.9)
+                self.market.corporate_actions.assert_called_once()
+                self.now += module.timedelta(days=1)
+                self.market.corporate_actions.return_value = [("splits",dict(symbol="DBC",id="two"))]
+                self.assertEqual(compare()["status"],"corporate action requires review")
                 self.snap["orders"].append(dict(status="filled",filled_qty=.9,side="sell",
                                                 execution_session="2027-01-05"))
                 self.assertIn("holdings changed",compare()["status"])

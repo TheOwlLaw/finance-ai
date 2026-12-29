@@ -63,6 +63,36 @@ def cash_effect(books,equity,budget):
 ROTATION_PIN = "bf05b83c1f11762f7caddacf2fb11e9af85eef744c6c52c8b935f5ef8321abb6"
 
 
+def distributions(root,key,now,due,market,fills,plan,last,gap):
+    """Replay provider evidence against only the verified initial holdings."""
+    from finance_ai.trial_distributions import calculate
+    folder = root/"research_runs/dbc-rotation-actions-v1"/key
+    path = folder/(now.date().isoformat()+".json")
+    sample = dict(orders=fills,plan=plan,marks=[dict(execution_session=last)],
+                  report=dict(comparison_status="measured",excess_return=gap/100))
+    if market is not None and not path.exists():
+        if market.feed!="sip":
+            raise ValueError("Unexpected feed")
+        actions = []
+        def capture(*args):
+            actions.extend([kind,row] for kind,row in market.corporate_actions(*args))
+            return actions
+        calculate(sample,capture)
+        publish(path,dict(key=key,checked=now.isoformat(),actions=actions))
+    latest = max(folder.glob("*.json"),default=None)
+    if not latest:
+        return None
+    saved = load(latest)
+    checked = parse_timestamp(saved["checked"])
+    if (saved["key"]!=key or not due<=checked<=now or checked.date().isoformat()!=latest.stem):
+        raise ValueError("Invalid distribution archive")
+    result = calculate(sample,lambda *_:saved["actions"])
+    if result["status"]!="provisional":
+        return {"status":"corporate action requires review"}
+    return dict(status="provisional",checked=saved["checked"],amounts=result["gross_accruals"],
+                gap_pp=100*result["estimated_excess"])
+
+
 def reference(root,snapshot,now,market=None,*,rotation=False):
     report = snapshot["report"]
     day = report.get("first_session")
@@ -141,10 +171,18 @@ def reference(root,snapshot,now,market=None,*,rotation=False):
     marks = {s:midpoint(q[s],at,plan) for s in q}
     equity = {leg:books[leg]["cash"]+books[leg]["positions"][s]*marks[s]
               for leg,s in symbols.items()}
-    return dict(status="measured",session=day,at=at.isoformat(),equity=equity,marks=marks,
+    result = dict(status="measured",session=day,at=at.isoformat(),equity=equity,marks=marks,
                 allocation=cash_effect(books,equity,plan["initial_cash_each_leg"]),
                 partial_legs=sorted(r["leg"] for r in fills if r["status"]!="filled"),
                 gap_pp=100*(equity["strategy"]-equity["control"])/plan["initial_cash_each_leg"])
+    if rotation:
+        extra = distributions(root,key,now,at+DELAY,market,fills,plan,last,result["gap_pp"])
+        if extra is None:
+            return {"status":"awaiting corporate action check"}
+        if extra["status"]!="provisional":
+            return extra
+        result["distributions"] = extra
+    return result
 
 
 def common_entry(root,orders,plan,now,market=None):

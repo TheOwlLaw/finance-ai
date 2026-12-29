@@ -1043,9 +1043,15 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
         try:
             rotation = reference(Path(project_root),snapshot,utc_now(),rotation=True)
             if rotation["status"]=="measured":
-                st.metric("DBC minus SPY",f"{rotation['gap_pp']:+.3f} pp")
+                extra = rotation["distributions"]
+                left,right = st.columns(2)
+                left.metric("DBC minus SPY · Price",f"{rotation['gap_pp']:+.3f} pp")
+                right.metric("With estimated distributions",f"{extra['gap_pp']:+.3f} pp")
+                if extra["gap_pp"]*rotation["gap_pp"]<0:
+                    st.warning("Estimated distributions change the leader.")
+                st.caption("Ordinary gross distributions held in cash, without reinvestment. Provider records may change. Last checked "+local_time(extra["checked"]))
                 st.dataframe(rotation["allocation"]["rows"],hide_index=True,width="stretch")
-                st.caption("Actual opening quantities and remaining cash, modeled entry costs and consolidated midpoints five seconds before close. Excludes distributions, splits and exit costs.")
+                st.caption("Actual opening quantities and remaining cash, modeled entry costs and consolidated midpoints five seconds before close. Price returns exclude distributions and exit costs.")
                 if rotation["partial_legs"]:
                     st.warning("Partial opening fills affected the comparison.")
             else:
