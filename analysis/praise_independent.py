@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 from analysis.praise_coverage import ARCHIVE
 from analysis.praise_forward import events, measure, review, parse_timestamp, utc_now, Settings, STOP
 from finance_ai.executive_praise import praise
+from finance_ai.strategy_experiment import digest
+from analysis.praise_forward import BASE as PRIMARY
 
 BASE = Path("research_runs/praise-independent-v1")
 
@@ -28,17 +30,42 @@ def receipts(db):
         yield dict(**match,url=url,headline=title,published=published,observed=completed,received=received)
 
 
+def selected(records,now):
+    indexed = {digest(r):r for r in records}
+    for event in events(indexed.values(),now):
+        r = indexed[event["identity"]]
+        yield event,(r["url"],r["headline"],parse_timestamp(r["published"]))
+
+
+def compare(row, event, identity, partner):
+    row["Trader match"] = "None yet"
+    if not partner:
+        return
+    other,other_identity,other_row = partner
+    if identity!=other_identity:
+        row["Trader match"] = "Different report or version"
+        return
+    row["Trader match"] = "Same report"
+    for key,label in (("receipt","Receipt lead (min)"),("start","Entry lead (min)")):
+        row[label] = round((parse_timestamp(other[key])-parse_timestamp(event[key])).total_seconds()/60,2)
+    if row["Status"]==other_row["Status"]=="Measured":
+        for label in ("vs SPY (pp)","vs peer (pp)"):
+            row["Change "+label] = row[label]-other_row[label]
+
+
 def report(root,database,write=False):
     now = utc_now()
     with closing(sqlite3.connect((root/ARCHIVE).resolve().as_uri()+"?mode=ro",uri=True)) as db:
-        independent = list(events(receipts(db),now))
-    primary = {(e["symbol"],e["end"]):e for e in events(review(database),now)}
-    rows = measure(root/BASE,independent,now,write)
-    for row,event in zip(rows,independent,strict=True):
-        partner = primary.get((event["symbol"],event["end"]))
-        row["Trader also eligible"] = bool(partner)
-        row["Entry lead (min)"] = (round((parse_timestamp(partner["start"])-
-              parse_timestamp(event["start"])).total_seconds()/60,2) if partner else None)
+        independent = list(selected(receipts(db),now))
+    if not independent:
+        return []
+    rows = measure(root/BASE,[e for e,_ in independent],now,write)
+    primary = list(selected(review(database),now))
+    observed = measure(root/PRIMARY,[e for e,_ in primary],now,False)
+    partners = {(e["symbol"],e["end"]):(e,identity,row)
+                for (e,identity),row in zip(primary,observed,strict=True)}
+    for row,(event,identity) in zip(rows,independent,strict=True):
+        compare(row,event,identity,partners.get((event["symbol"],event["end"])))
     return rows
 
 

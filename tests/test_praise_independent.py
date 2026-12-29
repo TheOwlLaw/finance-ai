@@ -29,7 +29,7 @@ class IndependentTests(TestCase):
             (root/ARCHIVE).parent.mkdir(parents=True)
             with closing(sqlite3.connect(root/ARCHIVE)) as db:
                 initialize(db)
-            r = dict(symbol="NVDA",url="https://example.org",published="2026-12-29T15:00Z",
+            r = dict(symbol="NVDA",headline="Trump praises Nvidia CEO",url="https://example.org",published="2026-12-29T15:00Z",
                      observed="2026-12-29T15:01Z")
             with patch("analysis.praise_independent.receipts",return_value=[r]), patch(
                  "analysis.praise_independent.review",return_value=[dict(r,observed="2026-12-29T15:05Z")]), patch(
@@ -38,3 +38,21 @@ class IndependentTests(TestCase):
                 self.assertEqual(row["Entry lead (min)"],4)
                 self.assertEqual(row["Status"],"Pending")
                 self.assertFalse((root/BASE).exists())
+
+    def test_distinct_stories_or_revisions_never_get_timing_credit(self):
+        key = ("url","title","published")
+        for other in (("other","title","published"),("url","revised","published"),
+                      ("url","title","later")):
+            row = {}
+            compare(row,{},key,({},other,{}))
+            self.assertEqual(row,{"Trader match":"Different report or version"})
+
+    def test_overnight_lead_does_not_advance_the_entry(self):
+        event = dict(receipt="2026-12-29T11:00Z",start="2026-12-29T14:35Z")
+        other = dict(event,receipt="2026-12-29T11:05Z")
+        row = {"Status":"Measured","vs SPY (pp)":1.2,"vs peer (pp)":.2}
+        compare(row,event,"same",(other,"same",row.copy()))
+        self.assertEqual(row["Receipt lead (min)"],5)
+        self.assertEqual(row["Entry lead (min)"],0)
+        self.assertEqual(row["Change vs SPY (pp)"],0)
+        self.assertEqual(row["Change vs peer (pp)"],0)

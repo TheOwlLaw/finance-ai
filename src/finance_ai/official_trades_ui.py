@@ -611,8 +611,9 @@ def render_praise_forward(root,database):
         extra = independent_praise(root,database)
         st.markdown("**Independent search comparison**")
         st.caption("Separate results use RSS publication dates and completed searches. "
-                   "A positive lead means earlier simulated entry for the same stock and session. "
-                   "The two headlines may differ. No orders are sent.")
+                   "Leads require the same URL, headline and publication time for both picks. "
+                   "Positive means the independent search was earlier. Change compares its excess "
+                   "return with the trader study for that report. No orders are sent.")
         if extra:
             st.dataframe(extra,hide_index=True)
         else:
