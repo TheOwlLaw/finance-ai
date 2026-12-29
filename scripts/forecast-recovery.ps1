@@ -37,9 +37,21 @@ function Get-FinanceMinuteNewsStatus([datetime]$now) {
     return 'started'
 }
 
+function Get-FinanceEntrySessions {
+    $path = Join-Path $financeRoot 'research_runs/initial-coverage-calendar.json'
+    $calendar = (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json).payload
+    if ($calendar.trial -ne 'momentum-forward-paper-v1') { throw 'Unexpected trial calendar' }
+    return $calendar.sessions
+}
+
 function Get-FinanceEntryRecheck([datetime]$now) {
-    $start = [datetime]::new(2026,12,29,14,20,0,[DateTimeKind]::Utc)
-    if ($now -lt $start -or $now -ge $start.AddMinutes(5)) { return 'outside_window' }
+    $zone = [TimeZoneInfo]::FindSystemTimeZoneById('Eastern Standard Time')
+    $eastern = [TimeZoneInfo]::ConvertTimeFromUtc($now,$zone)
+    if ($eastern.Hour -ne 9 -or $eastern.Minute -lt 20 -or $eastern.Minute -ge 25) { return 'outside_window' }
+    $date = $eastern.ToString('yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)
+    $sessions = @(Get-FinanceEntrySessions | Where-Object { $_.date -eq $date })
+    if (!$sessions.Count) { return 'outside_window' }
+    if ($sessions.Count -ne 1 -or $sessions[0].open -ne '09:30') { return 'unavailable' }
     if (!(Test-Path -LiteralPath (Join-Path $financeRoot 'analysis/entry_watch.py'))) { return 'unavailable' }
     $workers = @(Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" |
         Where-Object { $_.CommandLine -match '\s-m\s+analysis[.]entry_watch(?:\s|$)' })

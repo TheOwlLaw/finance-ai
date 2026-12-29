@@ -51,6 +51,11 @@ if ((Get-FinanceForecastStatus ($minuteStart.AddMinutes(3))).minute_news -ne 'st
 if ((Get-FinanceForecastStatus ($minuteStart.AddDays(1))).minute_news -ne 'outside_study' -or $script:minuteLaunches -ne 2) {throw 'Incorrect expiry'}
 Write-Output 'Minute news recovery tests passed'
 
+function Get-FinanceEntrySessions {
+    foreach ($date in @('2026-12-29','2026-12-30','2027-03-15')) {
+        [pscustomobject]@{date=$date;open='09:30'}
+    }
+}
 $entryStart = [datetime]::new(2026,12,29,14,20,0,[DateTimeKind]::Utc)
 $script:entryLaunches = 0
 $script:entryCommand = 'python -u -m analysis.entry_watch --watch'
@@ -69,4 +74,10 @@ if ((Get-FinanceEntryRecheck $entryStart) -ne 'check_started') { throw 'Missing 
 if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(1))) -ne 'between_checks') { throw 'Recheck cooldown' }
 if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(2))) -ne 'check_started') { throw 'Missing retry' }
 if ((Get-FinanceEntryRecheck ($entryStart.AddMinutes(5))) -ne 'outside_window' -or $script:entryLaunches -ne 2) { throw 'Late recheck' }
+if ((Get-FinanceEntryRecheck $entryStart.AddDays(1)) -ne 'check_started') { throw 'Missed next session' }
+if ((Get-FinanceEntryRecheck $entryStart.AddDays(3)) -ne 'outside_window') { throw 'Holiday launch' }
+$summer = [datetime]::new(2027,3,15,13,20,0,[DateTimeKind]::Utc)
+if ((Get-FinanceEntryRecheck $summer) -ne 'check_started') { throw 'Missed daylight time' }
+if ((Get-FinanceEntryRecheck $summer.AddHours(1)) -ne 'outside_window') { throw 'Wrong UTC offset' }
+if ($script:entryLaunches -ne 4) { throw 'Unexpected check count' }
 Write-Output 'Entry recovery tests passed'
