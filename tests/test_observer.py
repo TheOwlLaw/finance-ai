@@ -169,6 +169,25 @@ class ObserverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             replace(record(self.now), retrieved_at=datetime(2026, 1, 2, 15, 0))
 
+    def test_impact_horizon_is_scheduled_once_per_exposure(self):
+        from finance_ai.service import REACTION_HORIZONS
+        from finance_ai.timeutils import parse_timestamp
+        source = record(self.now)
+        mapper = DeterministicMapper([
+            MappingRule("monetary_policy", ("federal funds",), ("SPY", "TLT"), "Test", 85, .002, .015, 14400)
+        ])
+        service = ObserverService(self.db, [FakeSource([source])], mapper)
+        service.run_once()
+        service.run_once()
+        with self.db.connect() as db:
+            rows = db.execute("SELECT symbol,horizon_seconds,due_at FROM reaction_schedule").fetchall()
+        self.assertEqual(len(rows),2*(len(REACTION_HORIZONS)+1))
+        for symbol in ("SPY","TLT"):
+            due = {h:parse_timestamp(t) for s,h,t in rows if s==symbol}
+            self.assertEqual(set(due),set(REACTION_HORIZONS)|{14400})
+            self.assertEqual(due[14400],source.published_at+timedelta(hours=4))
+            self.assertEqual(due[-1],source.retrieved_at)
+
     def test_duplicate_ingestion_is_idempotent(self):
         service = ObserverService(self.db, [FakeSource([record(self.now)])], self.mapper)
         first = service.run_once()
@@ -1036,6 +1055,19 @@ class ObserverTests(unittest.TestCase):
         result = LongTermMonitor(self.db, minimum_score=0.5).review(AsOfContext(now))
         self.assertEqual(result["invalidated"], 1)
         self.assertEqual(self.db.dashboard_rows()["long_term_recommendations"][0]["status"], "invalidated")
+
+    def test_backup_space_and_collision_preserve_existing_files(self):
+        from unittest.mock import patch
+        folder = Path(self.temp.name)/"backups"
+        with patch("finance_ai.operations.shutil.disk_usage") as usage:
+            usage.return_value.free = 1
+            with self.assertRaises(OSError):
+                backup_database(self.db.path,folder,self.now)
+        self.assertEqual(list(folder.iterdir()),[])
+        result = backup_database(self.db.path,folder,self.now)
+        with self.assertRaises(FileExistsError):
+            backup_database(self.db.path,folder,self.now)
+        self.assertEqual(list(folder.iterdir()),[Path(result["path"])])
 
     def test_sqlite_backup_is_integrity_checked(self):
         result = backup_database(self.db.path, Path(self.temp.name) / "backups", datetime.now(UTC))

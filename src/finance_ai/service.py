@@ -126,7 +126,13 @@ class ObserverService:
                     stock_impacts = ()
                     if self.asset_intelligence:
                         event, stock_impacts = self.asset_intelligence.enrich_event(event)
-                    event_id, is_created, is_version = self.database.store_record(record, event, REACTION_HORIZONS)
+                    rules = self.mapper.matching_rules(record.title, record.summary)
+                    estimate = self.impact_estimator.estimate(event, rules)
+                    # Keep the standard reaction series and observe the mapped impact horizon too.
+                    horizons = REACTION_HORIZONS
+                    if estimate.horizon_seconds > 0 and estimate.horizon_seconds not in horizons:
+                        horizons = tuple(sorted((*horizons, estimate.horizon_seconds)))
+                    event_id, is_created, is_version = self.database.store_record(record, event, horizons)
                     if is_version and stock_impacts:
                         totals["stock_impacts"] += self.database.store_stock_impacts(
                             event_id, self.database.event_version(event_id), stock_impacts,
@@ -137,8 +143,6 @@ class ObserverService:
                             event_id, self.database.event_version(event_id), self.asset_intelligence.VERSION,
                             event.analysis_completed_at, len(stock_impacts),
                         )
-                    rules = self.mapper.matching_rules(record.title, record.summary)
-                    estimate = self.impact_estimator.estimate(event, rules)
                     self.database.store_impact_and_cluster(event_id, event, estimate, replace=is_version)
                     if is_version:
                         self.capture_liquidity(event_id, event)
