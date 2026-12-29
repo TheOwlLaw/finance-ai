@@ -95,6 +95,23 @@ def forecast_table(root):
                          hide_index=True)
             st.caption("Each stock has equal initial weight. These are components of one forecast.")
 
+    with st.expander("Adaptive forecast · QQQ vs SPY · 21 sessions"):
+        try:
+            from analysis.relative_call import snapshot as adaptive_snapshot
+            call = adaptive_snapshot(root, now)
+            st.caption("Dec 29, 2026 open through Jan 28, 2027 close. Both funds pay 0.10% per side. Research only.")
+            for i, name in enumerate(("Trend model", "Pooled model")):
+                text = f"{name} estimates a {call['probabilities'][i]:.1%} chance of QQQ beating SPY."
+                if call["status"] == "scored":
+                    text += f" Brier loss {call['losses'][i]:.3f}."
+                st.write(text)
+            if call["status"] == "scored":
+                st.metric("QQQ minus SPY", f"{call['gap']:+.3f} pp")
+            else:
+                st.caption(call["status"].capitalize())
+            st.caption("Both models selected QQQ. One result cannot establish forecast accuracy or an advantage over holding QQQ.")
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            st.warning("Unable to verify the adaptive forecast.")
     with st.expander("SPY, QQQ and gold vs SPY · 63 sessions"):
         st.caption("Dec 28, 2026 to Mar 30, 2027 · Equal initial dollars in SPY, QQQ and GLD. Adjusted prices with 0.10% per side. Research only.")
         try:
