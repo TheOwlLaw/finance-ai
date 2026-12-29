@@ -899,7 +899,7 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 counts = Counter(row['First exclusion'] for row in excluded)
                 st.dataframe([{'First exclusion':reason,'Filings':n} for reason,n in counts.most_common()],
                              hide_index=True)
-                st.caption("Latest 30 excluded filings. Each filing counts once. Pending downloads are separate.")
+                st.caption("Latest 30 excluded filings. Each filing counts once. Pending downloads are separate. A footnote reference in a price field may explain a transfer without giving a price.")
                 st.dataframe(excluded[:30], hide_index=True, column_config={
                     'SEC':st.column_config.LinkColumn('SEC',display_text='Filing')})
         except (OSError, ValueError, KeyError, TypeError):

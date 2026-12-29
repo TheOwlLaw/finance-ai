@@ -97,7 +97,8 @@ def parse(raw, cik):
             notes = {n.get('id') for n in root.findall('footnotes/footnote') if (n.text or '').strip()}
             if refs and all(ref and ref in notes for ref in refs):
                 unpriced.append(dict(day=transaction_day(tx.findtext('transactionDate/value')),
-                                     shares=str(qty),price_refs=refs))
+                                     shares=str(qty),price_refs=refs,
+                                     ownership=tx.findtext('ownershipNature/directOrIndirectOwnership/value','')))
                 continue
         price = number(tx.findtext('transactionAmounts/transactionPricePerShare/value',''))
         if min(qty,price)<=0:
@@ -128,7 +129,7 @@ def screen(result, publication):
 
 def exclusion(result):
     if result.get('unpriced_purchases'):
-        return 'Price referenced in footnotes only'
+        return 'No numeric price in transaction field'
     if not result['insider']:
         return 'No director or officer identified'
     if result['sales']:
@@ -261,8 +262,23 @@ def report(root, *, include_exclusions=False):
             raise ValueError('Unexpected filing timestamps')
         delays.append((seen-published).total_seconds())
         total += bool(item['result']['purchases'] or item['result'].get('unpriced_purchases'))
-        if not value and (item['result']['purchases'] or item['result'].get('unpriced_purchases')):
+        if include_exclusions and not value and (item['result']['purchases'] or item['result'].get('unpriced_purchases')):
+            unpriced = item['result'].get('unpriced_purchases', [])
+            supplement = root/ROOT/'ownership' / path.name
+            if unpriced and supplement.exists():
+                from .afternoon_breadth import load
+                verified = load(supplement)
+                original = [{k:v for k,v in tx.items() if k!='ownership'} for tx in unpriced]
+                if (verified['document']!=item['result']['document'] or
+                        [{k:v for k,v in tx.items() if k!='ownership'} for tx in verified['rows']]!=original):
+                    raise ValueError('Mismatched ownership supplement')
+                unpriced = verified['rows']
+            ownership = {'I':'Indirect', 'D':'Direct'}
             excluded.append({'Symbol':item['result']['symbol'],
+                             'Unpriced ownership':', '.join(sorted({
+                                 ownership.get(tx.get('ownership'),'Unconfirmed') for tx in unpriced})),
+                             'Price field references':', '.join(sorted({
+                                 ref for tx in unpriced for ref in tx['price_refs']})),
                              'First exclusion':exclusion(item['result']) or 'No qualifying recent direct common purchase',
                              'Published UTC':item['published'],'SEC':item['url']})
         if value:

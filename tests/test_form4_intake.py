@@ -139,6 +139,10 @@ class FootnoteOnlyTests(unittest.TestCase):
         raw = DOC.replace(b'</nonDerivativeTable>',unpriced+b'</nonDerivativeTable>'+note)
         result = parse(raw,123)
         self.assertEqual(result['unpriced_purchases'][0]['price_refs'],['F1'])
+        self.assertEqual(result['unpriced_purchases'][0]['ownership'],'D')
+        indirect = parse(raw.replace(b'<value>D</value>',b'<value>I</value>'),123)
+        self.assertEqual(indirect['unpriced_purchases'][0]['ownership'],'I')
+        self.assertEqual(screen(indirect,'2026-12-15T18:00Z'),0)
         self.assertEqual(len(result['purchases']),1)
         self.assertEqual(screen(result,'2026-12-15T18:00Z'),0)
         with self.assertRaises(ValueError):
