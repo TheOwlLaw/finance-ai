@@ -395,3 +395,22 @@ check. All found an eligible control quote before the cutoff. These
 overlapping replays assume the worker is awake throughout and the first
 submission succeeded. They do not simulate broker acceptance, changes
 in processing load during trading hours, or actual fill prices.
+
+### IEX versus consolidated quotes
+
+Run `python -m analysis.entry_feeds` against the seven original paired
+archives for December 14?22, 2026. At each second from 09:35 through
+09:44:59 Eastern, apply the trial age, spread and timestamp difference
+limits independently to each feed. Use only quotes before that second.
+Of 4,200 samples, 4,097 passed on both, 101 on SIP alone, one on IEX
+alone and one on neither.
+
+For each common second compute 10,000 times (IEX ask divided by SIP ask
+minus one) per symbol. Subtract SPY's premium from DBC's. The signed
+mean was -1.055 basis points, with negative daily means on all seven
+days. The 95th percentile of absolute differences was 6.854 bp and the
+maximum was 10.050 bp. Repeating the calculation at midpoints produced
+a signed mean of -0.356 bp and an absolute 95th percentile of 4.427 bp.
+Quotes can have different timestamps even at the same sampling boundary.
+These dependent observations cannot establish execution quality or an
+advantage from changing feeds. Keep the actual paper fill comparison.
