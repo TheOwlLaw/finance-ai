@@ -160,6 +160,13 @@ def render(database: Path, project_root=None):
                     st.write("Dec 29, 1:15 to 2:50 PM Central | Apple and Alphabet vs SPY | "+result["status"])
                     if result["status"]=="measured":
                         st.metric("Difference after modeled costs",f"{result['gap_pp']:+.3f} pp")
+                    if (project_root/ROOT/"sensitivity-plan.json").exists():
+                        from analysis.named_execution import report as quote_audit
+                        for stage in quote_audit(project_root)["stages"]:
+                            st.write(f"{stage['label']} quote checks | {stage['control']}")
+                            st.dataframe(stage["rows"],hide_index=True,width="stretch")
+                            if stage["label"]=="Entry":
+                                st.caption("An individual break-even bid covers the entry ask and 0.10% cost each way. Beating a rising SPY requires more. Quotes must be at most 15 seconds old, within 5 seconds of SPY and no wider than 15 basis points.")
                     from analysis.named_controls import report as control_history
                     try:
                         stats = control_history(project_root,result.get("gap_pp"))
