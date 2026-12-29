@@ -141,5 +141,17 @@ def render_pairs(root, database=None):
                            "15-minute windows had a successful, nonempty world news poll in every "
                            "five-minute interval. The last column is a subset of unmatched titles. "
                            "Exact normalized titles can miss differently worded coverage of the same story.")
+                scores = report["unmatched_scores"]
+                if scores:
+                    st.markdown("**What did the extra headlines predict?**")
+                    st.table([{"First search": {"standard":"Standard","hour":"One-hour","both":"Both"}[r["source"]],
+                               "Classifier":r["classifier"], "Scored":r["scored"], "Mapped":r["mapped"],
+                               "Novelty check only":r["novelty_only"], "Directional":r["directional"]}
+                              for r in scores])
+                    missing = sum(report["unmatched_with_full_polling"].values())-sum(r["scored"] for r in scores)
+                    st.caption(f"Only unmatched titles with full polling. {missing} lacked a first-observation "
+                               "score and are excluded. The novelty column counts mapped titles blocked "
+                               "solely for lack of new information. Passing that check would still require "
+                               "direction and liquidity checks.")
             except (sqlite3.Error, OSError, KeyError, TypeError, ValueError, AttributeError):
                 st.warning("Could not verify the trader's headline history.")

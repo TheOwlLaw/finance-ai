@@ -77,3 +77,18 @@ class OverlapTests(TestCase):
             result = audit(root, database, START + 2*STEP)
             self.assertEqual(result["latest_poll_counts_5m"], [1, 0, 1])
             self.assertEqual(result["fully_polled_windows"], 0)
+
+    def test_only_incremental_first_observation_scores(self):
+        first = sample(0, [], ["new","known","unscored"])
+        later = sample(1, [], ["new","unscored"])
+        blocked = dict(mapped=True,directional=False,reasons=["novelty is unsupported: test"])
+        passed = dict(mapped=True,directional=True,reasons=[])
+        for record, scores in [(first,[blocked,passed]),(later,[passed,passed])]:
+            record.update(classifier="test",scores={"hour":dict(zip(record["hits"]["hour"], scores))})
+        polls = [(START+timedelta(minutes=m),)*2 for m in (1,6,11)]
+        def check(polls):
+            return compare(iter([later,first]),[("known",START.isoformat())],
+                           START+3*STEP,polls)["unmatched_scores"]
+        self.assertEqual(check(polls),[dict(source="hour",classifier="test",scored=1,
+                                           mapped=1,directional=0,novelty_only=1)])
+        self.assertEqual(check(polls[:-1]),[])

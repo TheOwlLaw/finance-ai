@@ -23,6 +23,7 @@ def coverage(end, polls, now):
 
 def compare(records, events, now, polls=()):
     elapsed = min(COUNT, max(0, (now - START) // STEP))
+    records = list(records)
     stats = summary(records, elapsed)
     first = {}
     windows = {}
@@ -34,7 +35,9 @@ def compare(records, events, now, polls=()):
         a, b = (set(record["hits"][label]) for label in LABELS)
         for key in a | b:
             source = "both" if key in a & b else "standard" if key in a else "hour"
-            first.setdefault(key, (source, end))
+            copy = "hour" if source == "hour" else "standard"
+            score = record.get("scores", {}).get(copy, {}).get(key)
+            first.setdefault(key, (source, end, score, record.get("classifier")))
 
     matches = {}
     for title, stamp in events:
@@ -48,7 +51,8 @@ def compare(records, events, now, polls=()):
     groups = {label: dict(already_recorded=0, later_within_15m=0, pending=0,
                           unmatched_after_15m=0) for label in (*LABELS, "both")}
     covered = dict.fromkeys(groups, 0)
-    for key, (source, end) in first.items():
+    extra = {}
+    for key, (source, end, score, version) in first.items():
         if key in matches:
             outcome = "already_recorded" if matches[key] <= end else "later_within_15m"
         else:
@@ -56,11 +60,27 @@ def compare(records, events, now, polls=()):
         groups[source][outcome] += 1
         if outcome == "unmatched_after_15m" and all(windows[end]):
             covered[source] += 1
+            if score is None:
+                continue
+            if (not isinstance(version, str) or not version or
+                    any(type(score[k]) is not bool for k in ("mapped", "directional")) or
+                    not isinstance(score["reasons"], list) or
+                    not all(isinstance(r,str) for r in score["reasons"])):
+                raise ValueError("Invalid first-detection screen")
+            row = extra.setdefault((source,version),dict(source=source, classifier=version,
+                                   scored=0, mapped=0, directional=0, novelty_only=0))
+            row["scored"] += 1
+            row["mapped"] += score["mapped"]
+            row["directional"] += score["directional"]
+            if (score["mapped"] and not score["directional"] and score["reasons"] and
+                    all(r.startswith("novelty is unsupported:") for r in score["reasons"])):
+                row["novelty_only"] += 1
     return dict(valid_pairs=stats["paired"], first_detection=groups,
                 completed_windows=sum(end + FOLLOW <= now for end in windows),
                 fully_polled_windows=sum(end + FOLLOW <= now and all(bins)
                                          for end, bins in windows.items()),
                 unmatched_with_full_polling=covered,
+                unmatched_scores=[extra[k] for k in sorted(extra)],
                 latest_poll_counts_5m=windows[max(windows)] if windows else None)
 
 
