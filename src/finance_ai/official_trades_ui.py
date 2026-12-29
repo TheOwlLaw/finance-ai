@@ -440,6 +440,16 @@ def render(database: Path, project_root=None):
                            "15 minutes after publication. Topic mentions alone do not trigger orders.")
             except (OSError,sqlite3.Error,ValueError,KeyError,TypeError,AttributeError):
                 st.warning("Could not verify incremental news coverage.")
+        with st.expander("Additional company mentions in public statements"):
+            from analysis.statement_companies import report as company_mentions
+            try:
+                mentions = company_mentions(Path(project_root),checked_time())
+                st.caption("Review only. These headlines mention a company and may include unrelated commentary. They do not establish endorsements or trigger trades.")
+                st.caption(f"{len(mentions)} distinct headlines saved within 15 minutes of publication. Different publishers may repeat the same news.")
+                if mentions:
+                    st.dataframe(mentions,hide_index=True)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError):
+                st.warning("Could not verify additional company mentions.")
         with st.expander("Stock endorsements vs SPY and sector funds"):
             render_endorsements(Path(project_root),database)
         with st.expander("Direct buy recommendations vs SPY and sector funds"):
