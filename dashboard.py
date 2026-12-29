@@ -33,7 +33,11 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 
 
 st.set_page_config(page_title="Finance AI — Paper trading", page_icon=":material/monitoring:", layout="wide")
-section = st.sidebar.radio("Research workspace", ["Control center", "Paper trial", "Rapid events", "Corporate filings", "Public official trades", "Source timing"])
+section = st.sidebar.radio("Research workspace", ["Control center", "Paper trial", "Rapid events", "Move forecasts", "Corporate filings", "Public official trades", "Source timing"])
+if section == 'Move forecasts':
+    from finance_ai.impact_ui import render
+    render(ROOT)
+    st.stop()
 if section == 'Control center':
     from finance_ai.control_ui import render
     render(Settings.from_env(ROOT).database_path, ROOT)
