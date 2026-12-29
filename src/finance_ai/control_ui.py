@@ -686,6 +686,24 @@ def panel(path, root):
                     st.caption("No matched disclosures.")
             except (OSError, ValueError, sqlite3.Error, KeyError):
                 st.caption("Ownership archive unavailable.")
+            if (root/"research_runs/ownership-13g/ulcc-call.json").exists():
+                try:
+                    from analysis.ulcc_forward import report as ulcc_report
+                    check = ulcc_report(root)
+                    st.write("**Research prediction · ULCC ahead of SPY**")
+                    st.caption("December 29, 11:00 a.m. to 3:50 p.m. Eastern. One observation at quote midpoints. JETS tracks the airline comparison. No orders.")
+                    if check["status"]=="measured":
+                        st.write(f"ULCC minus SPY {check['gap']:+.3f} pp at midpoints · {check['net']:+.3f} pp after crossing the stock spread and charging 0.10% per stock fill.")
+                        st.caption(f"ULCC minus JETS {check['sector']:+.3f} pp at midpoints." if check["sector"] is not None else "No qualifying JETS comparison.")
+                    elif check["status"]=="unscored":
+                        st.caption("Quote checks failed. No performance result.")
+                        st.dataframe(pd.DataFrame(check["checks"]))
+                    else:
+                        stage = "Closing" if check["entry_verified"] else "Opening"
+                        st.caption(f"{stage} quotes due after {local_time(check['due'])}.")
+                except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
+                    st.warning("Unable to verify the Frontier prediction.")
+
     predictions(root, path)
 
 
