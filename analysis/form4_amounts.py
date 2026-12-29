@@ -58,6 +58,19 @@ def compare(values,gaps):
                 low=mean(low) if low else None)
 
 
+def contrast(values, outcomes):
+    raw = compare(values, {s:r["gap"] for s,r in outcomes.items()})
+    adjusted = compare(values, {s:r["change"] for s,r in outcomes.items()})
+    def spread(row):
+        if row["high"] is not None and row["low"] is not None:
+            return row["high"] - row["low"]
+    # Missing pairs may share a stock. These conservative bounds need
+    # no independence assumption and may be wider than attainable.
+    margin = raw["wins"] - raw["losses"]
+    return dict(**raw, spread=spread(raw), adjusted=spread(adjusted),
+                min_margin=margin-raw["missing"], max_margin=margin+raw["missing"])
+
+
 def audit(root):
     results = []
     for row in review(root):
@@ -74,9 +87,9 @@ def audit(root):
             continue
         values = amounts(root,snapshot,names)
         prior = sorted(daily_prices(saved["raw"]["SPY"]))[:-1]
-        gaps = {s:score(day,prior,[s],saved["raw"])["gap"] for s in names}
+        outcomes = {s:score(day,prior,[s],saved["raw"]) for s in names}
         for i,label in enumerate(("Total","Largest filing")):
-            results.append(dict(day=day,method=label,**compare({s:v[i] for s,v in values.items()},gaps)))
+            results.append(dict(day=day,method=label,**contrast({s:v[i] for s,v in values.items()},outcomes)))
     return results
 
 

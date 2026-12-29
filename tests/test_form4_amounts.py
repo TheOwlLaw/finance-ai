@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 from pathlib import Path
-from analysis.form4_amounts import compare,amounts
+from analysis.form4_amounts import compare,amounts,contrast
 
 
 class AmountTests(TestCase):
@@ -26,3 +26,14 @@ class AmountTests(TestCase):
             snapshot["checked"]="2026-12-18T11:59Z"
             with self.assertRaises(ValueError):
                 amounts(Path("."),snapshot,["ABC"])
+
+    def test_prior_trend_can_reverse_spread(self):
+        row = contrast(dict(A=1,B=2,C=3),dict(A=dict(gap=1,change=2),
+                       B=dict(gap=None,change=None),C=dict(gap=3,change=1)))
+        self.assertEqual((row["spread"],row["adjusted"]),(2,-1))
+        self.assertEqual((row["min_margin"],row["max_margin"]),(-1,3))
+
+    def test_no_spread_if_one_group_missing(self):
+        row = contrast(dict(A=1,B=2),dict(A=dict(gap=None,change=None),B=dict(gap=2,change=1)))
+        self.assertIsNone(row["spread"])
+        self.assertIsNone(row["adjusted"])

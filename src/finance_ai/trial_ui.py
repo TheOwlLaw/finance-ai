@@ -849,9 +849,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                     st.caption("Rejected stocks only. Group each session by total direct purchase value or the largest single filing per company. Groups use the median before removing missing prices. Exact median values are excluded from both groups.")
                     st.dataframe([{"Session":r["day"],"Measure":r["method"],
                                    "Above median vs SPY (pp)":r["high"],"Below median vs SPY (pp)":r["low"],
+                                   "Large minus small (pp)":r["spread"],"After prior trend (pp)":r["adjusted"],
                                    "Larger won":r["wins"],"Smaller won":r["losses"],
-                                   "Missing pairs":r["missing"]} for r in sizes],hide_index=True)
-                    st.caption("Pairs compare stocks on the same day and share observations. Ties are excluded. These price moves exclude costs and cannot establish executable returns.")
+                                   "Missing pairs":r["missing"],
+                                   "Net wins range":(f"{r['min_margin']:+d} to {r['max_margin']:+d}"
+                                                     if r["missing"] else f"{r['min_margin']:+d}")} for r in sizes],hide_index=True)
+                    st.caption("The adjusted spread subtracts each stock's average open-to-close return relative to SPY over the previous five sessions. The range bounds larger minus smaller wins by counting every missing pair as a loss or a win. Pairs compare stocks on the same day and share observations. Ties are excluded. These price moves exclude costs and cannot establish executable returns.")
                 else:
                     st.caption("Waiting for a session with multiple rejected stocks.")
             except (OSError,ValueError,KeyError,TypeError,AttributeError):
