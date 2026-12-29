@@ -75,3 +75,30 @@ def check():
 
 if __name__ == "__main__":
     print({k:v for k,v in check().items() if k!="raw"})
+
+def receipt_counts(rows, cutoffs):
+    """Count first versions only, independently of headline content."""
+    counts = {c: {"By cutoff": 0, "After cutoff": 0, "Timing eligible": 0} for c in cutoffs}
+    seen = set()
+    for article, created, observed in rows:
+        if article in seen:
+            continue
+        seen.add(article)
+        start, end = parse_timestamp(created), parse_timestamp(observed)
+        if not start or not end or end < start:
+            continue
+        for cutoff, row in counts.items():
+            if cutoff-timedelta(days=1) <= start < cutoff:
+                if end > cutoff:
+                    row["After cutoff"] += 1
+                else:
+                    row["By cutoff"] += 1
+                    if end-start > timedelta(hours=6):
+                        row["Timing eligible"] += 1
+    return counts
+
+
+def archived_receipts(cutoffs):
+    path = archive_path(Settings.from_env().database_path)
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro", uri=True)) as db:
+        return receipt_counts(db.execute("SELECT article,created,observed FROM stories ORDER BY rowid"), cutoffs)

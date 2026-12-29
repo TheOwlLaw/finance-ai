@@ -49,6 +49,11 @@ def coverage_rows(root, now_day):
     now = utc_now()
     days = [(day, cutoff) for day, cutoff in schedule(root) if cutoff <= now]
     polls = audit(root, [CUTOFF] + [cutoff for _, cutoff in days])
+    from analysis.late_targets import archived_receipts
+    try:
+        receipts = archived_receipts(polls)
+    except (OSError, sqlite3.Error, ValueError, TypeError):
+        receipts = {}
     results = {CUTOFF: "Initial example"}
     for day, cutoff in days:
         try:
@@ -57,7 +62,7 @@ def coverage_rows(root, now_day):
         except (OSError, TypeError, ValueError, KeyError, IndexError):
             results[cutoff] = "Check archive"
     return [{"News day (UTC)": (cutoff-timedelta(days=1)).date().isoformat(),
-             "Study": results[cutoff], "Verified polls": item["polls"],
+             "Study": results[cutoff], **receipts.get(cutoff, {}), "Verified polls": item["polls"],
              "Limited polls": item["limited"], "Longest gap (min)": item["longest_minutes"],
              "Coverage": "No polls verified" if not item["polls"] else
                          "Regular" if item["continuous"] else "Gaps or limits"}
@@ -189,6 +194,10 @@ def forecast_table(root):
                 st.caption("Waiting for the first scored basket.")
             st.caption("Each stock carries equal weight. The gap vs SPY equals the stock gap vs sectors plus the sector gap vs SPY, in percentage points.")
             st.write("**News collection coverage**")
+            if coverage and "By cutoff" in coverage[0]:
+                st.caption("First archived stories per UTC publication day. Timing eligible means received over six hours after publication and by midnight UTC, before filtering by issuer or headline. Late arrivals never change registered forecasts.")
+            else:
+                st.caption("Article receipt counts unavailable.")
             st.dataframe(coverage, hide_index=True, width="stretch")
             st.caption("06:00–24:00 UTC covers possible arrivals over six hours late. Empty baskets with gaps are counted as incomplete. Regular means verified poll gaps below ten minutes and no recorded page limits. Missing logs and downtime can hide news. Long gaps can also make timely reports appear late.")
         except (ImportError, OSError, ValueError, KeyError, TypeError):

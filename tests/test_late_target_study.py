@@ -54,3 +54,14 @@ class ForwardBasketTests(TestCase):
         self.assertAlmostEqual(gap,101*.999/1.001-100)
         self.assertEqual(session(self.root,self.day,self.cutoff,due),(status,gap))
         self.assertEqual(self.market.daily_bars_batch.call_count,2)
+
+class ReceiptTests(TestCase):
+    def test_first_version_and_boundaries(self):
+        from analysis.late_targets import receipt_counts, CUTOFF
+        start = CUTOFF - timedelta(days=1)
+        def row(article, hours):
+            return article, start.isoformat(), (start+timedelta(hours=hours)).isoformat()
+        rows = [row("a",6), row("a",9), row("b",24), row("c",25), row("d",-1)]
+        counts = receipt_counts(rows, [CUTOFF, start])
+        self.assertEqual(counts[CUTOFF], {"By cutoff":2, "After cutoff":1, "Timing eligible":1})
+        self.assertEqual(sum(counts[start].values()), 0)
