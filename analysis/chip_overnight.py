@@ -40,6 +40,25 @@ def replay(dates,targets,raw,bps=10):
     return rows
 
 
+def sensitivity(dates, choices, bars):
+    """Replace one changed decision with trend, preserving later carry and costs."""
+    rows = replay(dates, choices, bars)
+    gross = replay(dates, choices, bars, bps=0)
+    def edge(results):
+        return results[0]["Return (%)"] - results[1]["Return (%)"]
+    cases = []
+    for i, pick in enumerate(choices):
+        if pick is None or pick[0] == pick[1]:
+            continue
+        alternative = choices.copy()
+        alternative[i] = [pick[1], pick[1]]
+        revised = replay(dates, alternative, bars)
+        cases.append({"Replaced pick": dates[i], "vs trend (pp)": edge(revised),
+                      "vs SPY (pp)": revised[0]["vs hold SPY (pp)"]})
+    return dict(rows=rows, gross=edge(gross), net=edge(rows),
+                cost_effect=edge(rows)-edge(gross), cases=cases)
+
+
 def report(root,market=None):
     calendar = daily.load(root/daily.ROOT/"calendar.json")
     if daily.digest(calendar)!=CALENDAR:
@@ -79,4 +98,4 @@ def report(root,market=None):
         raise ValueError("Unverified overnight comparison")
     return dict(end=end,sessions=len(dates),missing=choices.count(None),
                 switches=sum(c is not None and c[0]!=c[1] for c in choices),
-                rows=replay(dates,choices,saved["bars"]))
+                **sensitivity(dates,choices,saved["bars"]))

@@ -17,6 +17,28 @@ class OvernightTests(TestCase):
         self.assertAlmostEqual(b["Return (%)"],100*(1.1*fee-1))
         self.assertAlmostEqual(c["Return (%)"],100*(1.04*fee-1))
 
+    def test_one_decision_replay_carries_and_reprices_switches(self):
+        from analysis.chip_overnight import sensitivity
+        picks = [["SPY","SOXX"],None,["SOXX","SOXX"]]
+        result = sensitivity(self.dates,picks,self.raw)
+        self.assertEqual(picks[0][0],"SPY")
+        self.assertEqual(len(result["cases"]),1)
+        case = result["cases"][0]
+        self.assertEqual(case["Replaced pick"],self.dates[0])
+        self.assertAlmostEqual(case["vs trend (pp)"],0)
+        self.assertAlmostEqual(case["vs SPY (pp)"],6*9990/10010)
+        self.assertAlmostEqual(result["gross"],-6)
+        self.assertLess(result["cost_effect"],0)
+        self.assertAlmostEqual(result["net"],result["gross"]+result["cost_effect"])
+
+    def test_changes_are_removed_individually(self):
+        from analysis.chip_overnight import sensitivity
+        picks = [["SPY","SOXX"]]*3
+        cases = sensitivity(self.dates,picks,self.raw)["cases"]
+        self.assertEqual(len(cases),3)
+        self.assertAlmostEqual(cases[1]["vs SPY (pp)"],
+                               100*(1.02*110/95*(9990/10010)**3-1.04*9990/10010))
+
     def test_all_missing_stays_in_cash(self):
         a,b,c = replay(self.dates,[None]*3,self.raw)
         self.assertEqual(a["Fills incl. exit"],0)

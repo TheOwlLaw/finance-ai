@@ -58,6 +58,13 @@ def render_sector(root):
                 st.caption("Waiting for verified closing prices.")
             else:
                 st.dataframe(result["rows"],hide_index=True,width="stretch")
+                if result["cases"]:
+                    st.caption(f"News rule minus trend alone was {result['gross']:+.3f} percentage points before costs and {result['net']:+.3f} after costs. Modeled trading costs changed the gap by {result['cost_effect']:+.3f} points.")
+                    st.markdown("**Does the result depend on a single decision?**")
+                    st.caption("Each row follows trend instead of news on just that date, then replays the remaining decisions and trading costs. Positive gaps mean the revised rule led.")
+                    st.dataframe(result["cases"],hide_index=True,width="stretch")
+                else:
+                    st.caption("No decisions differed yet, so the effect of news cannot be measured.")
                 st.caption(f"Through {result['end']} · {result['sessions']} sessions · {result['switches']} days with different picks · {result['missing']} missing or unusable searches. Missing days carry the prior holding or initial cash.")
             st.caption("Research simulation only. No orders submitted.")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
