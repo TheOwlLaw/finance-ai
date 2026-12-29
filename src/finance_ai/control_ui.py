@@ -768,6 +768,33 @@ def panel(path, root):
                     st.caption("No additional matches.")
             except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
                 st.caption("News receipt archive unavailable.")
+    if (root/"research_runs/disclosed-purchases-v1").exists():
+        with st.expander("Public official purchase headlines · Search coverage"):
+            try:
+                from analysis.disclosed_purchases import coverage, latest_search, paused_until
+                now = utc_now()
+                resume = paused_until(root,now)
+                if resume:
+                    st.warning("Search rate limit. Automatic checks can resume after "+local_time(resume.isoformat()))
+                _,history = coverage(root,now)
+                if history:
+                    st.caption(f"Last recorded search {local_time(history['latest'].isoformat())}. "
+                               f"{history['historical']} older reports, {history['new']} published since collection began, "
+                               f"{history['timely']} of those received within six hours. Missing completed search hours {history['missing']}.")
+                info = latest_search(root,now)
+                if info:
+                    st.write(f"Latest search returned {info['total']} stories. {info['eligible']} passed time and link checks, "
+                             f"{info['timely']} arrived within six hours of publication, and {info['matched']} matched the study wording.")
+                    if info["newest"]:
+                        st.caption("Newest eligible article published "+local_time(info["newest"]))
+                    other = sorted({r["symbol"] for r in info["other"]})
+                    if other:
+                        st.caption("Additional purchase wording found for "+", ".join(other)+". Review only. These may duplicate other feeds.")
+                else:
+                    st.caption("Detailed search counts will begin with the next successful collection.")
+                st.caption("Coverage describes this search only. An empty result cannot rule out new disclosures.")
+            except (OSError,ValueError,KeyError,TypeError):
+                st.caption("Headline search coverage unavailable.")
     if (root/"research_runs/disclosed-outcome-v1/interim-1700.json").exists():
         with st.expander("Reported purchases by a public official · December 29 interim replay"):
             try:

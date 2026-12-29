@@ -104,3 +104,21 @@ class Disclosed(TestCase):
             fetch.return_value = []
             d.hourly(root,now+d.timedelta(hours=1))
             self.assertEqual(fetch.call_count,2)
+
+    def test_other_wording_preserved_outside_trial(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        now = d.END-d.timedelta(days=1)
+        def article(title,hours):
+            return SimpleNamespace(title=title,published_at=now-d.timedelta(hours=hours),
+                                   retrieved_at=now,canonical_url="https://example.org/abc")
+        rows = [article(TITLE,8),article("Rep. Lucy McBath Purchases Shares of Seagate Technology Holdings PLC (NASDAQ:STX) - MarketBeat",1),
+                article("Unknown wording",2),article(TITLE,-1)]
+        with TemporaryDirectory() as tmp, patch.object(d,"fetch_rss",return_value=rows):
+            root = Path(tmp)
+            d.hourly(root,now)
+            info = d.latest_search(root,now)
+            self.assertEqual([info[k] for k in ("total","eligible","matched","timely")],[4,3,1,2])
+            self.assertEqual(info["other"][0]["symbol"],"STX")
+            self.assertEqual([r["symbol"] for r in d.review(root,now)],["ABC"])
+            self.assertEqual(d.diagnostics([],now)["newest"],None)

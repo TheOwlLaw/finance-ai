@@ -73,6 +73,39 @@ def fetch_rss(root,query):
         raise
 
 
+def diagnostics(rows,now):
+    eligible = [r for r in rows if r.published_at and now-timedelta(days=7)<=r.published_at<=now
+                and now<=r.retrieved_at<END and urlsplit(r.canonical_url).scheme=="https"
+                and urlsplit(r.canonical_url).hostname]
+    extra = []
+    for r in eligible:
+        if match(r.title):
+            continue
+        hit = purchase(r.title) or suffix_purchase(r.title)
+        if hit:
+            extra.append(dict(symbol=hit["symbol"],speaker=hit["speaker"],
+                              published=r.published_at.isoformat(),received=r.retrieved_at.isoformat()))
+    return dict(total=len(rows),eligible=len(eligible),other=extra,
+                newest=max(r.published_at for r in eligible).isoformat() if eligible else None,
+                matched=sum(bool(match(r.title)) for r in eligible),
+                timely=sum(r.retrieved_at-r.published_at<=timedelta(hours=6) for r in eligible))
+
+
+def latest_search(root,now):
+    files = list((root/BASE).glob("*.json"))
+    if not files:
+        return None
+    data = load(max(files,key=lambda p:p.stem))
+    if "diagnostics" not in data:
+        return None
+    at = parse_timestamp(data["anchor"])
+    stats = data["diagnostics"]
+    if (data["query"]!=QUERY or at>now or not 0<=stats["matched"]+len(stats["other"])<=stats["eligible"]<=stats["total"]
+            or not 0<=stats["timely"]<=stats["eligible"]):
+        raise ValueError("Invalid search audit")
+    return dict(stats,anchor=at)
+
+
 def hourly(root,now):
     if now>=END:
         return
@@ -81,7 +114,7 @@ def hourly(root,now):
         return
     if paused_until(root,now):
         return
-    rows = fetch_rss(root,QUERY)
+    rows = list(fetch_rss(root,QUERY))
     hits = []
     for row in rows:
         if not match(row.title) or not row.published_at:
@@ -92,7 +125,7 @@ def hourly(root,now):
         if now-timedelta(days=7)<=row.published_at<=now<=row.retrieved_at<END:
             hits.append(dict(title=row.title,url=row.canonical_url,
                              published=row.published_at.isoformat(),seen=row.retrieved_at.isoformat()))
-    publish(path,dict(query=QUERY,anchor=now.isoformat(),hits=hits))
+    publish(path,dict(query=QUERY,anchor=now.isoformat(),hits=hits,diagnostics=diagnostics(rows,now)))
 
 
 def review(root,now):
