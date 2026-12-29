@@ -146,6 +146,18 @@ def delayed_news_panel(root):
                 st.caption("No qualifying quote pair." if row["status"]=="unpaired" else "Awaiting archived quotes.")
         except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
             st.warning("Unable to verify the news forecast.")
+        if (root/ROOT/"peers.json").exists():
+            try:
+                from analysis.delayed_news_peers import report
+                peer = report(root)
+                st.write("**Separate prediction · NVDA trails five chip stocks**")
+                st.caption(f"Initial NVDA gap {peer['initial']:+.3f} pp vs equal weights of AMD, AVGO, INTC, MU and QCOM. Same 30-minute window. Both comparisons use the same NVDA move.")
+                if peer["status"] == "measured":
+                    st.caption(f"NVDA minus peers at midpoints {peer['gap']:+.3f} pp · After spreads and fees on both sides {peer['after_costs']:+.3f} pp.")
+                elif peer["status"] != "pending":
+                    st.caption("Waiting for complete verified quotes for all five peers, NVDA and SPY.")
+            except (OSError, ValueError, KeyError, TypeError, ArithmeticError):
+                st.warning("Unable to verify the peer comparison.")
 
 
 def forecast_table(root):
