@@ -256,3 +256,35 @@ versus 236.28% for SPY. Execution improvements alone cannot explain
 this gap. The historical sample was examined repeatedly, so these
 comparisons remain exploratory. Keep the paper trial as an execution
 test and require separate forward evidence for any replacement.
+
+### Learning which funds beat SPY
+
+Run `python -m analysis.relative_learning`. Each fund starts with six
+synthetic wins and six losses against SPY. For each completed 21-session
+block, compare entry open to final close before costs. Update every fund
+after making the prediction. For the trend model split observations by
+whether SPY rose over the prior 126 sessions, shrinking the conditional
+rate toward the pooled estimate with weight 12. Buy the highest estimated
+probability above 55%, otherwise hold SPY. The pooled control ignores trend.
+
+Initialize with nonoverlapping 2007–2016 blocks. Continue learning on the
+later panel from July 2017 through December 2026. The portfolio holds
+overnight until the next rebalance open. Median cumulative returns and
+maximum drawdowns across 21 overlapping schedules at 10 bp per side follow.
+
+| Rule | Return | Drawdown |
+| --- | ---: | ---: |
+| Trend learner | 354.75% | −35.00% |
+| Pooled learner | 381.12% | −35.00% |
+| Existing momentum | 111.79% | −36.91% |
+| SPY | 235.61% | −33.80% |
+| QQQ | 386.03% | −35.00% |
+
+The trend learner beat SPY on all schedules and QQQ on one. It held QQQ
+in 1,932 of 2,359 overlapping decisions. The pooled control held QQQ
+2,228 times. Trend improved Brier loss in only two schedules, with median
+loss 0.24348 versus 0.24269 pooled. The December 24 reading favored QQQ
+in 14 schedules and SPY in seven, using each schedule's last completed
+training block. These are dependent sensitivity checks on previously
+examined data. The QQQ concentration and weaker forecast scores argue
+against replacing the frozen trial with this timing rule.
