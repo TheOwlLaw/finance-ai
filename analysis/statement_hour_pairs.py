@@ -44,6 +44,11 @@ def verify(record):
         return
     anchor = parse_timestamp(record["anchor"])
     for label,keys in record["hits"].items():
+        if "coverage" in record:
+            counts = record["coverage"][label]
+            if (not len(keys)<=counts["dated"]<=counts["selected"]<=75
+                    or (counts["selected"] and not counts["dated"])):
+                raise ValueError("Invalid search coverage")
         items = record["details"][label]
         if sorted(items)!=keys:
             raise ValueError("Missing receipts")
@@ -79,11 +84,15 @@ def capture(slot):
     if adapter.name!="Market-Moving Statements":
         raise ValueError("Wrong provider")
     query = adapter.query
-    record = dict(evidence_version=1,anchor=anchor.isoformat(),slot=slot,query=query,hits={},details={})
+    record = dict(evidence_version=1,anchor=anchor.isoformat(),slot=slot,query=query,hits={},details={},coverage={})
     for label in (LABELS if slot%2==0 else LABELS[::-1]):
         adapter.query = query+(" when:1h" if label=="hour" else "")
         try:
             rows = adapter._fetch_rss_fallback(RuntimeError())
+            dated = sum(r.published_at is not None for r in rows)
+            record["coverage"][label] = dict(selected=len(rows),dated=dated)
+            if rows and not dated:
+                raise ValueError("No publication times in nonempty feed")
             data = identify(rows,anchor)
             record["details"][label] = data
             record["hits"][label] = sorted(data)

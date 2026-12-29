@@ -156,7 +156,7 @@ class GdeltNewsAdapter:
         })
         payload = self._download(url, timeout=12, attempts=2,
                               accept="application/rss+xml, application/xml")
-        records = parse_xml_feed(payload, self.name, utc_now(), event_category, {**self.metadata, "rss_query": query})
+        records = parse_xml_feed(payload, self.name, utc_now(), event_category, {**self.metadata, "rss_query": query}, require_rss=True)
         return [replace(record, authority=SourceAuthority.SECONDARY_NEWS,
                         source_metadata={**record.source_metadata, "transport": "google_news_rss_fallback",
                                          "primary_error": type(primary_error).__name__})

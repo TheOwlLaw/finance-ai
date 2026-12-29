@@ -43,8 +43,16 @@ def element_text(element) -> str:
 
 
 def parse_xml_feed(payload: bytes, provider: str, retrieved_at: datetime, category_resolver,
-                   metadata: dict) -> list[SourceRecord]:
+                   metadata: dict, *, require_rss=False) -> list[SourceRecord]:
     root = ElementTree.fromstring(payload)
+    if require_rss:
+        channels = root.findall("channel")
+        if root.tag!="rss" or len(channels)!=1 or root.findall(".//error"):
+            raise ValueError("Unexpected news RSS response")
+        items = channels[0].findall("item")
+        if (len(items)!=len(root.findall(".//item"))
+                or any(not element_text(item.find("title")) for item in items)):
+            raise ValueError("Invalid news RSS items")
     records: list[SourceRecord] = []
     for entry in root.findall(f".//{ATOM}entry"):
         title = element_text(entry.find(f"{ATOM}title"))
