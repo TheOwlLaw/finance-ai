@@ -15,3 +15,22 @@ The original rule buys a stock on any positive five-minute lead over SPY. The fi
 Removing any one day left the filtered chip results negative in both samples. For the six chip stocks, keeping the strongest qualifying picks added 0.0072 pp per scored day over randomly retaining the same daily count of original picks. Only seven days could distinguish selection from trading less. Three qualifying chip calls lacked paired quotes. COST and LMT had two incomplete signals and fifteen unpaired windows. Missing observations can bias results.
 
 These are fixed-clock historical controls without a news requirement. They do not establish the value of the news signal. The separate 20-session forward study starts December 30. Reproduce locally with the archived prices and `python -m analysis.news_filter_controls`.
+
+## Does buying laggards solve the problem?
+
+No tested rule beat SPY after the modeled charges. The reversal test buys only stocks trailing SPY by more than 0.20 percentage points over the same five minutes. All other allocations stay in SPY. This exploratory comparison uses the same measured calls and daily weights as above.
+
+| Sample and rule | Stock picks | Midpoint gap | After spread | After spread and fees |
+|---|---:|---:|---:|---:|
+| NVDA leaders | 23 | -0.0567 | -0.0599 | -0.1172 |
+| NVDA laggards | 32 | -0.0143 | -0.0191 | -0.0990 |
+| Six chip stocks, leaders | 41 | +0.0574 | +0.0425 | -0.0299 |
+| Six chip stocks, laggards | 44 | +0.0806 | +0.0645 | -0.0156 |
+| COST and LMT leaders | 0 | 0 | 0 | 0 |
+| COST and LMT laggards | 3 | +0.0187 | +0.0125 | -0.0169 |
+
+Gaps are in percentage points versus SPY. For the six chip stocks, both signals had positive returns relative to SPY after crossing the spread. The assumed 0.10% charge per fill erased that advantage. Earlier NVDA results were already negative at midpoint prices.
+
+A second comparison holds the daily number of stock picks fixed and draws from **all** measured chip stocks that day, including those with negative signals. Against that expected return, leaders added 0.0046 pp per day and laggards lost 0.0059 pp per day. Only 15 of 20 days could distinguish each rule from random selection. The laggard rule beat SPY after costs on five days, lost on eleven and tied on four. The higher gross return does not support switching the paper strategy.
+
+Reproduce with the archived quotes and `python -m analysis.news_cost_attribution`.
