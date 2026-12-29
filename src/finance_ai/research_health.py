@@ -33,6 +33,8 @@ def inspect(key, lines, now):
         status = 'Check failed'
         if pattern and re.fullmatch(pattern,message):
             status = 'Recent'
+        if key=='form4' and re.fullmatch(r'attempted 0 pending [1-9][0-9]* errors [1-9][0-9]*',message):
+            status = 'Pending retry'
         if key=='headline-quote' and message.startswith('{'):
             try:
                 state = literal_eval(message)

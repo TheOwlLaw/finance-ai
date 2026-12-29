@@ -10,6 +10,11 @@ class HealthTests(TestCase):
         self.assertEqual(self.status('form4-screen','checked',1021),'Overdue')
         self.assertEqual(self.status('form4-daily','checked',420),'Recent')
 
+    def test_deferred_filing_is_still_monitored(self):
+        msg = 'attempted 0 pending 1 errors 1'
+        self.assertEqual(self.status('form4',msg,60),'Pending retry')
+        self.assertEqual(self.status('form4',msg,421),'Overdue')
+
     def status(self,key,msg,age):
         stamp = '2026-12-17T16:00:00+00:00'
         return inspect(key,[stamp+' '+msg],parse_timestamp(stamp)+timedelta(seconds=age))['Status']

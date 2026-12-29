@@ -130,3 +130,18 @@ class ExhibitTests(unittest.TestCase):
                     DOC.replace(b'<issuer>', b'<!DOCTYPE html><issuer>') + self.attachment):
             with self.assertRaises(ValueError):
                 parse(raw, 123)
+
+class FootnoteOnlyTests(unittest.TestCase):
+    def test_referenced_price_excludes_whole_filing(self):
+        tx = DOC.split(b'<nonDerivativeTable>')[1].split(b'</nonDerivativeTable>')[0]
+        note = b'<footnotes><footnote id="F1">See agreement</footnote></footnotes>'
+        unpriced = tx.replace(b'<value>10.25</value>',b'<footnoteId id="F1"/>')
+        raw = DOC.replace(b'</nonDerivativeTable>',unpriced+b'</nonDerivativeTable>'+note)
+        result = parse(raw,123)
+        self.assertEqual(result['unpriced_purchases'][0]['price_refs'],['F1'])
+        self.assertEqual(len(result['purchases']),1)
+        self.assertEqual(screen(result,'2026-12-15T18:00Z'),0)
+        with self.assertRaises(ValueError):
+            parse(raw.replace(note,b''),123)
+        with self.assertRaises(ValueError):
+            parse(raw.replace(b'<footnoteId',b'<value>NaN</value><footnoteId'),123)

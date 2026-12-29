@@ -82,6 +82,7 @@ def parse(raw, cik):
     symbol = root.findtext('issuer/issuerTradingSymbol','').strip().upper()
     owners = root.findall('reportingOwner')
     amounts = []
+    unpriced = []
     sales = False
     for tx in root.findall('nonDerivativeTable/nonDerivativeTransaction'):
         code = tx.findtext('transactionCoding/transactionCode')
@@ -90,6 +91,14 @@ def parse(raw, cik):
         if code!='P' or tx.findtext('transactionAmounts/transactionAcquiredDisposedCode/value')!='A':
             continue
         qty = number(tx.findtext('transactionAmounts/transactionShares/value',''))
+        field = tx.find('transactionAmounts/transactionPricePerShare')
+        if field is not None and field.find('value') is None and qty>0:
+            refs = [node.get('id') for node in field.findall('footnoteId')]
+            notes = {n.get('id') for n in root.findall('footnotes/footnote') if (n.text or '').strip()}
+            if refs and all(ref and ref in notes for ref in refs):
+                unpriced.append(dict(day=transaction_day(tx.findtext('transactionDate/value')),
+                                     shares=str(qty),price_refs=refs))
+                continue
         price = number(tx.findtext('transactionAmounts/transactionPricePerShare/value',''))
         if min(qty,price)<=0:
             raise ValueError('Nonpositive purchase')
@@ -103,7 +112,9 @@ def parse(raw, cik):
                 purchases=amounts, sales=sales, insider=insider,
                 plan=root.findtext('aff10b5One','').lower() in ('1','true'),
                 document=sha256(raw).hexdigest())
-    if insider and amounts:
+    if unpriced:
+        result['unpriced_purchases'] = unpriced
+    elif insider and amounts:
         change = holding_change(root, amounts)
         if change:
             result['holding_change'] = change
@@ -116,7 +127,7 @@ def screen(result, publication):
 
 
 def direct_value(result, eligible_date):
-    if (not result['insider'] or result['sales'] or result['plan']
+    if (result.get('unpriced_purchases') or not result['insider'] or result['sales'] or result['plan']
             or not re.fullmatch('[A-Z]{1,5}',result['symbol'])
             or result['symbol'] in ('NONE','NULL','NA')):
         return Decimal(0)
@@ -236,7 +247,7 @@ def report(root):
         if not published<=seen<=checked:
             raise ValueError('Unexpected filing timestamps')
         delays.append((seen-published).total_seconds())
-        total += bool(item['result']['purchases'])
+        total += bool(item['result']['purchases'] or item['result'].get('unpriced_purchases'))
         if value:
             rows.append({'Symbol':item['result']['symbol'],'Reported value':float(value),
                          'Holding increase (%)':item['result'].get('holding_change', {}).get('increase_pct'),
