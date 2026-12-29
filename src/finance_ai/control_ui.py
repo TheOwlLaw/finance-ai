@@ -323,6 +323,11 @@ def panel(path, root):
             coverage_rows.clear()
             studies.clear()
             st.rerun()
+    attempt_age = runtime.get("trial_attempt_age_seconds")
+    if attempt_age is not None and report["status"]=="armed":
+        st.caption(f"Worker reached the paper trial {max(0,int(attempt_age))} seconds ago.")
+        if attempt_age > 300:
+            st.warning("No paper trial attempt recorded in the last five minutes.")
     if report["status"] == "stopping":
         st.warning("Stop requested. Positions may remain open until the worker can process exits.")
     if held:

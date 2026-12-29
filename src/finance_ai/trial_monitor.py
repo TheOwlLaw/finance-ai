@@ -67,6 +67,32 @@ def verify_linux_process(pid: int, expected_start: datetime, proc: Path = Path('
         return {'alive': None, 'reason': 'Linux process identity could not be verified.'}
 
 
+def stage_times(path, started, current):
+    """Read only worker progress events belonging to this process lifetime."""
+    latest = {}
+    with path.open("rb") as stream:
+        stream.seek(0,2)
+        stream.seek(max(0,stream.tell()-65536))
+        lines = stream.read().splitlines()
+    for line in reversed(lines):
+        try:
+            item = json.loads(line)
+            stage = item.get("runtime_stage")
+            if stage not in ("cycle_complete","prospective_trial") or stage in latest:
+                continue
+            stamp = parse_timestamp(item["observed_at"])
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+        if not stamp or stamp < started-timedelta(seconds=3):
+            continue
+        if stamp > current+timedelta(seconds=3):
+            raise ValueError("Worker progress timestamp is in the future.")
+        latest[stage] = stamp
+        if len(latest)==2:
+            break
+    return latest
+
+
 def runtime_snapshot(session_path: Path, project_root: Path, now: datetime | None=None, probe=verify_local_process) -> dict:
     current=ensure_utc(now or utc_now())
     result={'status':'unknown','alive':None,'cycle':None,'cycle_age_seconds':None,'reason':'No runtime session record is available.'}
@@ -96,14 +122,28 @@ def runtime_snapshot(session_path: Path, project_root: Path, now: datetime | Non
         cycle=json.loads(tail[-1])
         if not isinstance(cycle,dict) or not any(key in cycle for key in ('paper','prospective_trial')):
             raise ValueError('The latest runtime line is not a completed paper cycle.')
-        age=(current-datetime.fromtimestamp(output.stat().st_mtime,timezone.utc)).total_seconds()
+        completed=datetime.fromtimestamp(output.stat().st_mtime,timezone.utc)
+        if completed > current+timedelta(seconds=3):
+            raise ValueError("The cycle log timestamp is in the future.")
+        if metadata.get("stderr"):
+            progress = Path(metadata["stderr"]).resolve()
+            if not progress.is_relative_to(root/"logs"):
+                raise ValueError("Unexpected progress log path.")
+            times = stage_times(progress,started,current)
+            if "prospective_trial" in times:
+                result["trial_attempt_age_seconds"] = (current-times["prospective_trial"]).total_seconds()
+            if "cycle_complete" not in times:
+                result.update(status="unverified",reason="No completed cycle timestamp for this worker.")
+                return result
+            completed = min(completed,times["cycle_complete"])
+        age=(current-completed).total_seconds()
         result.update(cycle=cycle,cycle_age_seconds=age)
-        if age< -3:
-            result.update(status='unknown',reason='The cycle log timestamp is in the future.')
-        elif identity['alive'] is not True:
+        if identity['alive'] is not True:
             result.update(status='unverified',reason='A cycle was logged, but the process identity could not be verified.')
         elif age>300:
             result.update(status='cycle_delayed',reason='The process is alive; its last completed cycle is more than five minutes old.')
+        elif completed<started-timedelta(seconds=3):
+            result.update(status="unverified",reason="This cycle predates the current worker.")
         else:
             result.update(status='running',reason='A matching process is alive and a recent cycle completed.')
         return result
