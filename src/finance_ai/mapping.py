@@ -8,6 +8,15 @@ from pathlib import Path
 from .models import Exposure
 
 
+def disputed_export_action(text: str) -> bool:
+    """A refusal to enact a restriction is not a new restriction or guaranteed relief."""
+    text = " ".join(text.casefold().replace("\u2019", "'").split())
+    return bool(re.search(r"\bexport (?:controls?|restrictions?|bans?)\b", text)
+                and re.search(r"\b(?:(?:won't|will not|would not|refus(?:e|es|ed) to|declin(?:e|es|ed) to) "
+                              r"(?:sign|enact|approve|implement|impose)|veto(?:es|ed|ing)?|"
+                              r"not (?:yet )?signed|unsigned)\b", text))
+
+
 @dataclass(frozen=True)
 class MappingRule:
     category: str

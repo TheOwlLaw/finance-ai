@@ -8,6 +8,7 @@ import re
 
 from .analytics import propagate_confidence
 from .models import Event, Exposure
+from .mapping import disputed_export_action
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,9 @@ class CompanyAssetIntelligence:
                 confidence = round(min(rule.confidence, relation.confidence), 4)
                 direction = self._combine_direction(rule.direction, relation.direction)
                 chain = f"{rule.mechanism} → {relation.relationship_type}:{relation.target} → {asset.name} ({asset.symbol}) → {rule.rationale}"
+                if rule.mechanism == "semiconductor_export_restriction" and disputed_export_action(text):
+                    direction = "mixed"
+                    chain = f"{asset.name} ({asset.symbol}) has chip exposure. Enactment is disputed."
                 impact = StockImpact(asset.symbol, rule.mechanism, direction, rule.effect_type, confidence,
                                     rule.horizon_seconds, chain, (relation.evidence_url,),
                                     f"{rule.mechanism}/{relation.relationship_type}/{relation.target}")
