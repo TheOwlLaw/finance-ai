@@ -652,6 +652,8 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
     render_sector(Path(project_root))
     from .downside_report import render_downside
     render_downside(Path(project_root))
+    from .glng_report import render_glng
+    render_glng(Path(project_root))
     from .xrn_report import render_xrn
     render_xrn(Path(project_root))
     from .fairfax_report import render_fairfax

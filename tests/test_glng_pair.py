@@ -20,3 +20,17 @@ class PairTests(TestCase):
         for symbol in ("SPY", "XLE"):
             self.assertGreater(result["excess"][symbol], 0)
             self.assertLess(result["stress_excess"][symbol], 0)
+
+    def test_report_splits_relative_return_by_session(self):
+        from finance_ai.glng_report import rows
+        from finance_ai.dal_report import session_parts
+        prices = {s: {0: {"o":100, "c":100}, 1: {"o":100, "c":100}} for s in study.FUNDS}
+        prices["GLNG"][0]["c"] = 103
+        prices["GLNG"][1].update(o=102,c=102)
+        result = study.score([0,1],prices,10)
+        result["session_parts"] = {s:session_parts([0,1],prices[s],10) for s in study.FUNDS}
+        spy, energy = rows(result)
+        self.assertEqual((spy["Benchmark"],energy["Benchmark"]), ("SPY","XLE"))
+        self.assertEqual(spy["Market hours"], "+2.99 pp")
+        self.assertEqual(spy["Overnight"], "-1.00 pp")
+        self.assertEqual(spy["GLNG lead"], "+2.00 pp")

@@ -9,23 +9,13 @@ from finance_ai.strategy_experiment import digest
 from finance_ai.form4_forward import clients
 from finance_ai.leadership_forward import evaluate, refresh_registered
 from finance_ai.timeutils import utc_now, parse_timestamp
+from finance_ai.glng_report import NAME, PIN, FUNDS, score
 
 
-NAME = "glng-pair-20261223"
-PIN = "8450e9888ab09c9d909f782e5fe72b231c68ac040fd2cc1476fc3028244da8e3"
-FUNDS = ["GLNG", "SPY", "XLE"]
 DOCUMENTS = {
     "000211734226000004": "db784d28815b93fc607c319b34eb4ac2d59621cb0a72f6b52c5086888e295244",
     "000170963026000007": "2e84e27eccb235b8ae663e3336d333e5ec47cecd8507581e3c7a780032c88dd6",
 }
-
-
-def score(days, prices, bps):
-    gross = {s: prices[s][days[-1]]["c"] / prices[s][days[0]]["o"] for s in FUNDS}
-    net = {s: g * (10000 - bps) / (10000 + bps) - 1 for s, g in gross.items()}
-    stress = gross["GLNG"] * 9950 / 10050 - 1
-    return dict(returns=net, excess={s: net["GLNG"] - net[s] for s in FUNDS[1:]},
-                stress_excess={s: stress - net[s] for s in FUNDS[1:]})
 
 
 def evidence(now):
