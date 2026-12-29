@@ -23,6 +23,14 @@ def score(days, prices, bps):
                 stress_excess={s: stress - net[s] for s in FUNDS[1:]})
 
 
+def session_parts(days, bars, bps):
+    """Attribute a fixed holding's price changes to daytime and overnight."""
+    scale = (10000-bps)/(10000+bps)/bars[days[0]]["o"]
+    daytime = sum(bars[d]["c"]-bars[d]["o"] for d in days)
+    overnight = sum(bars[b]["o"]-bars[a]["c"] for a,b in zip(days,days[1:]))
+    return daytime*scale, overnight*scale
+
+
 def comparison_snapshot(root, now, registration_file, name, pin, funds, scorer):
     registration = load(root / registration_file)
     folder = root / "research_runs" / name
@@ -49,6 +57,8 @@ def comparison_snapshot(root, now, registration_file, name, pin, funds, scorer):
         if any(sorted(bars) != dates[:n] for bars in prices.values()):
             raise ValueError("Unexpected dates")
         results.update(scorer(dates[:n], prices, registration["plan"]["bps"]))
+        results["session_parts"] = {
+            s: session_parts(dates[:n], prices[s], registration["plan"]["bps"]) for s in funds}
         results.update(completed=n, through=dates[n-1], checked_at=checked,
                        delay_minutes=(checked - due[n-1]) // timedelta(minutes=1))
         break

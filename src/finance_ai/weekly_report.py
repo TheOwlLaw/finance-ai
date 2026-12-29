@@ -43,6 +43,15 @@ def table(root, now):
                 gap = data["stress_excess"][worst]
                 if not all(map(isfinite, [value, spy, *data["stress_excess"].values()])):
                     raise ValueError("Invalid return")
+                if "session_parts" in data:
+                    parts = data["session_parts"]
+                    names = label.split(" + ")
+                    gaps = [sum(parts[s][i] for s in names)/len(names)-parts["SPY"][i]
+                            for i in (0,1)]
+                    if not isclose(sum(gaps), value-spy, abs_tol=1e-10):
+                        raise ValueError("Session changes disagree with price gap")
+                    row["Market hours"] = f"{100*gaps[0]:+.3f} pp"
+                    row["Overnight"] = f"{100*gaps[1]:+.3f} pp"
                 observed[label] = (data["through"], spy)
                 if "delay_minutes" in data:
                     row["Check delay (min)"] = data["delay_minutes"]
@@ -94,6 +103,9 @@ def render_week(root):
         st.caption("Five sessions from adjusted open to close. Simulated returns include 0.10% per trade. No orders.")
         try:
             st.dataframe(table(root, utc_now()), hide_index=True)
+            st.caption("Market hours and overnight show contributions to the gap against SPY. "
+                       "They use the original share quantities and equal cost rates. Overnight includes weekends and holidays. "
+                       "Rounding can affect the sum.")
             st.caption("Delay measures time from 16 minutes after the latest session close "
                        "until the recorded check started. It can include PC downtime.")
         except ValueError:

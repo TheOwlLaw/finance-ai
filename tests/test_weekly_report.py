@@ -51,3 +51,26 @@ class WeeklyTests(TestCase):
             self.assertEqual(stage,"complete")
             self.assertEqual(rows[0]["Ask to bid vs SPY"],"-")
             self.assertEqual(rows[1]["Ask to bid vs SPY"],"+12.00 bp")
+
+
+class AttributionTests(TestCase):
+    def test_no_pre_entry_gap_and_original_share_basis(self):
+        bars = {1:dict(o=100,c=120), 2:dict(o=90,c=95)}
+        parts = report.dal_report.session_parts([1,2],bars,10)
+        self.assertAlmostEqual(parts[0],.25*9990/10010)
+        self.assertAlmostEqual(parts[1],-.30*9990/10010)
+        self.assertEqual(report.dal_report.session_parts([2],bars,10)[1],0)
+
+    def test_equal_weight_and_reconciliation(self):
+        parts = dict(CLNE=(.02,-.03),FMAO=(.04,.01),SPY=(.01,0))
+        data = dict(ready=5, completed=5, total=5, through="2026-12-28",
+                    returns=dict(SPY=.01),stress_excess=dict(SPY=-.02),
+                    session_parts=parts,basket=.02)
+        with patch.object(report,"revision",side_effect=ValueError), \
+             patch.object(report.dal_report,"snapshot",side_effect=ValueError), \
+             patch.object(report.cluster_report,"snapshot",return_value=data):
+            row = report.table(None,None)[2]
+            self.assertEqual(row["Market hours"],"+2.000 pp")
+            self.assertEqual(row["Overnight"],"-1.000 pp")
+            data["basket"] = .03
+            self.assertEqual(report.table(None,None)[2]["Status"],"Unverified")
