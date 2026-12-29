@@ -10,14 +10,14 @@ ROOT = Path("research_runs/eight-k-20261218")
 DAY = "2026-12-18"
 
 
-def collect():
-    path = ROOT / "metadata.json"
-    if not path.exists():
-        ROOT.mkdir(exist_ok=True)
+def collect(day=DAY, root=ROOT, *, save=True):
+    path = root / "metadata.json"
+    if not save or not path.exists():
+        root.mkdir(parents=True, exist_ok=True)
         hits = []
         agent = Settings.from_env().user_agent
         while True:
-            params = dict(forms="8-K", dateRange="custom", startdt=DAY, enddt=DAY)
+            params = dict(forms="8-K", dateRange="custom", startdt=day, enddt=day)
             params["from"] = len(hits)
             url = "https://efts.sec.gov/LATEST/search-index?" + urlencode(params)
             with urlopen(Request(url, headers={"User-Agent": agent}), timeout=20) as f:
@@ -28,18 +28,23 @@ def collect():
             if len(hits) == result["total"]["value"]:
                 break
             sleep(.7)
-        store(path,dict(hits=hits, observed=utc_now().isoformat()))
+        snapshot = dict(hits=hits, observed=utc_now().isoformat())
+        if not save:
+            return snapshot
+        store(path, snapshot)
     return load(path)
 
 
-def reconcile(raw, hits):
-    if sha256(raw).hexdigest() != PIN:
+def reconcile(raw, hits, target=DAY, checksum=None):
+    if sha256(raw).hexdigest() != (checksum or PIN):
         raise ValueError("Daily index changed")
     expected = {}
     for line in raw.decode("latin1").splitlines():
         if "|8-K|" not in line:
             continue
         cik, name, form, day, path = line.split("|")
+        if day != target.replace("-", ""):
+            raise ValueError("Wrong index date")
         expected.setdefault(Path(path).stem, set()).add(int(cik))
     found = {}
     for hit in hits:
@@ -47,7 +52,7 @@ def reconcile(raw, hits):
         if row["form"] != "8-K":
             continue
         key = row["adsh"]
-        if (row["file_date"] != DAY or key in found or key not in expected or
+        if (row["file_date"] != target or key in found or key not in expected or
                 not hit["_id"].startswith(key+":") or
                 expected[key] != set(map(int,row["ciks"]))):
             raise ValueError(("Mismatch",key))

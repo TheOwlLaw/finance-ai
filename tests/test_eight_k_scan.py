@@ -32,3 +32,14 @@ class EarningsScanTests(TestCase):
                 ranges(text.replace("billion",bad))
         with self.assertRaises(ValueError):
             changes(text,text.replace("2027","2028"))
+
+    def test_date_specific_reconciliation(self):
+        raw = b"1|A|8-K|20261223|edgar/data/1/k.txt"
+        digest = scan.sha256(raw).hexdigest()
+        hit = dict(_id="k:file", _source=dict(form="8-K", adsh="k",
+                                             file_date="2026-12-23", ciks=["1"]))
+        self.assertIn("k", scan.reconcile(raw, [hit], "2026-12-23", digest))
+        with self.assertRaisesRegex(ValueError, "Wrong index date"):
+            scan.reconcile(raw, [hit], "2026-12-22", digest)
+        with self.assertRaisesRegex(ValueError, "Daily index changed"):
+            scan.reconcile(raw + b" ", [hit], "2026-12-23", digest)
