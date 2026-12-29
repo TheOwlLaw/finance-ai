@@ -440,7 +440,7 @@ def show_selection(root, snap, runtime, step):
         st.dataframe(table, hide_index=True, width="stretch")
 
 
-def gap_panel(snapshot):
+def gap_panel(snapshot, root=None):
     from .trial_ledger import execution_costs, gap_attribution
 
     report = snapshot["report"]
@@ -465,6 +465,20 @@ def gap_panel(snapshot):
         st.caption("Positive values favor the strategy. This estimate keeps filled quantities fixed. "
                    "Each midpoint comes from its own pre-order quote. Feed differences and price changes before fills "
                    "can affect the estimate, and midpoint fills may have been unavailable.")
+        if root is not None:
+            try:
+                from analysis.first_session_marks import review
+                rows = review(root, snapshot, utc_now())
+                measured = [row for row in rows if "Mid" in row]
+                if measured:
+                    st.write("**First 20 minutes after the first shared valuation**")
+                    st.caption(f"Delayed consolidated quotes cover {len(measured)} of {len(rows)} eligible observations. "
+                               "All gaps are percentage points. Low pairs the strategy bid with the SPY ask. "
+                               "High uses the opposite sides. Overlaps means the range includes zero. "
+                               "These observations follow the same two purchases.")
+                    st.dataframe(pd.DataFrame(rows).round(4), hide_index=True, width="stretch")
+            except (OSError, ValueError, KeyError, TypeError):
+                st.caption("Opening quote comparison unavailable.")
 
 
 def provider_panel(db):
@@ -582,7 +596,7 @@ def panel(path, root):
             st.line_chart(frame, x="Time", y=["Strategy","SPY"], color=["#0D9488","#6479CF"],
                           y_label="Return (%)", height=260)
             st.caption("Last valuation · " + local_time(report["latest_mark_at"]))
-            gap_panel(snap)
+            gap_panel(snap, root)
             st.download_button("Export returns", frame.to_csv(index=False), "paper-vs-spy.csv", "text/csv")
         st.caption("Paper price returns include modeled costs and exclude dividends. Differences are in percentage points.")
         st.write("**Paper orders**")
