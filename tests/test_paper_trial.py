@@ -303,6 +303,52 @@ class PaperTrialTests(unittest.TestCase):
         self.cycle()
         self.assertEqual(self.broker.submit_calls, 2)
 
+    def test_quote_retry_lost_ack_and_restart_preserve_one_buy_per_leg(self):
+        self.arm()
+        self.market.stale = True
+        for _ in range(2):
+            self.assertEqual(self.cycle()['status'], 'risk_gate_blocked')
+            self.broker.now += timedelta(minutes=1)
+        self.assertEqual(self.broker.submit_calls, 0)
+        self.market.stale = False
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 1)
+        self.executor = PaperExecutionService(self.db,self.broker,self.market,
+                                              PaperRiskLimits(200,1000,1000),armed=True)
+        self.trial = ProspectivePaperTrial(self.db,self.executor,self.history,self.plan)
+        for _ in range(4):
+            self.broker.now += timedelta(minutes=1)
+            self.cycle()
+        self.assertEqual(self.broker.submit_calls, 2)
+        self.assertCountEqual([(r["symbol"],r["side"]) for r in self.broker.rows.values()],
+                              [("DBC","buy"),("SPY","buy")])
+        self.assertEqual(self.executor.reconcile()["status"], "ok")
+        self.assertEqual(self.trial.report()["comparison_status"], "measured")
+
+    def test_lost_ack_at_cutoff_defers_control_and_withholds_comparison(self):
+        self.arm()
+        self.broker.now = NOW.replace(minute=44,second=50)
+        first = self.broker.now
+        self.broker.timeout_after_submit = True
+        with self.assertRaises(TimeoutError):
+            self.cycle()
+        for _ in range(2):
+            self.broker.now += timedelta(minutes=1)
+            self.assertEqual(self.cycle()["status"],"entry_window_elapsed")
+            self.assertEqual(self.broker.submit_calls,1)
+            report = self.trial.report()
+            self.assertEqual(report["comparison_status"],"awaiting_matched_entry")
+            self.assertIsNone(report["excess_return"])
+        self.broker.now = NOW+timedelta(days=1)
+        self.assertEqual(self.cycle()["status"],"submitted")
+        self.assertEqual(self.cycle()["status"],"rebalance_completed")
+        self.assertEqual(self.broker.submit_calls,2)
+        self.assertEqual([r["symbol"] for r in self.broker.rows.values()],["DBC","SPY"])
+        self.assertEqual(self.trial.report()["first_fill_skew_seconds"],
+                         (self.broker.now-first).total_seconds())
+
     def test_missing_lookup_after_accepted_post_does_not_resubmit(self):
         self.arm()
         self.broker.timeout_after_submit=True
