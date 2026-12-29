@@ -47,6 +47,12 @@ def overlaps(rows, archive):
     return result
 
 
+def paused_until(root,now):
+    pauses = (root/BASE/"backoff").glob("*.pause")
+    latest = max((parse_timestamp(load(f)["until"]) for f in pauses),default=now)
+    return latest if latest > now and now < END else None
+
+
 def hourly(root,now):
     if now>=END:
         return
@@ -54,7 +60,7 @@ def hourly(root,now):
     if path.exists():
         return
     pauses = root/BASE/"backoff"
-    if any(parse_timestamp(load(f)["until"])>now for f in pauses.glob("*.pause")):
+    if paused_until(root,now):
         return
     try:
         rows = GdeltNewsAdapter("Research",QUERY,"FinanceAI/1.0")._fetch_rss_fallback(RuntimeError())

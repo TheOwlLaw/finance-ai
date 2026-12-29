@@ -91,6 +91,8 @@ class Disclosed(TestCase):
             fetch.side_effect = HTTPError("https://example.org",429,"slow",{"Retry-After":"3600"},None)
             with patch.object(d,"utc_now",return_value=now), self.assertRaises(HTTPError):
                 d.hourly(root,now)
+            self.assertEqual(d.paused_until(root,now),now+d.timedelta(hours=1))
+            self.assertIsNone(d.paused_until(root,now+d.timedelta(hours=1)))
             d.hourly(root,now+d.timedelta(minutes=45))
             self.assertEqual(fetch.call_count,1)
             self.assertEqual(d.coverage(root,now+d.timedelta(minutes=45)),([],None))

@@ -131,7 +131,7 @@ def render(database: Path, project_root=None):
         with st.expander("Reported purchases vs sales"):
             render_sales_pair(project_root)
         with st.expander("Additional purchase headlines • Disclosed by"):
-            from analysis.disclosed_purchases import coverage as disclosed_coverage, overlaps
+            from analysis.disclosed_purchases import coverage as disclosed_coverage, overlaps, paused_until
             from .timeutils import utc_now as checked_now
             st.caption("Secondary reports only. A headline cannot verify ownership or the trade date. "
                        "These reports cannot trigger orders.")
@@ -211,7 +211,11 @@ def render(database: Path, project_root=None):
                                        "Both baskets keep rejected positions in cash.")
                     except (OSError,KeyError,TypeError,ValueError,AttributeError):
                         st.caption("Sector comparison unavailable.")
-                extra, coverage = disclosed_coverage(project_root,checked_now())
+                checked = checked_now()
+                retry = paused_until(project_root,checked)
+                if retry:
+                    st.info(f"Provider rate limit. Searches can resume from {retry:%b %d %H:%M:%S} UTC.")
+                extra, coverage = disclosed_coverage(project_root,checked)
                 if coverage:
                     st.caption(f"Search began {coverage['start']:%b %d, %Y %H:%M} UTC. "
                                f"Latest search {coverage['latest']:%b %d %H:%M} UTC. "
