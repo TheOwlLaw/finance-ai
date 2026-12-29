@@ -229,7 +229,7 @@ def predictions(root, path):
         return
     data = pd.DataFrame([{
         "Signal": r["cohort"], "Scored": r["scored"], "Beat SPY": r["wins"],
-        "Unscored": r["calls"] - r["scored"], "Complete days": r["complete_days"],
+        "Unscored": r["calls"] - r["scored"], "Awaiting retry": r["retries"], "Complete days": r["complete_days"],
         "Days ahead": r["winning_days"],
         "Avg gap (pp)": 100*r["complete_excess"] if r["complete_days"] else None,
         "Excl. best (pp)": 100*r["without_best_day"] if r["without_best_day"] is not None else None

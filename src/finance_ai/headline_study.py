@@ -152,6 +152,8 @@ SECTORS = {symbol: fund for fund, names in {
 
 
 def initialize(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS headline_retry (
+        policy TEXT, article TEXT, retry_at TEXT NOT NULL, PRIMARY KEY(policy,article))""")
     db.execute("""CREATE TABLE IF NOT EXISTS headline_sector (
         policy TEXT, article TEXT, fund TEXT, gap REAL, evidence TEXT,
         attempts INTEGER DEFAULT 0, PRIMARY KEY(policy,article))""")
@@ -346,24 +348,38 @@ def refresh(root, database, broker, news, market):
             with db:
                 for policy in policies:
                     assign(db,policy,calendar)
-        row = db.execute("""SELECT * FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate'
-                            AND excess IS NULL AND julianday(closing)<=julianday(?)
-                            ORDER BY attempts,session,article LIMIT 1""",(*policies,(now-timedelta(minutes=16)).isoformat())).fetchone()
-        if row:
-            try:
-                outcome = measure(row,market,now)
-            except Exception:
-                with db:
-                    db.execute('UPDATE headline_calls SET attempts=attempts+1 WHERE policy=? AND article=?',
-                               (row['policy'],row['article']))
-                result['pricing'] = 'retry_pending'
-                outcome = None
-            if outcome:
-                with db:
-                    db.execute('UPDATE headline_calls SET excess=?,evidence=? WHERE policy=? AND article=? AND excess IS NULL',
-                               (*outcome,row['policy'],row['article']))
+        result.update(price_next(db, policies, market, now))
         result['sector_pricing'] = price_sector(db, policies, market, now)
         result['study'] = [dict(r) for r in db.execute("""SELECT cohort,count(*) AS calls,count(excess) AS scored,
             avg(excess) AS mean_excess,count(distinct symbol) AS issuers,count(distinct session) AS sessions
             FROM headline_calls WHERE policy IN (?,?,?,?,?,?,?,?,?) AND session!='duplicate' GROUP BY cohort""",policies)]
     return result
+
+def price_next(db, policies, market, now):
+    """One request per cycle. Back off persistent failures without dropping calls."""
+    slots = ",".join("?" for _ in policies)
+    row = db.execute(f"""SELECT h.* FROM headline_calls h
+        LEFT JOIN headline_retry r USING(policy,article)
+        WHERE h.policy IN ({slots}) AND h.session!='duplicate' AND h.excess IS NULL
+        AND julianday(h.closing)<=julianday(?)
+        AND (r.retry_at IS NULL OR julianday(r.retry_at)<=julianday(?))
+        ORDER BY h.attempts,h.session,h.article LIMIT 1""",
+        (*policies,(now-timedelta(minutes=16)).isoformat(),now.isoformat())).fetchone()
+    if not row:
+        return {}
+    key = row["policy"], row["article"]
+    try:
+        outcome = measure(row, market, now)
+    except Exception:
+        minutes = min(360, 2**min(row["attempts"],9)) if row["attempts"] else 0
+        retry = (now+timedelta(minutes=minutes)).isoformat()
+        with db:
+            db.execute("UPDATE headline_calls SET attempts=attempts+1 WHERE policy=? AND article=? AND excess IS NULL", key)
+            db.execute("INSERT OR REPLACE INTO headline_retry VALUES (?,?,?)", (*key,retry))
+        return dict(pricing="retry_pending", retry_at=retry)
+    if outcome:
+        with db:
+            db.execute("UPDATE headline_calls SET excess=?,evidence=? WHERE policy=? AND article=? AND excess IS NULL",
+                       (*outcome,*key))
+            db.execute("DELETE FROM headline_retry WHERE policy=? AND article=?", key)
+    return {}
