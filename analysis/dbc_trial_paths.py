@@ -4,15 +4,17 @@ from statistics import mean, median
 from analysis.leader_lag import calls, early, recent, read, simulate
 
 
-def paths(days, bars, picks, plan):
+def paths(days, bars, picks, plan, *, include_overlaps=False, eligible=None):
     step = plan["strategy"]["rebalance_sessions"]
     length = plan["evaluation_sessions"]
     fee = plan["cost_bps_each_fill"]
     if step <= 0 or length < step or days != sorted(set(days)):
         raise ValueError("Invalid calendar or horizon")
+    if eligible is None:
+        eligible = {day for day in days if picks[day] == ("DBC", True)}
     free = 0
     for i, entry in enumerate(days):
-        if i < free or i + length > len(days) or picks[entry] != ("DBC", True):
+        if i < free or i + length > len(days) or entry not in eligible:
             continue
         window = days[i:i+length]
         schedule = {d: (picks[d][0], False) for d in window[::step]}
@@ -24,7 +26,8 @@ def paths(days, bars, picks, plan):
                    full_pp=100*(base["base"]["net"]-base["spy"]["net"]),
                    alternative_pp=100*(alt["base"]["net"]-base["spy"]["net"]),
                    drawdown_pct=100*base["base"]["drawdown"])
-        free = i + length
+        if not include_overlaps:
+            free = i + length
 
 
 def summary(rows):
