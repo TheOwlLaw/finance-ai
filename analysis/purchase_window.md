@@ -80,3 +80,24 @@ and -0.253 at 63. The remainder can reflect different market exposures,
 noise and other news. It does not identify an effect of political trades.
 
 Run `python -m analysis.purchase_sectors` after the window replay.
+
+## Prospective sector comparison
+
+For the 19 planned sessions from December 30, 2026 to January 27, 2027,
+use only late purchase baskets whose recorded receipts reproduce. Before
+each open, save a separate comparison fund per stock using the 21-session
+method above. Keep the 22 prior daily closes and freeze the choices. Skip
+the comparison if registration misses the open. Missing prices can be
+retried after registration without changing the chosen funds.
+
+Use the original seventh-minute entry and same-day close for the stocks,
+SPY and funds. The primary diagnostic is the equal-day mean of stock
+excess over SPY minus matched fund excess over SPY. Preserve original
+stock costs and report each fallback to SPY. No forecast, no-match or
+unverified days cannot contribute a zero return. Compare results only on
+paired days. This diagnostic cannot create or alter a paper order.
+
+The public official trade monitor shows the choices and results. Run
+`python -m analysis.late_purchase_sectors --watch` for a separate local
+monitor if the main forecast worker predates this update. The monitor
+checks every five minutes while awake through the February 4 UTC cutoff.

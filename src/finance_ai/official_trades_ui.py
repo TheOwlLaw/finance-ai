@@ -62,6 +62,22 @@ def render(database: Path, project_root=None):
                         "Source": st.column_config.LinkColumn(display_text="Review")})
             except (ImportError, OSError, KeyError, ValueError, TypeError, sqlite3.Error):
                 st.warning("Late purchase study unavailable.")
+            st.write("**Purchase basket vs matched sector funds**")
+            st.caption("Funds are selected before the open using 21 prior sessions of returns relative to SPY. "
+                       "Unmatched stocks use SPY. Only stocks pay modeled costs. Each scored day counts once.")
+            try:
+                from analysis.late_purchase_sectors import report as purchase_sectors
+                sectors = purchase_sectors(project_root, database)
+                if sectors:
+                    st.dataframe(sectors, hide_index=True)
+                    paired = [r["residual_pp"] for r in sectors if r["status"] == "scored"]
+                    if paired:
+                        st.metric("Mean stock gap vs matched funds", f"{sum(paired)/len(paired):+.3f} pp")
+                        st.caption(f"{len(paired)} scored days. Missed or incomplete comparisons stay excluded.")
+                else:
+                    st.caption("No verified purchase basket available for comparison yet.")
+            except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error):
+                st.warning("Unable to verify the sector comparison.")
             st.write("**Quote comparison**")
             st.caption("Buy at the ask seven minutes after open and sell at the bid five seconds before close. Rejected allocations remain in cash. Compare with SPY midpoints. These estimates exclude fill uncertainty.")
             try:
