@@ -14,7 +14,8 @@ LABELS = ("standard", "hour")
 
 def summary(records, elapsed):
     seen = set()
-    hits = {k:set() for k in LABELS}
+    first = {k: {} for k in LABELS}
+    by_order = [dict(pairs=0, standard=0, tied=0, hour=0) for _ in LABELS]
     failed = 0
     query = None
     for record in records:
@@ -31,11 +32,17 @@ def summary(records, elapsed):
         if "error" in record or end-anchor > timedelta(seconds=60) or end >= start+STEP:
             failed += 1
             continue
+        by_order[slot % 2]["pairs"] += 1
         for label in LABELS:
-            hits[label].update(record["hits"][label])
-    a,b = (hits[k] for k in LABELS)
+            for title in record["hits"][label]:
+                first[label][title] = min(slot, first[label].get(title, slot))
+    a, b = (first[k].keys() for k in LABELS)
+    for title in a | b:
+        standard, hour = (first[k].get(title, COUNT) for k in LABELS)
+        winner = "tied" if standard == hour else "standard" if standard < hour else "hour"
+        by_order[min(standard, hour) % 2][winner] += 1
     return dict(paired=len(seen)-failed, excluded=failed, missed=elapsed-len(seen),
-                standard_only=len(a-b), hour_only=len(b-a), both=len(a&b))
+                standard_only=len(a-b), hour_only=len(b-a), both=len(a&b), by_order=by_order)
 
 
 def closed_slots(root, now):
@@ -59,12 +66,22 @@ def render_pairs(root):
         try:
             n, stats = closed_slots(root, utc_now())
             st.progress(n/COUNT, text=f"{n} of {COUNT} intervals closed")
-            st.write(f"Valid pairs {stats['paired']} ? Excluded {stats['excluded']} ? Missed {stats['missed']}")
+            st.write(f"Valid pairs {stats['paired']} | Excluded {stats['excluded']} | Missed {stats['missed']}")
             if stats["paired"]:
                 left, middle, right = st.columns(3)
                 left.metric("Standard only", stats["standard_only"])
                 middle.metric("Both", stats["both"])
                 right.metric("One-hour only", stats["hour_only"])
+                st.markdown("**Which search found each headline first?**")
+                st.table([{
+                    "Search run first": label,
+                    "Valid pairs": row["pairs"],
+                    "Standard earlier or alone": row["standard"],
+                    "Same interval": row["tied"],
+                    "One-hour earlier or alone": row["hour"],
+                } for label, row in zip(("Standard", "One-hour"), stats["by_order"])])
+                st.caption("Each title counts once in its earliest valid interval. "
+                           "Compare both rows to check whether the lead depends on search order.")
             st.caption("Unique headline text received within 15 minutes of publication. "
                        "Failed or slow pairs are excluded. Coverage alone does not predict returns.")
         except (OSError, KeyError, TypeError, ValueError, AttributeError):

@@ -26,7 +26,16 @@ class WorldNewsTests(TestCase):
         rows = [record(0,["a","b"],["c"]),record(1,["a"],["b","c"]),
                 record(2,["x"],[],61),dict(record(3,[],["z"]),error="timeout")]
         self.assertEqual(study.summary(rows,5),dict(paired=2,excluded=2,missed=1,
-                         standard_only=1,hour_only=1,both=1))
+                         standard_only=1,hour_only=1,both=1,by_order=[
+                             dict(pairs=1,standard=2,tied=0,hour=1),
+                             dict(pairs=1,standard=0,tied=0,hour=0)]))
+        rows[1] = record(1,["a","d","d"],["b","c","d","e"])
+        rows.append(record(4,["e"],[]))
+        stats = study.summary(reversed(rows),5)
+        self.assertEqual(stats["by_order"], [
+            dict(pairs=2,standard=2,tied=0,hour=1),
+            dict(pairs=1,standard=0,tied=1,hour=1)])
+        self.assertEqual(stats["both"],3)
         with self.assertRaises(ValueError):
             study.summary(rows+rows,5)
 
