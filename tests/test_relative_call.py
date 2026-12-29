@@ -50,3 +50,34 @@ class ForwardTest(TestCase):
             publish(Path(tmp)/"research_runs/cross-market-shadow-v1"/path.name,record)
             with self.assertRaises(ValueError):
                 panel_snapshot(Path(tmp),now)
+
+    def test_interim_curve_cannot_score_forecast(self):
+        from analysis.relative_call import panel_snapshot,registered_call
+        from datetime import timedelta
+        call = registered_call()
+        days = call["days"]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def save(n):
+                day = days[n-1]
+                now = due(day)
+                raw = {s:[dict(t=d+"T05:00:00Z",o=100,h=110,l=90,
+                               c=103 if s=="QQQ" else 100) for d in days[:n]]
+                       for s in ["SPY",*call["probabilities"]]}
+                publish(root/"research_runs/cross-market-shadow-v1"/(day+".json"),
+                        dict(plan=dict(id="cross-market-shadow-v1"),result=dict(day=day),
+                             observed=now.isoformat(),next_open=(now+timedelta(days=1)).isoformat(),
+                             days=days[:n],bars=raw))
+            save(2)
+            self.assertEqual(panel_snapshot(root,due(days[0]),progress=True)["status"],"pending")
+            self.assertEqual(panel_snapshot(root,due(days[1]))["status"],"pending")
+            interim = panel_snapshot(root,due(days[-1]),progress=True)
+            self.assertEqual(interim["status"],"interim")
+            self.assertEqual(len(interim["curve"]),2)
+            self.assertNotIn("gaps",interim)
+            self.assertNotIn("losses",interim)
+            save(21)
+            final = panel_snapshot(root,due(days[-1]),progress=True)
+            self.assertEqual(final["status"],"scored")
+            last = final["curve"][-1]
+            self.assertAlmostEqual(last["QQQ"]-last["SPY"],final["gaps"]["QQQ"])

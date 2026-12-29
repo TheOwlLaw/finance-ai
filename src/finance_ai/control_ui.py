@@ -128,15 +128,23 @@ def forecast_table(root):
         try:
             from analysis.relative_call import panel_snapshot
             from analysis.selector_call import comparison
-            choice = comparison(panel_snapshot(root,now),now)
+            selector_panel = panel_snapshot(root,now,progress=True)
+            choice = comparison(selector_panel,now)
             st.write(f"Selected {choice['target']} for Dec 29 open through Jan 28 close. Momentum selected {choice['momentum']}.")
             st.caption("Trailing 252 sessions through Dec 28, after modeled costs. " +
                        " / ".join(f"{k} {v:+.2%}" for k,v in choice["scores"].items()))
+            if "curve" in selector_panel:
+                curve = selector_panel["curve"]
+                last = curve[-1]
+                st.progress(len(curve)/21,text=f"{len(curve)} of 21 sessions through {last['Session']}")
+                st.line_chart(pd.DataFrame(curve).set_index("Session"),y_label="Return (%)")
+                if choice["status"]=="interim":
+                    st.caption(f"Interim QQQ gap vs SPY {last['QQQ']-last['SPY']:+.3f} pp, vs DBC {last['QQQ']-last['DBC']:+.3f} pp. Final score pending.")
             if choice["status"]=="scored":
                 left,right = st.columns(2)
                 left.metric("QQQ vs SPY",f"{choice['vs_spy']:+.3f} pp")
                 right.metric("QQQ vs DBC",f"{choice['vs_momentum']:+.3f} pp")
-            else:
+            elif choice["status"]!="interim":
                 st.caption(choice["status"].capitalize())
             st.caption("Research only. Uses adjusted opening and closing prices with 0.10% per fill. The QQQ result overlaps the adaptive forecast and counts once. Actual paper fills can differ.")
         except (OSError, ValueError, KeyError, TypeError, IndexError, ArithmeticError):
