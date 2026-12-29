@@ -11,13 +11,13 @@ function Start-Process {
     $script:launches++
 }
 function Test-Path { param($LiteralPath,$PathType)
-    if ($LiteralPath -like '*finished.json') { return $script:finished }
+    if ($LiteralPath -like '*finished.json' -or $LiteralPath -like '*1409.json') { return $script:finished }
     return $true
 }
 $script:finished = $false
 $script:launches = 0
 $now = [datetime]::new(2026,12,29,14,0,0,[DateTimeKind]::Utc)
-foreach ($expected in @('company_first_rss','company_first_forward','selector_daily')) {
+foreach ($expected in @('dec29_premarket','company_first_rss','company_first_forward','selector_daily')) {
     $script:command = "python -u -m analysis.$expected --watch"
     if ((Get-FinanceStudyStatus $now $expected) -ne 'already_running') { throw 'Duplicate launch' }
     $script:command = "python -m analysis.$expected"
@@ -26,6 +26,8 @@ foreach ($expected in @('company_first_rss','company_first_forward','selector_da
     if ((Get-FinanceStudyStatus $now.AddDays(40) $expected) -ne 'outside_study') { throw 'Expired' }
 }
 $script:finished = $true
+if ((Get-FinanceStudyStatus $now 'dec29_premarket') -ne 'archived') { throw 'Completed premarket study restarted' }
 if ((Get-FinanceStudyStatus $now 'selector_daily') -ne 'archived') { throw 'Completed study restarted' }
-if ($script:launches -ne 3) { throw 'Wrong count' }
+if ((Get-FinanceStudyStatus $now.AddMinutes(30) 'dec29_premarket') -ne 'outside_study') { throw 'Premarket collector after open' }
+if ($script:launches -ne 4) { throw 'Wrong count' }
 Write-Output 'Daily and headline recovery tests passed'

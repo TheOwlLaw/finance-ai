@@ -148,3 +148,16 @@ The rule follows an exploratory review of 32 disjoint historical starts, skippin
 | Overlapping spreads | 4 | 3 | +1.98 pp | 2 | 2 | +2.63 pp |
 
 In the seven lagging QQQ selections, dropping one trial at a time left mean gaps from -2.39 to -0.89 pp. Small samples, repeated exploration and a single start schedule limit inference. The historical premarket comparison uses raw overnight prices, which can include distribution effects. Run python -m analysis.selector_premarket after the quote replay. The dashboard reads the fixed premarket receipt and daily observations without submitting trades.
+
+### Did the pattern repeat on separate dates?
+
+No. The 09:09 rule failed to repeat in the remaining two 21-session blocks of each of the same 32 historical trials. For each block use its own previously computed selector holding, the preceding session's final quote five seconds before close, the 09:09 observation, the 09:35 entry ask and the 21st closing bid five seconds before close. The return windows are disjoint, but the periods share market conditions and trailing vote inputs. These are additional historical checks on an already studied archive.
+
+| QQQ at 09:09 | Additional starts | QQQ beat SPY | Selector chose QQQ | Wins in subset | Mean gap in subset |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ahead | 42 | 22 | 26 | 14 | +0.41 pp |
+| Behind | 20 | 13 | 11 | 7 | +0.54 pp |
+| Overlapping spreads | 1 | 0 | 1 | 0 | -1.13 pp |
+| Missing signal | 1 | 0 | 0 | — | — |
+
+Switching to SPY in the 11 affected cases would have reduced average return in those cases by 0.54 percentage points. Removing any single case left QQQ ahead on average by 0.19 to 0.98 points. Keep the registered Dec 29 simulation for prospective measurement only. Run python -m analysis.selector_replication after the original premarket replay.

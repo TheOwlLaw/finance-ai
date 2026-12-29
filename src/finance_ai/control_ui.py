@@ -392,7 +392,7 @@ def daily_selector_panel(root,now):
         st.write(f"Simulated choice · {pick}")
         if results:
             st.dataframe(results[::-1],hide_index=True)
-        st.caption("Price returns after costs. In seven earlier trials where the selector chose QQQ and it trailed before the open, QQQ beat SPY once. This pattern was identified after inspecting the data.")
+        st.caption("Price returns after costs. The premarket pattern reversed on separate dates. When the selector chose QQQ and it trailed before the open, QQQ beat SPY in 1 of 7 initial trials and 7 of 11 additional trials. The signal is unreliable.")
     except (ValueError,KeyError,TypeError,OSError,ArithmeticError,IndexError):
         st.warning("Premarket evidence could not be verified.")
 
