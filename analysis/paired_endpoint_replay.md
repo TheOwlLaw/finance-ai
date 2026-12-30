@@ -15,4 +15,4 @@ Compare stock and SPY minute opens at offsets zero and five. Choose the stock on
 
 All six paired quotes passed. The five stocks selected all lost money, with two ahead of matched SPY. Including the SPY selection at zero relative return, the mean gap was about -0.005 percentage points. The biggest subsequent winner was skipped. Overlapping observations from one day cannot establish a predictive advantage. Keep the paper rules unchanged.
 
-Run `python -m analysis.news_endpoints` with the local December 29 partial archive and SIP credentials.
+Run `python -m analysis.paired_endpoint_replay` with the local December 29 partial archive and SIP credentials.
