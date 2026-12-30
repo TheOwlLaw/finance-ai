@@ -1103,7 +1103,12 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                            "Follow the first five-minute move relative to SPY after each receipt. "
                            "Allow one minute, then measure the next 30 minutes in that direction. "
                            "Values are percentage points before costs. Scoring starts at 4:16 p.m. Eastern.")
-                if paired["status"] == "scored":
+                if paired["status"]=="partial":
+                    st.warning(f"Incomplete minute data for {', '.join(paired['gaps'])}. "
+                               f"{len(paired['rows'])} complete comparisons are shown for review only.")
+                    if paired["rows"]:
+                        st.dataframe(paired["rows"],hide_index=True)
+                elif paired["status"] == "scored":
                     st.metric("Minute collector minus trader",f"{paired['mean_pp']:+.3f} pp")
                     order = paired["timing"]
                     st.caption(f"Minute collector first in {order['minute_first']} cases, trader first in "

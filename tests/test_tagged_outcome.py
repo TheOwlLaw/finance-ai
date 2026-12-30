@@ -1,3 +1,4 @@
+import unittest
 from unittest import TestCase
 from analysis.tagged_outcome import OPEN, MIN, pair, select, replay
 
@@ -72,3 +73,17 @@ class PairedNews(TestCase):
                          ties=1,earlier_pp=-1.5,later_pp=-4))
         self.assertIsNone(timing(pairs,rows[2:])["earlier_pp"])
         self.assertIsNone(timing({},[])["later_pp"])
+
+class PartialCoverage(unittest.TestCase):
+    def test_incomplete_pair_excluded_without_filling_price(self):
+        from analysis.tagged_outcome import partition
+        t = (OPEN+MIN).isoformat()
+        pairs = {s:dict(minute=t,trader=t) for s in ("ABC","DEF")}
+        bars = [dict(t=(OPEN+(i+1)*MIN).isoformat(),o=100) for i in range(37)]
+        raw = {t:dict(ABC=bars,DEF=bars[:-1],SPY=bars)}
+        rows,gaps = partition(pairs,raw)
+        self.assertEqual([r["symbol"] for r in rows],["ABC"])
+        self.assertEqual(gaps["DEF"],[["minute","DEF",1],["trader","DEF",1]])
+        raw[t]["DEF"] = bars+[bars[-1]]
+        with self.assertRaises(ValueError):
+            partition(pairs,raw)

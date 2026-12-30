@@ -79,11 +79,35 @@ def timing(pairs, rows):
                 later_pp=mean(later) if later else None)
 
 
+def partition(pairs, raw):
+    rows, gaps = [], {}
+    for symbol,item in pairs.items():
+        try:
+            rows.extend(replay({symbol:item},raw))
+        except ValueError as exc:
+            if str(exc)!="Missing or misaligned minute":
+                raise
+            gaps[symbol] = []
+            for label in ("minute","trader"):
+                key = item[label]
+                expected = [parse_timestamp(key)+i*MIN for i in range(37)]
+                for name in (symbol,"SPY"):
+                    actual = [parse_timestamp(b["t"]) for b in raw[key][name]]
+                    if actual!=sorted(set(actual)) or not set(actual)<=set(expected):
+                        raise ValueError("Unexpected minute timestamps")
+                    if actual!=expected:
+                        gaps[symbol].append([label,name,len(expected)-len(actual)])
+    return rows,gaps
+
+
 def report(root,database,write=False):
     now = utc_now()
     if now<DUE:
         return dict(status="pending")
     path = root/FILE
+    partial = path.with_name("continuation-partial.json")
+    if not write and not path.exists() and partial.exists():
+        path = partial
     if not path.exists() and not write:
         return dict(status="awaiting archive")
     pairs = selection(root,database)
@@ -99,14 +123,19 @@ def report(root,database,write=False):
                 batches.setdefault(item[label],set()).add(s)
         raw = {key:market.adjusted_minutes_batch(sorted(names|{"SPY"}),key,
                 (parse_timestamp(key)+36*MIN).isoformat()) for key,names in batches.items()}
-        publish(path,dict(checked=checked.isoformat(),pairs=pairs,raw=raw,rows=replay(pairs,raw)))
+        rows,gaps = partition(pairs,raw)
+        if gaps:
+            path = partial
+        publish(path,dict(checked=checked.isoformat(),pairs=pairs,raw=raw,rows=rows,gaps=gaps))
     saved = load(path)
     if not DUE<=parse_timestamp(saved["checked"])<=utc_now() or saved["pairs"]!=pairs:
         raise ValueError("Changed receipt basis")
-    rows = replay(pairs,saved["raw"])
+    rows,gaps = partition(pairs,saved["raw"])
+    if gaps!=saved.get("gaps",{}) or bool(gaps)!=(path==partial):
+        raise ValueError("Changed coverage")
     if rows!=saved["rows"]:
         raise ValueError("Score mismatch")
-    return dict(status="scored" if rows else "no matched receipts",rows=rows,timing=timing(pairs,rows),
+    return dict(gaps=gaps,status="partial" if gaps else "scored" if rows else "no matched receipts",rows=rows,timing=timing(pairs,rows),
                 mean_pp=mean(r["difference"] for r in rows) if rows else None)
 
 
