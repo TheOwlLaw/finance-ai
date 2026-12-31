@@ -1274,6 +1274,17 @@ def trial_panel(database_path: str, project_root: str, trial_id: str):
                 st.caption("Scoring starts after 4:07 p.m. Eastern on December 29, 2026. Status is "+risk["status"]+".")
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
             st.caption("Verified forecast or measurement unavailable.")
+    with st.expander("December 30 and 31 | Independent closing estimates"):
+        from analysis.paired_closes import report as paired_closes
+        st.caption("Cumulative returns from the December 29 paper fills, using consolidated quote midpoints five seconds before close. Includes modeled entry costs. Excludes dividends and liquidation costs. These estimates cannot verify continuous stop monitoring or replace ledger marks.")
+        try:
+            estimates = paired_closes(Path(project_root),snapshot)
+            if estimates:
+                st.dataframe(estimates,hide_index=True)
+            else:
+                st.caption("No verified paired estimates available.")
+        except (OSError,ValueError,KeyError,TypeError,AttributeError):
+            st.warning("Could not verify the closing estimates.")
     with st.expander("First 21 sessions · DBC vs SPY"):
         from analysis.trial_first_close import reference
         st.caption("December 29 to January 28 · Momentum selected DBC. Requiring stronger overnight and regular-session returns selected SPY. This reuses the two paper allocations.")
