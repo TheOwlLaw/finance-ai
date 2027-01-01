@@ -1,0 +1,7 @@
+{
+  "id":"staggered-momentum-v1",
+  "base_hash":"9ce2e40e3b33b19804be1959af0d787ecc79d4d20ee9836546222636e391532d",
+  "costs":[10,20],
+  "rule":"Divide initial capital equally into 21 independently funded sleeves. At first open initialize each to the positive 126-session leader from one of the preceding 21 closes. Update only the oldest sleeve each subsequent open using the previous close. No transfers. Fractional units, costs on every buy and sale, terminal closing marks. Same periods as the original SIP study.",
+  "gate":"Require higher return than both gross SPY and the original schedule and no deeper closing drawdown than either in every period and cost. Report all overlapping 63-session fresh starts within each period as a descriptive timing check only. Reused data, no promotion."
+}

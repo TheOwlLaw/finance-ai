@@ -8,6 +8,32 @@ import re
 
 from .analytics import propagate_confidence
 from .models import Event, Exposure
+from .mapping import disputed_export_action
+
+
+def retail_import_increase(text: str) -> bool:
+    """Require a US action and broad or Walmart-specific scope in one clause."""
+    if "?" in text.split("\n", 1)[0]:
+        return False
+    normalized = re.sub(r"\bu\.s\.(?=\s|$)", "us", text.casefold())
+    for clause in re.split(r"[.!?;\n]", normalized):
+        if re.search(r"\b(?:if|unless|could|would|may|proposal|proposed|not|never|"
+                     r"excluding|exempt|exempts?|exemptions?|excludes?|except|delays?|pauses?)\b", clause):
+            continue
+        action = re.search(
+            r"\b(?:us|united states|white house|trump) (?:has |just )?"
+            r"(?:imposes?|imposed|raises?|raised|increases?|increased|implements?|implemented) "
+            r"(?:(?:a|an|new|additional|universal|blanket|broad|across-the-board|"
+            r"\d+(?:%| percent)) ){0,5}(?:import )?(?:tariffs?|duties|duty)\b", clause)
+        if not action:
+            continue
+        scope = clause[action.end():].strip()
+        if re.match(r"on (?:walmart\b|(?:all|most) (?:imports|imported goods)\b(?! of\b| containing\b))", scope):
+            return True
+        if (re.search(r"\b(?:universal|blanket|across-the-board)\b", action.group())
+                and (not scope or scope.startswith(("effective ", "starting ", "- ")))):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -19,6 +45,7 @@ class AssetProfile:
     sector: str = ""
     industry: str = ""
     cik: str | None = None
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -73,18 +100,23 @@ class StockImpact:
 class CompanyAssetIntelligence:
     """Deterministic, point-in-time candidate discovery over a sourced asset graph."""
 
-    VERSION = "company-asset-intelligence-v3"
+    VERSION = "company-asset-intelligence-v4"
 
     def __init__(self, assets: tuple[AssetProfile, ...], relationships: tuple[AssetRelationship, ...],
                  rules: tuple[MechanismRule, ...]) -> None:
         self.assets = {asset.symbol.upper(): asset for asset in assets}
+        self.alias_patterns = {
+            symbol: re.compile(r"(?<!\w)(?:" + "|".join(re.escape(alias) for alias in asset.aliases) + r")(?!\w)")
+            for symbol, asset in self.assets.items() if asset.aliases
+        }
         self.relationships = relationships
         self.rules = rules
 
     @classmethod
     def from_json(cls, path: Path) -> "CompanyAssetIntelligence":
         payload = json.loads(path.read_text(encoding="utf-8"))
-        assets = tuple(AssetProfile(**row) for row in payload.get("assets", []))
+        assets = tuple(AssetProfile(**{**row, "aliases": tuple(row.get("aliases", ()))})
+                       for row in payload.get("assets", []))
         relationships = tuple(AssetRelationship(
             source_symbol=row["source_symbol"].upper(), target=row["target"].lower(),
             relationship_type=row["relationship_type"], direction=row.get("direction", "mixed"),
@@ -125,13 +157,16 @@ class CompanyAssetIntelligence:
         return CompanyAssetIntelligence(tuple(assets.values()), self.relationships, self.rules)
 
     def analyze(self, title: str, summary: str, as_of: datetime) -> tuple[StockImpact, ...]:
-        text = f"{title}\n{summary}".lower()
+        original_text = f"{title}\n{summary}"
+        text = original_text.lower()
         found: dict[tuple[str, str, str], StockImpact] = {}
         for asset in self.assets.values():
             name = asset.name.lower()
             ticker_hit = f"${asset.symbol.lower()}" in text
             name_hit = len(name) >= 5 and name in text
-            if ticker_hit or name_hit:
+            alias_pattern = self.alias_patterns.get(asset.symbol.upper())
+            alias_hit = alias_pattern.search(original_text) if alias_pattern else None
+            if ticker_hit or name_hit or alias_hit:
                 found[(asset.symbol, "explicit_company_mention", "direct")] = StockImpact(
                     asset.symbol, "explicit_company_mention", "mixed", "direct", 0.65, 3600,
                     f"The source explicitly names {asset.name} ({asset.symbol}); direction requires event analysis.",
@@ -141,7 +176,10 @@ class CompanyAssetIntelligence:
         for impact in self.traverse_company_graph(explicit_symbols, as_of):
             found[(impact.symbol, impact.mechanism, impact.effect_type)] = impact
         for rule in self.rules:
-            if not any(keyword in text for keyword in rule.keywords):
+            if rule.mechanism == "tariff_import_cost":
+                if not retail_import_increase(original_text):
+                    continue
+            elif not any(keyword in text for keyword in rule.keywords):
                 continue
             for relation in self.relationships:
                 if relation.relationship_type != rule.target_type or relation.target != rule.target:
@@ -154,6 +192,9 @@ class CompanyAssetIntelligence:
                 confidence = round(min(rule.confidence, relation.confidence), 4)
                 direction = self._combine_direction(rule.direction, relation.direction)
                 chain = f"{rule.mechanism} → {relation.relationship_type}:{relation.target} → {asset.name} ({asset.symbol}) → {rule.rationale}"
+                if rule.mechanism == "semiconductor_export_restriction" and disputed_export_action(text):
+                    direction = "mixed"
+                    chain = f"{asset.name} ({asset.symbol}) has chip exposure. Enactment is disputed."
                 impact = StockImpact(asset.symbol, rule.mechanism, direction, rule.effect_type, confidence,
                                     rule.horizon_seconds, chain, (relation.evidence_url,),
                                     f"{rule.mechanism}/{relation.relationship_type}/{relation.target}")

@@ -1,0 +1,10 @@
+{
+  "id": "revenue-above-guidance-v1",
+  "symbols": ["AMD", "NVDA"],
+  "benchmark": "SPY",
+  "holding_sessions": 5,
+  "cost_bps": [10, 30],
+  "periods": ["2024", "2025", "2026"],
+  "rule": "Use the archived original Item 2.02 earnings releases for both issuers. Select reported quarterly revenue in millions strictly above the upper endpoint projected in the immediately preceding earnings filing for that fiscal quarter. Check against rounded headline. Enter second open strictly after filing, exit fifth holding close. Compare net stock return to gross SPY.",
+  "gate": "Require all 20 adjacent pairs, no conflicting or missing values, two or more selected events in each year, positive mean excess in every year and issuer at each cost. Reused sample with previously examined prices. Exploratory only."
+}

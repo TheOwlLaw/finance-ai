@@ -61,6 +61,8 @@ def daily_account_comparison(history: dict, bars: list[dict], activities: list[d
     unsupported = sorted({str(item.get("activity_type", "UNKNOWN")) for item in activities
                           if item.get("activity_type") != "FILL"})
     result = {"benchmark": benchmark, "valuation": "completed daily sessions",
+              "scope": "whole_paper_account_including_idle_cash",
+              "interpretation": "Account benchmark comparison only; excess return does not attribute performance to a predictor or establish a trading edge.",
               "benchmark_adjustment": "all", "sessions": len(dates),
               "start_date": dates[0] if dates else None, "end_date": dates[-1] if dates else None,
               "missing_benchmark_dates": missing, "unsupported_activity_types": unsupported,

@@ -8,6 +8,7 @@ from typing import Protocol
 import urllib.request
 import urllib.parse
 
+from .mapping import trade_context, disputed_export_action
 from .impact import ACTION_WORDS, TENTATIVE_WORDS
 from .analytics import signal_type_for
 from .models import DecisionLabel, Event, EventTiming, ResearchThesis, SourceAuthority
@@ -83,10 +84,49 @@ def injection_indicators(text: str) -> tuple[str, ...]:
     return tuple(pattern for pattern in INJECTION_PATTERNS if re.search(pattern, lowered))
 
 
+# Relief and mixed actions require a separate exposure analysis.
+_RESTRICTION = r"\b(?:tariffs?|sanctions?|export restrictions?)\b"
+_RELIEF = (r"\b(?:lift(?:s|ed|ing)?|remov(?:e[ds]?|al|ing)|eas(?:e[ds]?|ing)|"
+           r"suspend(?:s|ed|ing)?|suspension|relief|exempt(?:s|ed|ions?)?|"
+           r"reduc(?:e[ds]?|ing|tions?)|waiv(?:e[ds]?|ing|ers?)|refunds?|"
+           r"roll(?:s|ed|ing)? back|rollback|repeal(?:s|ed|ing)?)\b")
+_NEAR = r"[^.!?;\n]{0,60}"
+_RELIEF_CONTEXT = re.compile(
+    f"{_RELIEF}{_NEAR}{_RESTRICTION}|{_RESTRICTION}{_NEAR}{_RELIEF}", re.I
+)
+
+
+_RECAP = re.compile(
+    r"\b(?:year[- ]in[- ]review|20\d{2} in review|year[- ]end (?:[\w-]+ ){0,3}review|"
+    r"(?:daily|weekly|monthly|annual|market|news) (?:recap|roundup)|"
+    r"(?:week|month|year) in (?:pictures|headlines))\b"
+    r"|^\s*(?:20\d{2} in (?:politics|markets|business|trade|finance|the news)|"
+    r"looking back (?:on|at) 20\d{2}|recap|retrospective)\s*[:|\u2013\u2014-]", re.I
+)
+
+
+def retrospective(title: str) -> bool:
+    # A publication suffix such as "Wyoming Livestock Roundup" is not the headline.
+    return bool(_RECAP.search(title.rsplit(" - ", 1)[0]))
+
+
+_INCIDENTAL_URGENCY = re.compile(
+    r"\b(?:no (?:real |great |big )?surprise|not (?:a surprise|unexpected(?:ly)?|immediately)|"
+    r"non[- ]?emergency|emergency (?:funds?|services|plans?|preparedness|rooms?|contacts?)|"
+    r"immediately (?:before|after|following|prior to|upon|as|preceding)|"
+    r"(?:urges?|urged|asks?|asked|calls? on) [^.!?;\n]{0,45}?to immediately)\b", re.I
+)
+_SURPRISE = re.compile(r"\b(?:emergency|immediately|unexpected(?:ly)?|surprise)\b", re.I)
+
+
+def surprise_evidence(text: str) -> bool:
+    return bool(_SURPRISE.search(_INCIDENTAL_URGENCY.sub(" ", text)))
+
+
 class ConservativeEventClassifier:
     """Deterministic fallback implementing the future model-provider contract."""
 
-    version = "conservative-rules-v4"
+    version = "conservative-rules-v11"
     prompt_version = "structured-event-v2"
 
     def classify(self, event: Event, impact_score: float, now: datetime, policy: ResearchPolicy,
@@ -98,7 +138,7 @@ class ConservativeEventClassifier:
         unsafe = injection_indicators(text)
         action_hits = sorted(word for word in ACTION_WORDS if word in text.lower())
         tentative_hits = sorted(word for word in TENTATIVE_WORDS if word in text.lower())
-        surprise_hits = sorted(word for word in ("emergency", "immediately", "unexpected", "surprise") if word in text.lower())
+        surprise_hits = surprise_evidence(text)
         categories = sorted({item.category for item in event.exposures})
         decision_categories = [category for category in categories if category != "explicit_company_mention"]
         decision_category = decision_categories[0] if decision_categories else (categories[0] if categories else None)
@@ -107,6 +147,12 @@ class ConservativeEventClassifier:
         signal_type = signal_type_for(decision_category, "direct" if explicit_company else None,
                                       explicit_company).value
         rejections: list[str] = []
+        if event.provider == 'NASA contracts' or event.category == 'procurement_notice':
+            rejections.append('procurement observation only, recipient and materiality unverified')
+        if event.published_at is None and event.provider_time is None:
+            rejections.append("publication timestamp is unavailable; retrieval does not establish freshness")
+        if (reference_time - now).total_seconds() > 5:
+            rejections.append("publication timestamp is in the future; freshness cannot be verified")
         if age > policy.max_age_seconds:
             rejections.append(f"event is stale ({age:.0f}s old; limit {policy.max_age_seconds}s)")
         if impact_score < policy.min_impact_score:
@@ -119,15 +165,30 @@ class ConservativeEventClassifier:
             event.timing is EventTiming.UNSCHEDULED
             and event.authority in {SourceAuthority.PRIMARY_OFFICIAL, SourceAuthority.OFFICIAL_AGGREGATE}
         )
+        if event.authority == SourceAuthority.SECONDARY_NEWS:
+            # Urgency cannot also be the sole evidence that an action occurred.
+            action_hits = [word for word in action_hits if word not in {"emergency", "immediately", "unexpected"}
+                           and re.search(r"\b" + re.escape(word) + r"\b", text, re.I)]
+            # Urgent reporting can describe a condition or a denied action.
+            # Keep this veto separate from evidence of surprise.
+            conditional = re.search(
+                r"\b(?:unless|only if|if approved|if enacted|if imposed|if implemented|"
+                r"if (?:new )?(?:sanctions|tariffs?)|no (?:final )?decision|"
+                r"not (?:yet )?(?:approved|effective|implemented|imposed))\b",
+                text, re.I)
+            if conditional:
+                tentative_hits.append(conditional.group())
         confirmed = (bool(action_hits) or official_publication) and not tentative_hits
-        novelty_supported = bool(surprise_hits) or (
+        novelty_supported = surprise_hits or (
             event.timing is EventTiming.UNSCHEDULED
             and event.authority in {SourceAuthority.PRIMARY_OFFICIAL, SourceAuthority.OFFICIAL_AGGREGATE}
             and confirmed
         )
         if not confirmed:
             rejections.append("event is not confirmed action or contains tentative language")
-        if not novelty_supported:
+        if event.authority == SourceAuthority.SECONDARY_NEWS and retrospective(event.title):
+            rejections.append("novelty is unsupported: retrospective headline requires a separate current source")
+        elif not novelty_supported:
             rejections.append("novelty is unsupported: scheduled or secondary-source events require explicit surprise evidence")
         if unsafe:
             rejections.append("untrusted content contains prompt-injection indicators")
@@ -183,7 +244,7 @@ class ConservativeEventClassifier:
                 if label is DecisionLabel.LONG_CANDIDATE
                 else "Confirmed restrictive action may pressure the mapped liquid exposure over the stated horizon."
             ),
-            evidence=(event.canonical_url, f"official source; action terms: {', '.join(action_hits)}"),
+            evidence=(event.canonical_url, f"{event.authority.value}; action terms: {', '.join(action_hits)}"),
             counterarguments=("The action may already be priced in.", "Cross-asset reaction may contradict the first-order mapping."),
             gate_reasons=(), classifier_version=self.version, prompt_version=self.prompt_version,
             signal_type=signal_type, direction="positive" if label is DecisionLabel.LONG_CANDIDATE else "negative",
@@ -191,6 +252,11 @@ class ConservativeEventClassifier:
 
     @staticmethod
     def _directional_labels(text: str, symbols: list[str], category: str | None) -> dict[str, DecisionLabel]:
+        if disputed_export_action(text):
+            return {}
+        text = trade_context(text)
+        if _RELIEF_CONTEXT.search(text):
+            return {}
         easing = any(term in text for term in (
             "rate cut", "cuts rates", "reduces rates", "reduces the interest rate", "lowered rates", "decrease in rates",
         ))

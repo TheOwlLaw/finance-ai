@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from .execution import PaperExecutionService
-from .timeutils import utc_now
+from .timeutils import parse_timestamp, utc_now
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,20 @@ class AutomationPolicy:
     cooldown_seconds: int
     max_hold_seconds: int
     stop_loss_pct: float = 0.01
+
+
+def entry_session_block(clock, now, hold_seconds):
+    """Reserve five minutes after the scheduled exit for polling and processing."""
+    if clock.get("is_open") is not True:
+        return "market is closed"
+    observed = parse_timestamp(clock.get("timestamp"))
+    close = parse_timestamp(clock.get("next_close"))
+    if not observed or not close or abs((observed-now).total_seconds()) > 30:
+        return "unverified broker session clock"
+    remaining = (close - max(observed, now)).total_seconds()
+    if remaining <= hold_seconds + 300:
+        return "insufficient session time for event holding period and exit buffer"
+    return None
 
 
 class AutomaticPaperPilot:
@@ -41,7 +55,7 @@ class AutomaticPaperPilot:
         if self.execution.broker.BASE_URL != self.execution.PAPER_HOST:
             raise ValueError("automatic pilot requires the Alpaca paper endpoint")
         if not self.database.providers_healthy():
-            self.database.set_execution_frozen(True, "official provider health failure")
+            self.database.freeze_for_provider_failure()
             result = {"status": "frozen", "entries": 0, "exits": 0, "rejected": 0,
                       "reason": "provider health failure"}
             self.database.record_automation_run(started, result["status"], 0, 0, 0, result)
@@ -111,6 +125,12 @@ class AutomaticPaperPilot:
                 rejected += 1
                 continue
             try:
+                clock = self.execution.broker.clock()
+                block = entry_session_block(clock, utc_now(), self.policy.max_hold_seconds)
+                if block:
+                    self.database.record_automation_decision(candidate["thesis_id"], current, "NO_ACTION", [block])
+                    rejected += 1
+                    continue
                 intent_id = self.execution.draft_from_thesis(candidate["thesis_id"], self.policy.order_notional)
                 outcome = self.execution.approve_and_submit(intent_id, "phase4-policy")
                 decision = "SUBMITTED" if outcome["status"] == "submitted" else "NO_ACTION"

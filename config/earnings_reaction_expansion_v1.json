@@ -1,0 +1,25 @@
+{
+  "id": "earnings-reaction-issuer-expansion-v1",
+  "parent_plan_hash": "cf93fd319bec6203030f0297f4870b7393247d21a9914fffa2b4c0543d7e6ecf",
+  "issuers": [
+    {"symbol": "ABBV", "cik": "0001551152"},
+    {"symbol": "AMZN", "cik": "0001018724"},
+    {"symbol": "CAT", "cik": "0000018230"},
+    {"symbol": "COST", "cik": "0000909832"},
+    {"symbol": "CVX", "cik": "0000093410"},
+    {"symbol": "DIS", "cik": "0001744489"},
+    {"symbol": "HD", "cik": "0000354950"},
+    {"symbol": "KO", "cik": "0000021344"},
+    {"symbol": "MA", "cik": "0001141391"},
+    {"symbol": "PEP", "cik": "0000077476"},
+    {"symbol": "PFE", "cik": "0000078003"},
+    {"symbol": "UNH", "cik": "0000731766"},
+    {"symbol": "UPS", "cik": "0001090727"},
+    {"symbol": "V", "cik": "0001403161"}
+  ],
+  "market_data_start": "2023-12-20",
+  "market_data_end_exclusive": "2026-11-01",
+  "max_history_files_per_issuer": 5,
+  "purpose": "Separate issuer expansion after the first historical screen failed. Fixed current large US names spanning multiple sectors. Uses original SEC Item 2.02 metadata and the original rule, horizons, and two costs. Issuer selection precedes outcome retrieval in this expansion but remains retrospective and survivorship affected.",
+  "coverage": "Any failed issuer retrieval, missing filing item in an original 8-K, or missing issuer price archive rejects the expansion. A passing screen still requires prospective confirmation."
+}

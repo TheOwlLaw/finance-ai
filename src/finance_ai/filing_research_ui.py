@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import streamlit as st
 
+from .filing_exhibits import annual_guidance_ranges
 from .filing_research import read_filing_research
 
 
@@ -18,6 +19,44 @@ def render(database_path: Path):
     st.caption('SEC 8-K documents and declared item categories. Research flags are not buy/sell predictions.')
     if st.button('Refresh filings'):
         snapshot.clear()
+    guidance = Path(__file__).resolve().parents[2]/"research_runs/sec-guidance-forward-v1"
+    if (guidance/"calendar.json").exists():
+        with st.expander("Guidance changes vs SPY"):
+            from analysis.sec_guidance_forward import review, load, utc_now
+            st.caption("21-session study · Evidence cutoff 9:25 am Eastern. Entry at 9:37 am. Both groups simulate buying the stock through five seconds before close.")
+            try:
+                days = load(guidance/"calendar.json")["days"]
+                sessions, observations = review(guidance,days,utc_now())
+                a,b,c = st.columns(3)
+                a.metric("Registered sessions",sum(r["Signals"] is not None for r in sessions))
+                b.metric("Missed windows",sum(r["Status"]=="Missed" for r in sessions))
+                c.metric("Measured signals",sum(r["Gross vs SPY (pp)"] is not None for r in observations))
+                if observations:
+                    st.dataframe(observations,hide_index=True,width="stretch")
+                st.dataframe(sessions,hide_index=True,width="stretch")
+                st.caption("Gross uses quote midpoints. Long returns include the spread and 10 basis points per fill. A negative result on lowered guidance is not a short-sale profit.")
+            except (ValueError,TypeError,KeyError,OSError):
+                st.warning("Could not verify guidance study records.")
+    extra = Path(__file__).resolve().parents[2]/"research_runs/sec-earnings-discovery-v1/filings.sqlite3"
+    if extra.exists():
+        with st.expander("Earnings filings beyond the watchlist"):
+            st.caption("SEC Item 2.02 · Historical filings can arrive late. Outlook wording describes management guidance and does not predict returns.")
+            try:
+                records = snapshot(str(extra))["documents"]
+                st.dataframe([{"Ticker":r["symbol"],"Filed":r["filed_on"],
+                               "Document received (UTC)":r["content_observed_at"][:19],
+                               "Exhibits":len(r["exhibits"]),
+                               "Outlook":r["guidance_summary"]["captured_wording"],
+                               "SEC":r["document_url"]} for r in records],
+                             column_config={"SEC":st.column_config.LinkColumn("SEC",display_text="Filing")},
+                             hide_index=True,width="stretch")
+                for r in records:
+                    for exhibit in r["exhibits"]:
+                        if exhibit["guidance_statements"]:
+                            st.link_button(f"{r['symbol']} · Open guidance exhibit",exhibit["document_url"])
+                            st.caption("Exhibit received (UTC) "+exhibit["content_observed_at"][:19])
+            except (KeyError, ValueError, OSError):
+                st.warning("Additional filing evidence unavailable.")
     data = snapshot(str(database_path))
     run = data['latest_run']
     if run:
@@ -65,6 +104,13 @@ def render(database_path: Path):
             if exhibit['text_truncated']:
                 st.caption('Exhibit text and feature extraction were truncated at the configured limit. The full response is archived locally.')
             st.caption(f"Statement parser: {exhibit['parser_version']}. Matches describe document wording, not verified surprises or price predictions.")
+            ranges = annual_guidance_ranges(exhibit['text_content'])
+            if ranges:
+                st.subheader('Full-year guidance ranges')
+                st.caption('Calculated from the selected exhibit on review. Midpoints are arithmetic averages. No analyst consensus or prior outlook is compared.')
+                st.dataframe([{'Year': str(r['year']), 'Metric': r['metric'], 'Unit': r['unit'],
+                               'Low': r['low'], 'Midpoint': r['midpoint'], 'High': r['high'],
+                               'Source wording': r['evidence']} for r in ranges], hide_index=True, width='stretch')
             claims = exhibit['guidance_statements']
             if claims:
                 st.dataframe([{'Statement direction': row['statement_direction'], 'Source wording': row['evidence']}

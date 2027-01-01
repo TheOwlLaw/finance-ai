@@ -1,0 +1,97 @@
+{
+  "plan": "3e8fbe6baef818149e530f6da902e3eaa2b7c3dfc485407ecf09257be03de072",
+  "histories": [
+    {
+      "start": "2018-08-03",
+      "end": "2026-12-28",
+      "pairs": {
+        "Momentum vs SPY": {
+          "windows": 2049,
+          "median_pp": -1.37,
+          "worst_pp": -32.22,
+          "best_pp": 41.48,
+          "win_rate": 44.0,
+          "low": 31.2,
+          "high": 56.2,
+          "ties": 0.0
+        },
+        "Selector vs SPY": {
+          "windows": 2049,
+          "median_pp": 0.77,
+          "worst_pp": -22.79,
+          "best_pp": 32.6,
+          "win_rate": 58.1,
+          "low": 43.8,
+          "high": 72.7,
+          "ties": 1.3
+        },
+        "Selector vs QQQ": {
+          "windows": 2049,
+          "median_pp": 0.0,
+          "worst_pp": -34.01,
+          "best_pp": 37.02,
+          "win_rate": 23.3,
+          "low": 15.6,
+          "high": 31.2,
+          "ties": 52.3
+        },
+        "Selector vs momentum": {
+          "windows": 2049,
+          "median_pp": 0.0,
+          "worst_pp": -43.37,
+          "best_pp": 39.45,
+          "win_rate": 39.4,
+          "low": 30.3,
+          "high": 53.1,
+          "ties": 38.5
+        }
+      }
+    },
+    {
+      "start": "2008-02-01",
+      "end": "2016-12-30",
+      "pairs": {
+        "Momentum vs SPY": {
+          "windows": 2184,
+          "median_pp": -1.76,
+          "worst_pp": -47.67,
+          "best_pp": 60.93,
+          "win_rate": 39.4,
+          "low": 28.6,
+          "high": 51.4,
+          "ties": 0.5
+        },
+        "Selector vs SPY": {
+          "windows": 2184,
+          "median_pp": 0.54,
+          "worst_pp": -47.67,
+          "best_pp": 60.93,
+          "win_rate": 54.3,
+          "low": 42.9,
+          "high": 62.9,
+          "ties": 8.4
+        },
+        "Selector vs QQQ": {
+          "windows": 2184,
+          "median_pp": 0.0,
+          "worst_pp": -48.73,
+          "best_pp": 63.27,
+          "win_rate": 18.3,
+          "low": 8.6,
+          "high": 26.5,
+          "ties": 54.6
+        },
+        "Selector vs momentum": {
+          "windows": 2184,
+          "median_pp": 0.0,
+          "worst_pp": -33.1,
+          "best_pp": 27.68,
+          "win_rate": 46.7,
+          "low": 37.1,
+          "high": 60.0,
+          "ties": 28.7
+        }
+      }
+    }
+  ]
+}

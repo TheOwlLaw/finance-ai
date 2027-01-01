@@ -1,0 +1,108 @@
+{
+  "id": "issuer-headline-forward-v2",
+  "issuers": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMD",
+    "XOM",
+    "WMT",
+    "JPM",
+    "LMT",
+    "ABBV",
+    "AMZN",
+    "CAT",
+    "COST",
+    "CVX",
+    "DIS",
+    "HD",
+    "KO",
+    "MA",
+    "PEP",
+    "PFE",
+    "UNH",
+    "UPS",
+    "V"
+  ],
+  "rule": "Only newly observed stories with exactly one provider symbol matching an issuer, created within the preceding 15 minutes. Explicit guidance increases or contract wins predict positive excess. Other eligible headlines are comparison observations. Exclude questions, negations and speculative language from the positive group. First observation per issuer and entry session only, article ID breaks simultaneous ties. Require a named issuer at the start directly attached to the qualifying verb. Reject ambiguous contract awards to another party. Other wording remains comparison only.",
+  "entry": "First regular session open at least 15 minutes after recording the classification. Exit at that same session close. Charge 10 bp per stock fill versus gross SPY. No orders.",
+  "gate": "Descriptive only until 30 distinct positive issuer sessions across 10 issuers and 20 session dates, complete pricing, positive mean excess and higher mean than comparison observations. Overlapping issuer exposures and common dates remain dependent.",
+  "names": {
+    "AAPL": [
+      "Apple"
+    ],
+    "MSFT": [
+      "Microsoft"
+    ],
+    "NVDA": [
+      "NVIDIA"
+    ],
+    "AMD": [
+      "AMD",
+      "Advanced Micro Devices"
+    ],
+    "XOM": [
+      "ExxonMobil",
+      "Exxon Mobil"
+    ],
+    "WMT": [
+      "Walmart"
+    ],
+    "JPM": [
+      "JPMorgan",
+      "JPMorgan Chase"
+    ],
+    "LMT": [
+      "Lockheed Martin"
+    ],
+    "ABBV": [
+      "AbbVie"
+    ],
+    "AMZN": [
+      "Amazon",
+      "Amazon.com"
+    ],
+    "CAT": [
+      "Caterpillar"
+    ],
+    "COST": [
+      "Costco",
+      "Costco Wholesale"
+    ],
+    "CVX": [
+      "Chevron"
+    ],
+    "DIS": [
+      "Disney",
+      "Walt Disney",
+      "The Walt Disney Company"
+    ],
+    "HD": [
+      "Home Depot",
+      "The Home Depot"
+    ],
+    "KO": [
+      "Coca-Cola",
+      "The Coca-Cola Company"
+    ],
+    "MA": [
+      "Mastercard"
+    ],
+    "PEP": [
+      "PepsiCo"
+    ],
+    "PFE": [
+      "Pfizer"
+    ],
+    "UNH": [
+      "UnitedHealth Group"
+    ],
+    "UPS": [
+      "UPS",
+      "United Parcel Service"
+    ],
+    "V": [
+      "Visa"
+    ]
+  }
+}

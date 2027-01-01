@@ -36,9 +36,53 @@ class AlpacaMarketData:
             raise ValueError("Alpaca trade lacked a timezone-aware timestamp")
         return price, observed_at
 
+    def corporate_actions(self, symbols, start, end):
+        query = dict(symbols=','.join(sorted(set(symbols))), start=start, end=end, limit=1000)
+        seen = set()
+        while True:
+            page = self._get('/v1/corporate-actions?' + urllib.parse.urlencode(query))
+            for kind, rows in page['corporate_actions'].items():
+                for row in rows:
+                    yield kind, row
+            token = page.get('next_page_token')
+            if not token:
+                return
+            if token in seen:
+                raise ValueError('Corporate action pagination did not advance')
+            seen.add(token)
+            query['page_token'] = token
+
     def daily_bars(self, symbol: str, start: str, end: str) -> list[dict]:
         """Dividend/split adjusted daily bars for benchmark return measurement."""
         return self._bars(symbol, start, end, "1Day", "all")
+
+    def daily_bars_batch(self, symbols, start: str, end: str) -> dict[str, list[dict]]:
+        """Fetch the same adjusted daily history for all trial symbols in one paged query."""
+        return self._adjusted_batch(symbols, start, end, '1Day')
+
+    def adjusted_minutes_batch(self, symbols, start: str, end: str) -> dict[str, list[dict]]:
+        return self._adjusted_batch(symbols, start, end, '1Min')
+
+    def _adjusted_batch(self, symbols, start, end, timeframe):
+        bars = {symbol: [] for symbol in symbols}
+        query = dict(symbols=','.join(bars), timeframe=timeframe, start=start, end=end,
+                     adjustment='all', feed=self.feed, sort='asc', limit=10000)
+        seen = set()
+        while True:
+            page = self._get('/v2/stocks/bars?' + urllib.parse.urlencode(query))
+            for symbol, rows in page['bars'].items():
+                if symbol not in bars or not isinstance(rows, list):
+                    raise ValueError('unexpected adjusted bar response')
+                bars[symbol].extend(rows)
+            token = page.get('next_page_token')
+            if not token:
+                if not bars or not all(bars.values()):
+                    raise ValueError('missing adjusted history for requested symbol')
+                return bars
+            if token in seen:
+                raise ValueError('adjusted bar pagination did not advance')
+            seen.add(token)
+            query['page_token'] = token
 
     def minute_bars(self, symbol: str, start: str, end: str) -> list[dict]:
         """Raw minute bars; callers preserve bar timestamps and completion time."""

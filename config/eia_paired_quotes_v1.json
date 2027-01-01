@@ -1,0 +1,9 @@
+{
+  "id":"eia-paired-quotes-v1",
+  "purpose":"Supplemental coverage and price direction diagnostic for every eligible EIA call. Never replace missing primary bars.",
+  "sampling":"Use the first archived signal and the same 60-minute window as eia-dbc-intraday-v1. Require a regular session, 16-minute settlement delay, and the last SIP quote strictly before each boundary for both symbols.",
+  "max_age_seconds":15,
+  "max_spread_bps":15,
+  "max_skew_seconds":10,
+  "measurement":"Compare DBC minus SPY from midpoint to midpoint and from displayed entry ask to exit bid on both legs. Require positive displayed size. No simulated fills, commissions, additional slippage or order submission."
+}

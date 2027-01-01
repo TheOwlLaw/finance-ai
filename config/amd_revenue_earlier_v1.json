@@ -1,0 +1,16 @@
+{
+  "id": "amd-revenue-earlier-v1",
+  "issuers": [{"symbol":"AMD","cik":"0000002488"}],
+  "filing_dates": ["2018-10-01","2023-12-31"],
+  "market_data_start": "2019-01-01",
+  "market_data_end_exclusive": "2024-01-01",
+  "benchmark":"SPY",
+  "required_form":"8-K",
+  "required_item":"2.02",
+  "claim_parser_version":"explicit-guidance-statements-v2",
+  "holding_sessions":5,
+  "cost_bps":[10,30],
+  "collection":{"max_documents_per_scan":50,"max_exhibits_per_scan":20,"max_exhibits_per_filing":3,"max_scans":5,"max_history_files_per_issuer":5,"min_request_interval_seconds":0.5,"max_document_bytes":3000000,"max_text_characters":120000},
+  "rule":"Apply revenue-above-guidance-v1 to AMD filings in 2019 through 2023. Last 2018 release seeds the prior forecast. Reconcile the table against the headline, target the same fiscal quarter. Unparseable or absent forecasts break the pair. Freeze pair list before retrieving prices.",
+  "gate":"Require 20 evaluable pairs, at least five beats across at least three years, positive mean excess at both costs overall and after deleting the largest win, and better mean than non-beat events. Earlier history following issuer selection remains exploratory."
+}

@@ -28,7 +28,7 @@ Finance AI investigates whether public events and disclosures contain useful tra
 
 | Capability | What it does |
 | --- | --- |
-| **Public event intelligence** | Six official-source adapters, optional GDELT news, deduplication, source health, and event version history. |
+| **Public event intelligence** | Seven official-source adapters including NASA procurement notices, optional GDELT news, deduplication, source health, and event version history. |
 | **Company and asset mapping** | Deterministic relationships connect events to candidate securities and causal explanations. |
 | **Auditable predictions** | Rule-based classification, optional model classification, decision traces, availability timestamps, and exact-horizon outcome capture. |
 | **Disclosure research** | A reproducible SEC Form 4 purchase study with declared filters, delayed entries, costs, and missing-price accounting. |
@@ -67,7 +67,11 @@ Use **Python 3.12** from a source checkout. Create and activate a virtual enviro
  python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-Open **http://127.0.0.1:8501**. A fresh checkout has an empty local ledger; it does not include the maintainer's account, credentials, trial, or downloaded market data.
+Open the [local control center](http://127.0.0.1:8501). Compare paper returns with SPY, export matched valuations and review one-session prediction results. The chart appears after both allocations have comparable prices.
+
+**Pause paper orders** blocks new submissions across the app, including exits. Working orders may still fill. Resume requires confirmation and leaves independent safety holds intact. **End this trial** asks the worker to cancel pending buys and close the trial's positions when trading is allowed. Keep this dashboard on localhost.
+
+A fresh checkout has an empty local ledger; it does not include the maintainer's account, credentials, trial, or downloaded market data.
 
 ### Configure data access
 
@@ -125,3 +129,34 @@ The **Corporate filings** workspace browses the local 8-K corpus. `filings-watch
 - [ ] Improve total-return treatment and operational lifecycle coverage
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development expectations and [SECURITY.md](SECURITY.md) for private reporting. Distributed under the [MIT license](LICENSE).
+
+### Checking headline arrival times
+
+Run `python -m analysis.world_news_overlap` from the project root with the local research database configured. The read-only report considers closed, valid search pairs. Each normalized headline belongs to the search that first found it, with same-interval ties counted separately.
+
+The report checks all recorded event versions for matching title text in the 24 hours before the pair finished and the next 15 minutes. An unresolved title remains pending until the window closes. A missing match can reflect a different headline for the same story, a collection gap, or filtering. These counts measure coverage and cannot establish predictive value.
+
+On the Paper trial page, expand World news and select **Compare with the trader's recorded headlines**. The full-polling count includes only unmatched titles whose 15-minute follow-up had a successful, nonempty Breaking World News search finish in each five-minute interval. Searches must start and finish inside the follow-up. This checks collection activity without assuming that any particular article was available.
+
+Run `python -m analysis.world_news_screen` for a separate live comparison of the standard and one-hour RSS searches. It samples the standard search first, deduplicates fresh titles, and applies the local mapping, impact and direction rules at receipt. Rejection counts can overlap. This diagnostic skips liquidity checks, writes nothing to the paired study, and cannot submit orders. A single snapshot cannot establish which search is better.
+
+### QQQ as a secondary price reference
+
+On the Paper trial page, expand **Shared-period returns vs SPY and QQQ**.
+All three series start at zero at the first shared paper valuation. The
+strategy and SPY use their recorded equity at each observation. QQQ uses
+a consolidated historical midpoint at the same timestamp with the trial's
+age and spread limits. No QQQ order is sent for this comparison.
+
+The local monitor checks for completed sessions after 4:16 p.m. Eastern
+and uses the last recorded valuation for each day. The last observation
+may precede the close. An unavailable initial quote prevents the series
+from starting. Missing later points are counted and omitted. The reference
+excludes fees, dividends and split adjustments. It cannot measure total
+return across a split. The primary SPY trial still measures performance
+from initial capital including modeled costs.
+
+The forecast worker checks this reference when running on Windows.
+For an existing worker started before this feature, run
+`python -m finance_ai.trial_qqq --watch` from the project root. The
+separate collector checks every 15 minutes until April 2, 2027 UTC.

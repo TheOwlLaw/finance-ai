@@ -1,0 +1,8 @@
+{
+  "id": "fading-leader-v1",
+  "question": "Does a positive 126-session momentum winner with negative 63- and 21-session returns subsequently lag both SPY and cash?",
+  "cohorts": ["fading", "sole_positive_fading", "dbc_fading", "dbc_sole_positive_fading"],
+  "sample": "Use the first qualifying close since 2016 with sufficient history. Skip the next 20 closes in each cohort. Also count every eligible day. Report only completed next-open through 21st-close outcomes.",
+  "cost_bps": 10,
+  "screen": "At least 20 nonoverlapping windows and negative median net excess versus both SPY and zero-rate cash within a cohort. Small cohorts are inconclusive. Retrospective diagnostic only, no orders."
+}

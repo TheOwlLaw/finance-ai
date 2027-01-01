@@ -1,0 +1,8 @@
+{
+  "id":"breadth-credit-analogues-v1",
+  "market_data_start":"2016-01-04",
+  "market_data_end_exclusive":"2026-11-01",
+  "benchmark":"SPY",
+  "rule":"Zero of the nine shadow sectors above their 50-session moving average and HYG/LQD declining over 21 sessions. Contrast with zero breadth alone and zero breadth with nondeclining HYG/LQD. Use first qualifying close then wait 21 sessions per group. Count all eligible closes separately. No threshold tuning.",
+  "measurement":"Next open to 21st close, both endpoints at 10 bp. Compare IEF with DBC and SPY and compare the actual shadow algorithm with momentum. Require 20 nonoverlapping episodes and positive median excess against both for any favorable interpretation. Retrospective context only."
+}

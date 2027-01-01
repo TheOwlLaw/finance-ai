@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import csv
 import io
+import sqlite3
 from dataclasses import asdict
 import sys
 
@@ -32,14 +33,51 @@ from finance_ai.timeutils import parse_timestamp, utc_now
 
 
 st.set_page_config(page_title="Finance AI — Paper trading", page_icon=":material/monitoring:", layout="wide")
-section = st.sidebar.radio("Research workspace", ["Paper trial", "Rapid events", "Corporate filings", "Public official trades"])
+section = st.sidebar.radio("Research workspace", ["Control center", "Paper trial", "Rapid events", "Move forecasts", "Corporate filings", "Public official trades", "Source timing"])
+if section == 'Move forecasts':
+    from finance_ai.impact_ui import render
+    render(ROOT)
+    st.stop()
+if section == 'Control center':
+    from finance_ai.control_ui import render
+    render(Settings.from_env(ROOT).database_path, ROOT)
+    st.stop()
+if section == 'Source timing':
+    from finance_ai.source_quality import audit
+    st.title('Source timing')
+    st.caption('First captures in the last 48 hours. Backfill, polling cadence and PC downtime affect these measurements. Source timestamps are reported rather than independently certified.')
+    try:
+        quality = audit(Settings.from_env(ROOT).database_path)
+        st.metric('First-captured events', quality['first_capture_events'])
+        st.caption('Freshness window: 15 minutes. Missing and future timestamps remain in the denominator. These are information-access measurements, not trading returns or prediction accuracy.')
+        if quality['providers']:
+            st.dataframe([{'Provider': provider, **values} for provider, values in quality['providers'].items()], hide_index=True, width='stretch')
+        else:
+            st.info('No first captures were recorded in this window.')
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        st.warning(f'Source timing is unavailable: {type(exc).__name__}')
+    from finance_ai.event_rejection_counts import audit as gate_audit
+    st.subheader("Why events did not produce signals")
+    st.caption("Last seven days · Latest rule-based version per event. Reasons can overlap. Quotes only means no other rejection was recorded. Direction still requires separate evidence.")
+    try:
+        gate_rows = gate_audit(Settings.from_env(ROOT).database_path)
+        if gate_rows:
+            cols = st.columns(3)
+            for col, key in zip(cols, ("Events", "Directional", "Quotes only")):
+                col.metric(key, f"{sum(row[key] for row in gate_rows):,}")
+            st.dataframe(gate_rows, hide_index=True, width="stretch")
+        else:
+            st.info("No rule-based classifications in this window.")
+    except (OSError, ValueError, sqlite3.Error, TypeError):
+        st.warning("Could not verify the event decision history.")
+    st.stop()
 if section == 'Paper trial':
     from finance_ai.trial_ui import render
     render(Settings.from_env(ROOT).database_path,ROOT)
     st.stop()
 if section == "Public official trades":
     from finance_ai.official_trades_ui import render
-    render(Settings.from_env(ROOT).database_path.parent)
+    render(Settings.from_env(ROOT).database_path, ROOT)
     st.stop()
 if section == 'Corporate filings':
     from finance_ai.filing_research_ui import render

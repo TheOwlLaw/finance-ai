@@ -12,7 +12,7 @@ $financeName = 'FinanceAI-LocalServices-'+$financeHash
 if (-not (Test-Path -LiteralPath $PythonExecutable)) { throw 'The configured Python executable does not exist.' }
 $financeLocalScripts = Join-Path $env:LOCALAPPDATA ('FinanceAI\services\'+$financeHash)
 New-Item -ItemType Directory -Path $financeLocalScripts -Force | Out-Null
-foreach ($financeFile in @('ensure-local-services.ps1','start-dashboard.ps1')) {
+foreach ($financeFile in @('ensure-local-services.ps1','start-dashboard.ps1','get-paper-progress.ps1','forecast-recovery.ps1')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $financeFile) -Destination (Join-Path $financeLocalScripts $financeFile) -Force
 }
 $financeScript = Join-Path $financeLocalScripts 'ensure-local-services.ps1'

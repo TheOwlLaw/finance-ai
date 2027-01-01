@@ -1,0 +1,24 @@
+[Unit]
+Description=Finance AI public news timing only
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/srv/finance-ai/.env
+
+[Service]
+DynamicUser=yes
+StateDirectory=finance-ai-news
+WorkingDirectory=/var/lib/finance-ai-news
+ExecStart=/srv/finance-ai/.venv/bin/python -I -m finance_ai.news_only /var/lib/finance-ai-news --watch
+Restart=on-failure
+RestartSec=60
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/etc/finance-ai -/srv/finance-ai/data -/srv/finance-ai/research_runs -/srv/finance-ai/logs -/srv/finance-ai/backups
+
+[Install]
+WantedBy=multi-user.target

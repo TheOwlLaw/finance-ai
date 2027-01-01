@@ -1,0 +1,8 @@
+{
+  "id": "momentum-entry-delay-v1",
+  "base_hash": "9ce2e40e3b33b19804be1959af0d787ecc79d4d20ee9836546222636e391532d",
+  "period": "historical_holdout",
+  "minutes_after_open": [5,10,14],
+  "rule": "Replay the fixed 126-session momentum rule on 2024 through Dec 11 2026. Shift all actual buy and sale legs and initial SPY purchase to the first trade recorded in the named SIP minute. Scale adjusted daily open by delayed raw minute open divided by 09:30 raw minute open. Charge 10 bp per fill. Keep original close marks. If any required minute is absent withhold that scenario. No substitution or timing selection.",
+  "limits": "Trade prints approximate execution. No spread, queue, broker latency, stop, fractional rounding or quote gates modeled. Retrospective timing sensitivity only."
+}

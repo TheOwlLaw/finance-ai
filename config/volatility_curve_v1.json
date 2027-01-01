@@ -1,0 +1,15 @@
+{
+  "id": "vix-term-structure-spy-cash-v1",
+  "purpose": "Historical test of whether a volatility curve inversion improves a simple SPY risk overlay.",
+  "market_data_start": "2014-12-15",
+  "market_data_end_exclusive": "2026-11-01",
+  "benchmark": "SPY",
+  "issuers": [],
+  "series": {"short": "VIXCLS", "long": "VXVCLS"},
+  "signal_lag_sessions": 2,
+  "rule": "At the session open hold SPY unless the 30-day index close was strictly above the 3-month index close two SPY sessions earlier, in which case hold cash. A missing observation rejects the study instead of carrying forward data.",
+  "cost_bps_each_side": [10, 30],
+  "periods": {"2015-2019": ["2015-01-01", "2019-12-31"], "2020-2022": ["2020-01-01", "2022-12-31"], "2023-2026": ["2023-01-01", "2026-10-31"]},
+  "gate": "At both costs and in each period, return must exceed gross buy-and-hold SPY and maximum drawdown must be no worse. Prospective confirmation is required even after a passing historical screen.",
+  "limitations": "Current publication timing is not a certified point-in-time history. Two sessions provide a publication buffer. Cash has zero yield. Adjusted open and close prices are a proxy for execution and total return. Each evaluation period starts in cash and ends with marked liquidation. Historical screening can guide future research but is not an independent prospective test."
+}

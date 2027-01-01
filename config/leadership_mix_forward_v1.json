@@ -1,0 +1,12 @@
+{
+  "id": "leadership-mix-forward-v1",
+  "first": "2026-12-17",
+  "last": "2027-03-19",
+  "sessions": 63,
+  "bps": 10,
+  "feed": "sip",
+  "primary": "Equal initial dollars in SPY and QQQ versus SPY. No rebalancing.",
+  "secondary": "Equal initial dollars in RSP and QQQ, plus each individual fund.",
+  "measurement": "Adjusted first open to last close with entry and liquidation costs on every fund. Report closing drawdowns. One window is descriptive only.",
+  "orders": false
+}

@@ -1,0 +1,16 @@
+{
+  "id": "earnings-reaction-continuation-v1",
+  "purpose": "Exploratory test of continued relative strength after an earnings filing and an observable price response.",
+  "symbols": ["AAPL", "AMD", "JPM", "LMT", "MSFT", "NVDA", "WMT"],
+  "benchmark": "SPY",
+  "filing_dates": ["2024-01-01", "2026-09-30"],
+  "years": ["2024", "2025", "2026"],
+  "source_corpus": "explicit-guidance-tilt-v1",
+  "initial_relative_return_minimum": 0.02,
+  "holding_sessions": 5,
+  "cost_bps_each_side": [10, 30],
+  "minimum_priced_events_per_year": 5,
+  "minimum_coverage": 0.95,
+  "timing": "Use the close before filing day through the close of the first session strictly after filing day to measure the relative response. Enter at the following session open and exit at the fifth holding close.",
+  "limitations": "An existing current-issuer sample and cached historical prices were used previously for other research. The test is retrospective. An initial price response is a proxy, not an analyst-consensus surprise. Even a positive result requires prospective confirmation."
+}

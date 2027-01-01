@@ -1,0 +1,53 @@
+{
+  "plan": "3e8fbe6baef818149e530f6da902e3eaa2b7c3dfc485407ecf09257be03de072",
+  "rows": [
+    {
+      "start": "2007-01-03",
+      "end": "2016-12-30",
+      "benchmark": "SPY",
+      "windows": 2456,
+      "median_pp": -0.78,
+      "worst_pp": -47.67,
+      "best_pp": 60.93,
+      "win_rate": 45.8,
+      "low": 33.3,
+      "high": 56.4
+    },
+    {
+      "start": "2007-01-03",
+      "end": "2016-12-30",
+      "benchmark": "QQQ",
+      "windows": 2456,
+      "median_pp": -1.15,
+      "worst_pp": -48.73,
+      "best_pp": 63.27,
+      "win_rate": 36.5,
+      "low": 28.2,
+      "high": 48.7
+    },
+    {
+      "start": "2017-07-06",
+      "end": "2026-12-28",
+      "benchmark": "SPY",
+      "windows": 2321,
+      "median_pp": -1.33,
+      "worst_pp": -32.22,
+      "best_pp": 41.48,
+      "win_rate": 43.3,
+      "low": 27.0,
+      "high": 55.6
+    },
+    {
+      "start": "2017-07-06",
+      "end": "2026-12-28",
+      "benchmark": "QQQ",
+      "windows": 2321,
+      "median_pp": -1.38,
+      "worst_pp": -39.51,
+      "best_pp": 48.95,
+      "win_rate": 31.4,
+      "low": 21.6,
+      "high": 43.2
+    }
+  ]
+}

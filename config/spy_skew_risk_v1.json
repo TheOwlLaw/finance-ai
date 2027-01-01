@@ -1,0 +1,9 @@
+{
+  "id":"spy-skew-risk-v1",
+  "first_signal":"2026-12-15",
+  "horizon":21,
+  "endpoint":"Negative SPY return after 10 bp per fill from next regular open to 21st close, using saved cross-market scores.",
+  "risk_score":"Higher near-25-delta put minus call implied volatility predicts greater loss risk. Compare against trailing 21-session realized volatility from the same archived forecast.",
+  "sampling":"Take earliest valid paired observation then skip overlapping holding sessions. Pending observations reserve their place. Missing options remain unclassified. Report all mature observations separately.",
+  "gate":"At least 20 nonoverlapping measured observations with at least five losses and five nonlosses. Skew loss-ranking AUC must exceed 0.5 and the realized-volatility baseline. Descriptive only. No trade rule or threshold optimization."
+}

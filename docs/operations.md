@@ -16,13 +16,15 @@ binds loopback only, records its process and logs in `logs/dashboard-session.jso
 and refuses to replace an unrelated process on the requested port. Pass
 `-PythonExecutable` and `-Port` for another local environment or unused port.
 
-The current local environment is `%USERPROFILE%\.codex\runtimes\finance-ai-dashboard`.
-It uses Streamlit 1.62, outside OneDrive: the project's existing Streamlit files were
-cloud placeholders and failed to import. Both the dashboard and the upgraded worker
-use this working interpreter, with the project source on `PYTHONPATH`. No credentials
-were copied into the dashboard code. Tested package versions are recorded in
-`ui_checks/requirements-tested.txt`. A different environment needs the project
-requirements and this compatible Streamlit version.
+The existing local services use the original finance-ai-dashboard environment
+with Streamlit 1.62 and Pillow 12.3. The review environment is separate.
+Its tested Windows Python 3.12 dependency set is in `ui_checks/requirements-tested.txt`.
+The Windows CI job installs the same set alongside the project using
+`python -m pip install -r ui_checks/requirements-tested.txt -e .` in a clean environment.
+Linux resolves project dependencies separately for the proposed host.
+Use Streamlit 1.68 and Pillow 13 together for the reviewed setup. Check
+`python -m pip check` before switching services. Installing a new environment
+does not upgrade an already running worker. Avoid starting duplicate paper workers.
 
 UI checks run with `python ui_checks/test_trial_ui.py` from this directory in a working
 Streamlit environment. They use a temporary database and forbid Alpaca requests,
@@ -156,6 +158,8 @@ Overlapping events are not an investable portfolio and this report does not esta
 Current collection does not automatically acquire additional matched benchmark observations.
 
 ## Public official trade monitor
+
+The **Reported support for companies and executives** panel reads the two local secondary news feeds. It flags selected support phrases attributed to Trump or named legislators in headlines. Each source URL appears at most once, using the earliest matching version. Other URLs can repeat a story. The recorded time is the collector timestamp, which can precede download completion for older archives. These are unverified headlines for review. They do not establish a transaction or trigger any trade.
 
 Select **Public official trades** in the dashboard's Research workspace sidebar.
 The new workspace imports normalized public disclosures, ranks explainable review
@@ -354,3 +358,51 @@ Phase 1 uses a deterministic `heuristic-v2` estimate rather than pretending an u
 - stored factors explaining the score.
 
 The score combines a category prior with source authority, confirmed-action versus tentative language, breadth of mapped exposures, and publication-to-retrieval latency. Similar reports in the same category and a six-hour window are clustered using title-token similarity. These priors must be calibrated against the stored reaction outcomes before they are used in any paper-trading decision.
+
+### Treasury releases
+
+The [Treasury press release listing](https://home.treasury.gov/news/press-releases) supplies headlines and publication times. The collector accepts sb, sm and jy release IDs. It pairs a dated listing block with one release URL and keeps the original HTML. Missing, ambiguous or timezone-free timestamps cannot establish freshness. A page without recognized release IDs produces an ingestion error.
+
+On December 15, 2026, the first corrected poll saved ten releases (sb0704 through sb0713). All ten listing times matched the individual release pages. All ten arrived more than 15 minutes after publication, so they are historical context only. A Treasury release is separate from a personal securities disclosure.
+
+## Supplemental cash distribution estimate
+
+Run `python -m finance_ai.trial_distributions` from the project root. This read-only command uses the existing trial ledger and [Alpaca corporate actions](https://docs.alpaca.markets/us/reference/corporateactions-1). It leaves the frozen price-return comparison, order sizes and buying power unchanged. It requests data only after the two legs have a valid comparison.
+
+The estimate adds ordinary gross cash distributions to each leg using shares held before the ex-date. An ex-date purchase gets no accrual and an ex-date sale retains it. Cash is neither reinvested nor treated as spendable. The query extends 90 days on each side of the measurement interval because processing dates can differ from ex-dates. A December 2025 test recovered a SPY distribution with December 19 ex-date and January 30 processing date that the December-only query missed. Only ex-dates through the last measured session count.
+
+Results remain provisional. Provider delays, corrections, withholding and processing outside the buffer can change the estimate. Rerun after the trial to catch late records. Special distributions in the holding interval and unsupported actions in the query window require review. A zero accrual means no qualifying distribution was found in the available records. This report never certifies economic total return.
+
+The paper worker refreshes the supplemental estimate after execution checks once a matched comparison exists. The Paper trial view reads a local file beside the database with suffix `.distributions.json`. It reuses accruals for less than an hour only when the trial, plan, arming time, session and filled quantities still match. It applies them to the latest price comparison. Missing, expired or unreadable data hides the estimate while leaving the price chart available. The dashboard makes no market-data requests for this panel.
+
+## Watchlist news
+
+The local serve worker uses the existing news switch and Alpaca data connection to request up to 50 recent stories after the paper checks. The watchlist combines the corporate filing issuers, strategy funds, sectors and market context funds. The Paper trial view displays up to 25 locally observed headlines with source links. Ticker tags are provider associations and cannot establish materiality or direction.
+
+The local archive beside the ledger ends in `.news.sqlite3`. An article ID is counted once. Changed headline metadata produces a revision. Only first observations within 15 minutes of a timezone-aware creation time count as timely. Missing timestamps, future creation times and revisions never qualify. The creation time is a vendor timestamp and may differ from the first public release. Similar stories under different IDs can repeat. This bounded poll may miss bursts or downtime. The cycle reports whether another page was available.
+
+This feed is isolated from order submission, forecast selection and external classifiers. The first scan of 45 symbols returned 50 records, none timely. Raw news and links stay in the local archive.
+
+## Uncertain paper trial submissions
+
+The trial claims a planned order in SQLite immediately before sending it. A crash between the claim and the network call, a lost reply or a delayed broker lookup can leave a submission unresolved. The worker keeps looking up the original client order ID and does not repeat the submission. This can leave an order waiting indefinitely even when no request reached the broker.
+
+For a persistent unresolved order, compare the original ID in the local trial journal against the paper broker's complete order history, including closed orders, fills and current positions. An empty open-orders list alone is insufficient. Keep the trial on hold if the histories disagree. Do not delete the journal, force the status to planned or submit a replacement. If broker history never resolves the original ID, manual reconciliation is required before resuming that trial.
+
+## Measuring missed entry windows on Windows
+
+From the project root with the editable environment active, run
+`./scripts/measure-entry-sleep.ps1 -PythonExecutable (Get-Command python).Source`.
+This read-only diagnostic compares Windows Power-Troubleshooter events with the
+last 30 completed broker sessions and the configured trial window. It passes
+sleep times through memory and prints only summary counts and the last three
+trial classifications. It does not change power settings or place orders.
+
+The two comparison windows begin at noon Eastern and 15 minutes before
+the session close. The sample may include dates before the trial started.
+Sleep counts describe hosting availability. Absence of a sleep record cannot
+establish uptime, network access or order eligibility.
+
+### Event entries near the closing bell
+
+Before drafting a new automatic event order, the pilot requires a broker clock within 30 seconds of local UTC and more time remaining than the maximum holding period plus five minutes. The five minutes allow for polling and processing. This uses the broker's next close, including abbreviated sessions. A late fill, sleep or loss of connectivity can still prevent a same-day exit. This check does not restrict exits or the separate multi-day ETF trial.
