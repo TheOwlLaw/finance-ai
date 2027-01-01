@@ -662,6 +662,10 @@ def provider_panel(db):
 
 @st.fragment(run_every=30)
 def panel(path, root):
+    from .monitor_freshness import warning
+    notice = warning(root, utc_now())
+    if notice:
+        st.warning(notice)
     db = Database(path)
     snap = read_trial_snapshot(db, TRIAL)
     report = snap["report"]
